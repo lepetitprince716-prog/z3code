@@ -10,6 +10,13 @@ const BREAKPOINTS = {
   xl: 1280,
 } as const;
 
+/**
+ * Phones get the one-column layout, upright and on their side: wide enough there for two columns,
+ * but too low for them. Matches the `phone` variant in index.css.
+ */
+export const PHONE_LAYOUT_QUERY =
+  "(width < 768px), ((pointer: coarse) and (width < 960px) and (height < 480px))";
+
 type Breakpoint = keyof typeof BREAKPOINTS;
 
 type BreakpointQuery = Breakpoint | `max-${Breakpoint}` | `${Breakpoint}:max-${Breakpoint}`;

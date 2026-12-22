@@ -116,35 +116,37 @@ describe("deriveMessagesTimelineRows", () => {
       expect(workRows[0]).not.toMatchObject({ isExpandedToolGroup: true });
       const pendingRows = deriveMessagesTimelineRows({
         timelineEntries: entries,
-        pendingApprovalRequestIds: new Set([RuntimeRequestId.make("approval-request")]),
+        pendingRequestIds: new Set([
+          RuntimeRequestId.make("approval-request"),
+          RuntimeRequestId.make("input-request"),
+        ]),
         isWorking: status === "waiting",
         runningRunId: fixture.runId,
         activeTurnStartedAt: fixture.time(0),
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      expect(pendingRows.filter((row) => row.kind === "work")).toContainEqual(
-        expect.objectContaining({
-          groupedEntries: [expect.objectContaining({ itemType: "approval_request" })],
-          isExpandedToolGroup: false,
-        }),
-      );
+      // The card above the message box shows them until they are settled.
       expect(
         pendingRows
-          .filter((row) => row.kind === "work-live")
-          .flatMap((row) => row.groupedEntries)
-          .some((entry) => entry.itemType === "approval_request"),
-      ).toBe(false);
+          .flatMap((row) => ("groupedEntries" in row ? row.groupedEntries : []))
+          .map((entry) => entry.itemType),
+      ).toEqual(["command_execution"]);
       const approvalOnlyRows = deriveMessagesTimelineRows({
         timelineEntries: entries.slice(1, 2),
-        pendingApprovalRequestIds: new Set([RuntimeRequestId.make("approval-request")]),
+        pendingRequestIds: new Set([
+          RuntimeRequestId.make("approval-request"),
+          RuntimeRequestId.make("input-request"),
+        ]),
         isWorking: status === "waiting",
         runningRunId: fixture.runId,
         activeTurnStartedAt: fixture.time(0),
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      expect(approvalOnlyRows.some((row) => row.kind === "thinking")).toBe(false);
+      expect(approvalOnlyRows.some((row) => row.kind === "thinking" || row.kind === "work")).toBe(
+        false,
+      );
     },
   );
 
@@ -2103,7 +2105,7 @@ describe("streaming v2 row projection", () => {
     const previous = deriveMessagesTimelineRowsWithState({
       ...initial.input,
       availableRevertTurnCounts: new Map([[null, 0]]),
-      pendingApprovalRequestIds: new Set<RuntimeRequestId>(),
+      pendingRequestIds: new Set<RuntimeRequestId>(),
     });
     Object.freeze(previous.rows);
     for (const row of previous.rows) Object.freeze(row);
@@ -2121,7 +2123,7 @@ describe("streaming v2 row projection", () => {
       latestRun: { ...initial.input.latestRun },
       turnDiffSummaries: initial.input.turnDiffSummaries.map((summary) => ({ ...summary })),
       availableRevertTurnCounts: new Map([[null, 0]]),
-      pendingApprovalRequestIds: new Set<RuntimeRequestId>(),
+      pendingRequestIds: new Set<RuntimeRequestId>(),
     };
     const next = deriveMessagesTimelineRowsWithState(input, previous);
     expect(next.rows).toEqual(

@@ -94,7 +94,6 @@ const baseProps = {
   editingRunId: null,
   editBlockedReason: null,
   onEditQueuedRun: () => undefined,
-  onCancelEdit: () => undefined,
   timestampFormat: "locale",
   onOpenThread: () => undefined,
   onImageExpand: () => undefined,

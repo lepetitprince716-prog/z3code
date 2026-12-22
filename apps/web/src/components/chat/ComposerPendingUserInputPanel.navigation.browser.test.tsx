@@ -100,7 +100,6 @@ function useProbeRequests({ environmentId, projection, loading = false, draftTar
       useComposerDraftStore.getState().setPrompt(target, prompt),
     promptRef,
     composerRef,
-    setThreadError: () => {},
   });
   const draft = usePendingUserInputDraft({
     environmentId,

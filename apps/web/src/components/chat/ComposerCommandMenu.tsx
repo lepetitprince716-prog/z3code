@@ -27,13 +27,11 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
-import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
-import { ComposerBanner } from "./ComposerBanner";
 
 export type ComposerCommandItem =
   | {
@@ -94,6 +92,7 @@ export type ComposerCommandItem =
       description: string;
     };
 
+const TALLEST_ROW_COUNT = 8;
 const HIDDEN_BY_MODAL = '[aria-hidden="true"], [inert]';
 
 function isOwnFocusTarget(list: HTMLElement, listId: string, node: EventTarget | null) {
@@ -126,6 +125,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setHighlightedItemId(props.activeItemId);
     setDescriptionDismissed(false);
   }
+
+  const [settledRowCount, setSettledRowCount] = useState(TALLEST_ROW_COUNT);
+  const rowCount = Math.min(TALLEST_ROW_COUNT, Math.max(1, props.items.length));
+  if (!props.isLoading && settledRowCount !== rowCount) setSettledRowCount(rowCount);
 
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
@@ -190,6 +193,11 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     };
   }, [props.listId]);
 
+  const searchingText =
+    props.triggerKind === "skill" || props.triggerKind === "slash-command"
+      ? gt`Searching workspace skills…`
+      : gt`Searching workspace files…`;
+
   return (
     <Command
       autoHighlight={false}
@@ -204,9 +212,15 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         props.onHighlightedItemChange(itemId);
       }}
     >
-      <ComposerBanner.Surface
+      <div
         ref={listRef}
-        className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
+        className="flex min-h-0 w-full flex-col"
+        // Files arrive after the rest: the menu waits for them at the height it last had.
+        style={
+          props.isLoading && props.triggerKind === "path"
+            ? { height: `${settledRowCount * 2 + 0.5}rem` }
+            : undefined
+        }
         data-composer-command-drawer="true"
         onScrollCapture={(event) => {
           // Keeping the highlighted row in view must not close the tooltip it just opened.
@@ -225,7 +239,6 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             aria-label={
               props.triggerKind ? m(LISTBOX_LABEL_BY_TRIGGER[props.triggerKind]) : undefined
             }
-            className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >
             <CommandGroup>
@@ -243,15 +256,18 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   onSelect={props.onSelect}
                 />
               ))}
+              {props.isLoading ? (
+                <div aria-hidden className="px-2 py-2 text-muted-foreground text-xs">
+                  {searchingText}
+                </div>
+              ) : null}
             </CommandGroup>
           </CommandList>
         ) : (
-          <div className="px-5 pt-3.5 pb-7">
-            <p className="text-secondary-label text-xs">
+          <div className="p-3">
+            <p className="text-muted-foreground text-sm">
               {props.isLoading
-                ? props.triggerKind === "skill" || props.triggerKind === "slash-command"
-                  ? gt`Searching workspace skills...`
-                  : gt`Searching workspace files...`
+                ? searchingText
                 : (props.emptyStateText ??
                   (props.triggerKind === "skill"
                     ? gt`No skills found. Try / to browse provider commands.`
@@ -261,7 +277,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             </p>
           </div>
         )}
-      </ComposerBanner.Surface>
+      </div>
     </Command>
   );
 });
@@ -296,6 +312,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       render={<div id={props.optionId} />}
       aria-selected={props.isActive}
       value={props.item.id}
+      className="min-h-10 rounded-md py-1 sm:min-h-8"
       data-composer-item-id={props.item.id}
       active={props.isActive}
       onMouseMove={() => {
@@ -322,13 +339,13 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       {props.item.type === "thread" ? (
-        <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
+        <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       ) : null}
       {props.item.type === "environment" ? (
         <EnvironmentMachineIcon
           kind={props.item.machine}
           aria-hidden="true"
-          className="size-4 shrink-0 text-secondary-label"
+          className="size-4 shrink-0 text-muted-foreground"
         />
       ) : null}
       {props.item.type === "model" ? (
@@ -340,10 +357,10 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium">
+        <span className="min-w-0 max-w-2/5 shrink-0 truncate font-medium text-sm">
           {isSlashSkill ? (
             <>
-              <span className="text-secondary-label">/skill:</span>
+              <span className="text-muted-foreground">/skill:</span>
               {formatProviderSkillDisplayName(isSlashSkill)}
             </>
           ) : (
@@ -356,7 +373,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             render={
               <span
                 ref={descriptionRef}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
+                className="min-w-0 flex-1 truncate text-left text-muted-foreground text-xs"
               />
             }
           >
@@ -401,27 +418,27 @@ const SKILL_SOURCE_LABEL_BY_KIND: Record<
 > = {
   app: {
     label: msg({ context: "skill source badge" })`App`,
-    skillLabel: msg("App Skill"),
+    skillLabel: msg("App skill"),
   },
   repo: {
     label: msg({ context: "skill source badge" })`Repo`,
-    skillLabel: msg("Repo Skill"),
+    skillLabel: msg("Repo skill"),
   },
   project: {
     label: msg({ context: "skill source badge" })`Project`,
-    skillLabel: msg("Project Skill"),
+    skillLabel: msg("Project skill"),
   },
   personal: {
     label: msg({ context: "skill source badge" })`Personal`,
-    skillLabel: msg("Personal Skill"),
+    skillLabel: msg("Personal skill"),
   },
   system: {
     label: msg({ context: "skill source badge" })`System`,
-    skillLabel: msg("System Skill"),
+    skillLabel: msg("System skill"),
   },
   other: {
     label: msg({ context: "skill source badge" })`Provider`,
-    skillLabel: msg("Provider Skill"),
+    skillLabel: msg("Provider skill"),
   },
 };
 
@@ -430,9 +447,9 @@ function SkillSourceBadge(props: { kind: ProviderSkillSourceKind; showSkillSuffi
   const Icon = SKILL_SOURCE_ICON_BY_KIND[props.kind];
   const labels = SKILL_SOURCE_LABEL_BY_KIND[props.kind];
   return (
-    <Badge className="ms-auto" variant="secondary">
-      <Icon aria-hidden="true" className="text-current" />
+    <span className="ms-auto flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
+      <Icon aria-hidden="true" className="size-3.5" />
       {m(props.showSkillSuffix ? labels.skillLabel : labels.label)}
-    </Badge>
+    </span>
   );
 }

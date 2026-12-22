@@ -8,6 +8,7 @@ import {
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type RunId,
   type ToolActivitySurface,
@@ -83,6 +84,8 @@ export interface WorkLogEntry {
   readonly agentRole?: string;
   readonly toolData?: unknown;
   readonly requestKind?: string;
+  /** How the user settled this approval; unset while it is open or when it lapsed. */
+  readonly approvalAnswer?: "approved" | "declined";
   readonly itemType?: OrchestrationV2TurnItem["type"];
   readonly toolLifecycleStatus?: WorkLogToolLifecycleStatus;
   readonly structuredPayload?: OrchestrationV2TurnItem;
@@ -377,8 +380,30 @@ function providerErrorPresentation(
   };
 }
 
+function answeredApproval(
+  item: Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>,
+  requests: TimelineEntriesInput["runtimeRequests"],
+  resolve: MessageResolver,
+): Pick<WorkLogEntry, "approvalAnswer" | "label"> | null {
+  const decision = requests?.find((request) => request.id === item.requestId)?.decision;
+  if (decision === undefined) return null;
+  const declined = decision === "decline" || decision === "cancel";
+  const request = item.prompt?.trim().replace(/\s+/g, " ") || item.title?.trim();
+  return {
+    approvalAnswer: declined ? "declined" : "approved",
+    label: declined
+      ? request
+        ? resolve(msg`Declined · ${{ request }}`)
+        : resolve(msg({ context: "an approval request the user turned down" })`Declined`)
+      : request
+        ? resolve(msg`Approved · ${{ request }}`)
+        : resolve(msg({ context: "an approval request the user allowed" })`Approved`),
+  };
+}
+
 function projectedWorkEntry(
   row: OrchestrationV2ProjectedTurnItem,
+  requests: TimelineEntriesInput["runtimeRequests"],
   resolve: MessageResolver,
 ): WorkLogEntry {
   const { item } = row;
@@ -533,6 +558,7 @@ function projectedWorkEntry(
       return {
         ...common,
         label: title ?? resolve(msg("Approval requested")),
+        ...answeredApproval(item, requests, resolve),
         detail: item.prompt ?? item.requestKind,
         toolData: item,
       };
@@ -565,6 +591,7 @@ export interface TimelineEntriesInput {
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
+  readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
   readonly resolve?: MessageResolver;
 }
 
@@ -734,7 +761,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       id: item.id,
       kind: "work",
       createdAt,
-      entry: projectedWorkEntry(row, input.resolve ?? m),
+      entry: projectedWorkEntry(row, input.runtimeRequests, input.resolve ?? m),
       ...attemptMetadata,
     });
   }
@@ -951,6 +978,7 @@ function reuseTimelineEntries(
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
     !shallow(input.nodes, before.nodes) ||
+    !shallow(input.runtimeRequests, before.runtimeRequests) ||
     !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve
   ) {

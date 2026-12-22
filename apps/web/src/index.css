@@ -13,6 +13,13 @@
 /* Window Controls Overlay: active when the browser exposes titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 
+/* Phones, upright and on their side. Matches PHONE_LAYOUT_QUERY in hooks/useMediaQuery.ts. */
+@custom-variant phone {
+  @media (width < 768px), ((pointer: coarse) and (width < 960px) and (height < 480px)) {
+    @slot;
+  }
+}
+
 /* Secondary hovering pointers reveal sidebar actions on touch-primary devices. */
 @custom-variant any-hover {
   @media (any-hover: hover) {
@@ -226,44 +233,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
-     by the composer, its context strip and attached banners. */
-  --shadow-composer: 0 1px 2px rgb(23 24 26 / 4%), 0 8px 24px -12px rgb(23 24 26 / 12%);
-  --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
+     by the composer and what stands on it. */
+  --shadow-composer: var(--composer-shadow);
   /* Menus, popovers, pickers and hover cards. */
   --shadow-popup: var(--popup-shadow);
-  /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
-  --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
-  /* Dark-mode shade where an attached surface meets the composer: 10px of
-     shadow fading away from the seam. Inline, so the offsets resolve on the
-     element. below: the context strip under the composer (1rem seam, faint
-     white fill). above: an attached banner over it (its tint on top). */
-  --background-image-composer-seam-below:
-    linear-gradient(
-      to bottom,
-      transparent 0 1rem,
-      rgb(0 0 0 / 18%) 1rem,
-      transparent calc(1rem + 10px)
-    ),
-    linear-gradient(rgb(255 255 255 / 1%), rgb(255 255 255 / 1%));
-  --background-image-composer-seam-above:
-    linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint)),
-    linear-gradient(
-      to top,
-      transparent 0 var(--chat-composer-attachment-overlap),
-      var(--chat-composer-attached-seam, rgb(0 0 0 / 18%)) var(--chat-composer-attachment-overlap),
-      transparent calc(var(--chat-composer-attachment-overlap) + 10px)
-    );
   --color-zinc-25: oklch(99.2% 0 0);
   --animate-skeleton: skeleton 2.4s infinite;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
      compositor updates discrete frames instead of every vsync. */
   --animate-status-pulse: status-pulse 2s infinite;
   --animate-status-ping: status-ping 2s infinite;
-  /* Stash pulses hold a highlight for 1.2s; the row then eases back over 200ms, the count snaps.
-     The row alternates two identical keyframes so each stash restarts it without a remount. */
-  --animate-stash-pulse-row: stash-pulse-row 1400ms;
-  --animate-stash-pulse-row-alt: stash-pulse-row-alt 1400ms;
-  --animate-stash-pulse-count: stash-pulse-count 1400ms step-start;
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
@@ -297,6 +276,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-ring: var(--contrast-ring);
   --color-input: var(--contrast-input);
   --color-border: var(--contrast-border);
+  --color-composer-focus: color-mix(in srgb, var(--foreground) 28%, var(--background));
   --color-destructive: var(--destructive);
   --color-destructive-fill: var(--destructive-fill);
   --color-accent-foreground: var(--contrast-accent-foreground);
@@ -353,24 +333,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
     100% {
       opacity: 1;
-    }
-  }
-  @keyframes stash-pulse-row {
-    from,
-    85.7% {
-      color: var(--color-foreground);
-    }
-  }
-  @keyframes stash-pulse-row-alt {
-    from,
-    85.7% {
-      color: var(--color-foreground);
-    }
-  }
-  @keyframes stash-pulse-count {
-    from,
-    85.7% {
-      color: var(--color-primary);
     }
   }
   @keyframes status-pulse {
@@ -1260,6 +1222,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --warning-surface: color-mix(in srgb, var(--warning) 9%, transparent);
   --update: var(--primary);
   --update-foreground: var(--foreground);
+  --composer-shadow: 0 1px 2px rgb(23 24 26 / 4%), 0 8px 24px -12px rgb(23 24 26 / 12%);
   --popup-shadow: 0 12px 32px -8px rgb(23 24 26 / 16%), 0 2px 6px -2px rgb(23 24 26 / 8%);
   /* Tone separates the sidebar from the canvas, so it needs no edge. */
   --sidebar: #f5f5f6;
@@ -1312,6 +1275,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --warning: #c99a2e;
     --warning-foreground: #d9b24c;
     --warning-surface: color-mix(in srgb, var(--warning) 14%, transparent);
+    --composer-shadow: 0 14px 32px -18px rgb(0 0 0 / 75%);
     --popup-shadow: 0 16px 40px -12px rgb(0 0 0 / 60%), 0 2px 8px -2px rgb(0 0 0 / 40%);
     --sidebar: #0b0c0d;
     --sidebar-control-surface: --alpha(var(--color-white) / 6%);
@@ -2415,49 +2379,6 @@ code {
   --diffs-dark-bg: var(--code-background) !important;
   background-color: var(--code-background) !important;
   color: var(--code-foreground) !important;
-}
-
-.ultrathink-frame {
-  --ultrathink-spectrum: linear-gradient(
-    120deg,
-    #ff6b6b 0%,
-    #f59e0b 18%,
-    #22c55e 36%,
-    #14b8a6 54%,
-    #3b82f6 72%,
-    #ec4899 90%,
-    #ff6b6b 100%
-  );
-  position: relative;
-}
-
-.ultrathink-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
-  background-image: var(--ultrathink-spectrum);
-  background-size: 220% 220%;
-  background-position: 0% 50%;
-  pointer-events: none;
-  filter: saturate(0.82) brightness(0.92);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-
-.ultrathink-frame > * {
-  position: relative;
-}
-
-.ultrathink-chroma {
-  filter: saturate(1.2);
 }
 
 @keyframes preview-loading-progress {

@@ -106,7 +106,6 @@ export function QueuedRunsControl({
   readonly workspaceMissing?: boolean;
   readonly editBlockedReason: string | null;
   readonly onEditQueuedRun: (request: EditQueuedRunRequest) => void;
-  readonly onCancelEdit: () => void;
   readonly timestampFormat: TimestampFormat;
   readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
@@ -332,6 +331,17 @@ export function QueuedRunsControl({
                 onOpenThread={props.onOpenThread}
                 onImageExpand={props.onImageExpand}
               >
+                {item.pending ? (
+                  <span className="flex items-center gap-1 px-1">
+                    <Clock3Icon aria-hidden className="size-3.5" />
+                    <T>Saving</T>
+                  </span>
+                ) : isEditing ? null : (
+                  <span className="flex items-center gap-1 px-1">
+                    <Clock3Icon aria-hidden className="size-3.5" />
+                    <T context="adjective, a message waiting to be sent">Queued</T>
+                  </span>
+                )}
                 {canSendRun(item.startsOwnTurn, item.stopBlocksPromotion) && !isEditing ? (
                   <>
                     <SharedTooltipTrigger
@@ -383,26 +393,11 @@ export function QueuedRunsControl({
                     </SharedTooltipTrigger>
                   </>
                 ) : null}
-                {item.pending ? (
-                  <span className="flex items-center gap-1 px-1">
-                    <Clock3Icon aria-hidden className="size-3" />
-                    <T>Saving</T>
-                  </span>
-                ) : null}
                 {isEditing ? (
-                  <>
-                    <span className="px-1 text-foreground">
-                      <T>Editing in the composer</T>
-                    </span>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      aria-label={gt`Cancel editing queued message`}
-                      onClick={props.onCancelEdit}
-                    >
-                      <T>Cancel</T>
-                    </Button>
-                  </>
+                  <span className="flex items-center gap-1.5 px-1 text-foreground">
+                    <PencilIcon aria-hidden className="size-3.5" />
+                    <T>Editing in the composer</T>
+                  </span>
                 ) : (
                   <>
                     {/* The span keeps the tooltip, and its reason, on a disabled button. */}
@@ -520,7 +515,7 @@ function QueuedMessageText({ text }: { readonly text: string }) {
   );
 }
 
-/** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
+/** A queued turn wears its sent form's attribution; only the outline and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
   readonly message: QueuedRunMessage | undefined;
@@ -556,7 +551,7 @@ function QueuedMessage(props: {
     attribution === "automation"
       ? {
           icon: CalendarClockIcon,
-          label: gt`Automation`,
+          label: gt`Scheduled task`,
           fitLabel: true,
           summary: taskTitle ?? summaryText.split(/\r?\n/, 1)[0] ?? "",
         }
@@ -575,22 +570,22 @@ function QueuedMessage(props: {
   return (
     <>
       {attribution === "z3code" ? (
-        <p className="me-1 text-2xs text-muted-foreground/70">
+        <p className="me-1 text-muted-foreground text-xs">
           <T>Sent by z3code</T>
         </p>
       ) : null}
       {presentation?.guestName === undefined ? null : (
         <GuestMessageName name={presentation.guestName} />
       )}
-      {/* Dashed and unfilled: a turn that has not been sent yet. */}
+      {/* Outlined and unfilled: a turn that has not been sent yet. */}
       <div
         className={cn(
-          "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm",
+          "flex min-w-0 max-w-4/5 flex-col rounded-xl border text-muted-foreground text-sm",
           props.isEditing
-            ? "border-primary/60 text-foreground"
+            ? "border-composer-focus"
             : attribution === "guest"
-              ? "border-guest/50 text-muted-foreground"
-              : "border-muted-foreground/40 text-muted-foreground",
+              ? "border-guest"
+              : "border-border",
           fold === null && "px-3 py-2",
           fold !== null && expanded && "w-full",
         )}
@@ -620,7 +615,7 @@ function QueuedMessage(props: {
                     type="button"
                     aria-label={gt`Preview ${{ name: thumbnail.name }}`}
                     disabled={!thumbnail.previewUrl}
-                    className="size-8 overflow-hidden rounded-md border border-border/70 bg-background enabled:cursor-zoom-in"
+                    className="size-8 overflow-hidden rounded-md border border-border bg-muted outline-none enabled:cursor-zoom-in focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={() => {
                       const preview = buildExpandedImagePreview(props.thumbnails, thumbnail.id);
@@ -634,7 +629,7 @@ function QueuedMessage(props: {
                         className="size-full object-cover"
                       />
                     ) : (
-                      <span aria-label={thumbnail.name} className="block size-full bg-muted/60" />
+                      <span aria-label={thumbnail.name} className="block size-full" />
                     )}
                   </button>
                 ))}
@@ -669,7 +664,7 @@ function QueuedMessage(props: {
                   />
                 }
               >
-                <T>Open automation</T>
+                <T>Open scheduled task</T>
               </InlineButton>
             ) : null}
             <TimelineRowTimestamp
