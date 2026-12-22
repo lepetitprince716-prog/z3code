@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  clientSessionStatus,
   isServerNetworkAccessible,
   resolveCurrentOriginPairingUrl,
   togglePairingScopeSelection,
 } from "./ConnectionsSettings.logic";
+
+describe("clientSessionStatus", () => {
+  const lastConnectedAt = "2026-12-22T09:00:00.000Z";
+  const at = (seconds: number) => Date.parse(lastConnectedAt) + seconds * 1000;
+  it.each([
+    { connected: true, seconds: 2, expected: "Connected just now" },
+    { connected: true, seconds: 26, expected: "Connected for 26s" },
+    { connected: false, seconds: 3 * 3600, expected: "Last connected 3h ago" },
+  ])("reads $expected", ({ connected, seconds, expected }) => {
+    expect(clientSessionStatus({ current: false, connected, lastConnectedAt }, at(seconds))).toBe(
+      expected,
+    );
+  });
+});
 
 describe("togglePairingScopeSelection", () => {
   it.each([

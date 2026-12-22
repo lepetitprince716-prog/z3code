@@ -27,10 +27,11 @@ import {
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
-import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
+import { formatExpiresInLabel } from "../../timestampFormat";
 
 import {
   canRevokeOtherClients,
+  clientSessionStatus,
   PAIRING_PRESETS,
   type PairingPreset,
   togglePairingScopeSelection,
@@ -313,16 +314,8 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
   const m = useMessages();
   const nowMs = useNowSecond();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const isLive = clientSession.current || clientSession.connected;
   const lastConnectedAt = clientSession.lastConnectedAt;
   const [open, setOpen] = useState(false);
-  const status = isLive
-    ? lastConnectedAt
-      ? gt`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, m) }}`
-      : gt`Connected`
-    : lastConnectedAt
-      ? gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt, timestampFormat) }}`
-      : gt`Not connected yet.`;
   const DeviceIcon = DEVICE_ICONS[clientSession.client.deviceType];
   const deviceInfo = [
     clientSession.client.os,
@@ -345,7 +338,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
           </span>
         ) : null
       }
-      subtitle={status}
+      subtitle={clientSessionStatus(clientSession, nowMs, m)}
       expanded={open}
       onOpen={() => setOpen((current) => !current)}
       detail={
@@ -354,6 +347,11 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
             {deviceInfo.length > 0 ? (
               <p className="text-xs wrap-anywhere text-muted-foreground select-text">
                 {deviceInfo.join(" · ")}
+              </p>
+            ) : null}
+            {lastConnectedAt ? (
+              <p className="text-xs text-muted-foreground">
+                {gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt, timestampFormat) }}`}
               </p>
             ) : null}
             <AccessScopes scopes={clientSession.scopes} />
