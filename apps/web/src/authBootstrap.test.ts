@@ -242,7 +242,7 @@ describe("resolveInitialServerAuthGateState", () => {
       await expect(gateLoads[0]).resolves.toEqual(requiresAuth);
       const rejected = expect(submitServerAuthCredential(token!)).rejects.toMatchObject({
         _tag: "PrimaryEnvironmentPairingCredentialRejectedError",
-        message: "Invalid pairing token. Check the token and try again.",
+        message: "That pairing code did not work. It may be used or expired, so get a new one.",
       });
       await exchangeStarted.promise;
       await expect(resolveInitialServerAuthGateState()).resolves.toEqual(requiresAuth);
@@ -283,7 +283,7 @@ describe("resolveInitialServerAuthGateState", () => {
     await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
       status: "requires-auth",
       auth: LOOPBACK_AUTH,
-      errorMessage: "Invalid pairing token. Check the token and try again.",
+      errorMessage: "That pairing code did not work. It may be used or expired, so get a new one.",
     });
     await expect(resolveInitialServerAuthGateState()).resolves.toEqual({
       status: "requires-auth",

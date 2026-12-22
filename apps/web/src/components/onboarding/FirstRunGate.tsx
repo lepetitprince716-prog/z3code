@@ -1,8 +1,7 @@
-import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import {
@@ -25,8 +24,7 @@ import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../../state/s
 import { environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { Button } from "../ui/button";
-
-/** Pending blocks all rendering, including EventRouter welcome navigation. */
+import { StandalonePage, StandalonePageActions, StandalonePageHeader } from "../ui/standalone-page";
 
 const FIRST_RUN_DECISION_TIMEOUT_MS = 4_000;
 
@@ -176,20 +174,17 @@ function FirstRunRecovery({
   const settingsReadFailed = reason === "settings";
   const gt = useGT();
   return (
-    <main className="flex h-dvh min-h-0 items-center justify-center bg-background px-6 text-foreground">
-      <div className="flex max-w-sm flex-col items-center text-center">
-        <h1 className="text-lg font-semibold">
-          {settingsReadFailed ? gt`Could not read settings` : gt`Still connecting`}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {settingsReadFailed
-            ? gt`Your saved settings could not be loaded.`
-            : gt`z3code could not confirm this workspace.`}
-        </p>
+    <StandalonePage>
+      <StandalonePageHeader
+        title={settingsReadFailed ? gt`Could not read your settings` : gt`Still connecting`}
+        description={
+          settingsReadFailed
+            ? gt`This browser did not return the settings saved in it.`
+            : gt`The workstation has not answered yet. Check that z3code is running there.`
+        }
+      />
+      <StandalonePageActions>
         <Button
-          className="mt-5"
-          size="sm"
-          variant="outline"
           disabled={retrying}
           onClick={() => {
             if (settingsReadFailed) {
@@ -199,10 +194,9 @@ function FirstRunRecovery({
             }
           }}
         >
-          <RefreshIcon refreshing={retrying} />
-          {settingsReadFailed ? gt`Retry` : gt`Reload`}
+          <T>Try again</T>
         </Button>
-      </div>
-    </main>
+      </StandalonePageActions>
+    </StandalonePage>
   );
 }

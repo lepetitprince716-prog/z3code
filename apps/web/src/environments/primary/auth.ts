@@ -79,7 +79,7 @@ export class PrimaryEnvironmentPairingCredentialRejectedError extends Schema.Tag
   },
 ) {
   override get message(): string {
-    return m(msg("Invalid pairing token. Check the token and try again."));
+    return m(msg("That pairing code did not work. It may be used or expired, so get a new one."));
   }
 }
 
@@ -91,7 +91,7 @@ export class PrimaryEnvironmentAuthSessionTimeoutError extends Schema.TaggedErro
   },
 ) {
   override get message(): string {
-    return m(msg("Timed out waiting for authenticated session after bootstrap."));
+    return m(msg("Timed out waiting to sign in. Open the pairing link again."));
   }
 }
 
@@ -102,7 +102,7 @@ export class PrimaryEnvironmentPairingCredentialRequiredError extends Schema.Tag
   },
 ) {
   override get message(): string {
-    return m(msg("Enter a pairing token to continue."));
+    return m(msg("Enter a pairing code to continue."));
   }
 }
 
