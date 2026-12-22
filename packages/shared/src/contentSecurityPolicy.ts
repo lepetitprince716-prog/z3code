@@ -55,7 +55,8 @@ export function attachmentContentSecurityPolicy(scriptHashes: readonly string[])
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
-    "frame-ancestors 'none'",
+    // The app shows the page in a frame of its own.
+    "frame-ancestors 'self'",
     "sandbox allow-scripts allow-forms allow-popups allow-downloads",
   ].join("; ");
 }
