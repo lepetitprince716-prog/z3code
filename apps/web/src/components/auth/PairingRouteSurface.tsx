@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -10,7 +10,7 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { m } from "../../i18n/messages";
 
 export function PairingPendingSurface() {
   const gt = useGT();
@@ -32,7 +32,6 @@ export function PairingRouteSurface({
   onAuthenticated: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
   const [credential, setCredential] = useState(autoPairToken ?? "");
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
@@ -84,12 +83,12 @@ export function PairingRouteSurface({
     <StandalonePage>
       <StandalonePageHeader
         title={gt`Pair with this environment`}
-        description={describeAuthGate(messages)}
+        description={gt`Open a pairing link or paste a one-time token.`}
       />
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <div className="space-y-2">
-          <label className="text-sm font-medium" htmlFor="pairing-token">
+          <label className="block text-sm font-medium" htmlFor="pairing-token">
             <T>Pairing token</T>
           </label>
           <Input
@@ -100,14 +99,14 @@ export function PairingRouteSurface({
             disabled={isSubmitting}
             nativeInput
             onChange={(event) => setCredential(event.currentTarget.value)}
-            placeholder={gt`Paste a one-time token or pairing secret`}
+            aria-describedby={errorMessage ? "pairing-error" : undefined}
             spellCheck={false}
             value={credential}
           />
         </div>
 
         {errorMessage ? (
-          <Alert variant="error">
+          <Alert id="pairing-error" variant="error">
             <AlertDescription>{errorMessage}</AlertDescription>
           </Alert>
         ) : null}
@@ -126,10 +125,6 @@ export function PairingRouteSurface({
           </Button>
         </div>
       </form>
-
-      <div className="mt-6 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-        {describeSupportedMethods(messages)}
-      </div>
     </StandalonePage>
   );
 }
@@ -144,16 +139,4 @@ function errorMessageFromUnknown(error: unknown): string {
   }
 
   return m(msg("Authentication failed."));
-}
-
-function describeAuthGate(resolve: MessageResolver): string {
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
-}
-
-function describeSupportedMethods(resolve: MessageResolver): string {
-  return resolve(
-    msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
-    ),
-  );
 }

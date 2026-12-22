@@ -275,21 +275,23 @@ export function WelcomePage({
                 )}
               </div>
             ) : null}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              {projectsOpen ? (
-                <span />
-              ) : (
-                <span className="text-sm text-muted-foreground/60">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {projectsOpen ? null : (
+                <span className="text-sm text-muted-foreground">
                   {gt`Projects · after your first agent is ready`}
                 </span>
               )}
-              <div className="flex items-center gap-3">
+              <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
                 {agentReady ? null : (
-                  <InlineButton tone="muted" disabled={isImporting} onClick={start}>
+                  <InlineButton touchTarget="padded" disabled={isImporting} onClick={start}>
                     <T>Start without an agent</T>
                   </InlineButton>
                 )}
-                <Button disabled={!agentReady || isImporting} onClick={start}>
+                <Button
+                  variant={agentReady ? "default" : "outline"}
+                  disabled={!agentReady || isImporting}
+                  onClick={start}
+                >
                   {isImporting
                     ? selected.length > 0
                       ? gt`Importing…`
@@ -344,10 +346,9 @@ function WelcomeHeadline({
           gt`Install and sign in to a provider CLI in a terminal.`,
         ];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-        {bright} <span className="text-muted-foreground">{muted}</span>
-      </h1>
+    <div className="space-y-1.5 [overflow-wrap:anywhere]">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground">{bright}</h1>
+      <p className="text-pretty text-base leading-relaxed text-muted-foreground">{muted}</p>
     </div>
   );
 }
