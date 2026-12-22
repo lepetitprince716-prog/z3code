@@ -1324,6 +1324,52 @@ describe("tool results in the timeline", () => {
       supportsConversationRollback: false,
     }).map((row) => row.kind);
 
+  it.each([
+    { status: "pending" as const, shown: false },
+    { status: "resolved" as const, shown: true },
+  ])("shows a step only once its request is $status", ({ status, shown }) => {
+    const stepNodeId = NodeId.make("step");
+    const requestNodeId = NodeId.make("request");
+    const step = { ...command("step", 1), nodeId: stepNodeId, status: "running" as const };
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(step), visible(command("other", 2))],
+      optimisticMessages: [],
+      nodes: [
+        {
+          id: requestNodeId,
+          threadId: step.threadId,
+          runId,
+          parentNodeId: stepNodeId,
+          rootNodeId: NodeId.make("root"),
+          kind: "approval_request",
+          status: "waiting",
+          countsForRun: false,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: RuntimeRequestId.make("request"),
+          checkpointScopeId: null,
+          startedAt: at(1),
+          completedAt: null,
+        },
+      ],
+      runtimeRequests: [
+        {
+          id: RuntimeRequestId.make("request"),
+          nodeId: requestNodeId,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "command",
+          status,
+          responseCapability: { type: "message" },
+          createdAt: at(1),
+          resolvedAt: null,
+        },
+      ],
+    });
+    expect(entries.map((entry) => entry.id)).toEqual(shown ? ["step", "other"] : ["other"]);
+  });
+
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (

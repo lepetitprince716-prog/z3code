@@ -633,6 +633,12 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
+  // A step still waiting for permission has not started; its request stands above the composer.
+  const waitingStepNodeIds = new Set(
+    (input.runtimeRequests ?? []).flatMap((request) =>
+      request.status === "pending" ? (nodeById.get(request.nodeId)?.parentNodeId ?? []) : [],
+    ),
+  );
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -658,6 +664,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint" && item.status !== "failed") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    if (item.nodeId !== null && item.type !== "subagent" && waitingStepNodeIds.has(item.nodeId))
+      continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
