@@ -10299,7 +10299,7 @@
   "5d5ba2fc21f9f926": [["environment"], " is not connected, so its use is missing here."],
   "219f5ca1342d84c2": [["environment"], " could not report its turns, so they are missing here."],
   "ab25bdbc99dbaa68": "No known price",
-  "be42c99597e89446": "Needs your permission",
+  "fd22687cbd3524a3": "Not allowed",
   "867635f7b1a0258b": "Hour",
   "1a0bf0162853daed": "Day",
   "8751a5e7387b6e20": "Usage metric",
