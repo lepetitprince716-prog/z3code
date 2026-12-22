@@ -4,6 +4,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { requestConfirmDialog, resetConfirmDialogForTests } from "~/confirmDialog";
 import { act, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { CommandDialog, CommandDialogPopup } from "./command";
+import { Dialog, DialogPopup } from "./dialog";
 
 describe("dialog initial focus", () => {
   it.each([
@@ -29,4 +31,19 @@ describe("dialog initial focus", () => {
       await expect(confirmation).resolves.toBe(confirmed);
     },
   );
+});
+
+it("dims the dialog behind a command dialog", async () => {
+  await using _screen = await render(
+    <Dialog defaultOpen>
+      <DialogPopup aria-label="Settings">
+        <CommandDialog defaultOpen>
+          <CommandDialogPopup aria-label="Choose an icon">Icons</CommandDialogPopup>
+        </CommandDialog>
+      </DialogPopup>
+    </Dialog>,
+  );
+
+  await expect.element(page.getByRole("dialog", { name: "Choose an icon" })).toBeVisible();
+  expect(document.querySelector('[data-slot="command-dialog-backdrop"]')).not.toBeNull();
 });
