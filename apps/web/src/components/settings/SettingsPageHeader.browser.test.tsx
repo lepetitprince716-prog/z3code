@@ -4,7 +4,7 @@ import { page } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
 import { Button } from "../ui/button";
-import { SettingsPageContainer } from "./settingsLayout";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsPageFrame } from "./SettingsPageHeader";
 
 it("keeps a page's name, actions and close button in the header", async () => {
@@ -74,4 +74,19 @@ it.each([1000, 390])("cuts a long name instead of moving the buttons at %i px", 
   expect(header.height).toBe(56);
   expect(header.right - close.right).toBeLessThan(20);
   expect(close.top + close.height / 2).toBeCloseTo(back.top + back.height / 2, 0);
+});
+
+it("keeps a hidden heading far down the page from stretching the frame", async () => {
+  await using _screen = await render(
+    <div data-testid="frame" className="relative flex h-64 flex-col overflow-hidden">
+      <SettingsPageContainer>
+        <div className="h-[600px] shrink-0" />
+        <SettingsSection title="General" hideTitle>
+          rows
+        </SettingsSection>
+      </SettingsPageContainer>
+    </div>,
+  );
+  const frame = page.getByTestId("frame").element();
+  expect(frame.scrollHeight).toBe(frame.clientHeight);
 });
