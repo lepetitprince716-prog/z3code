@@ -41,11 +41,13 @@ export function ThreadDetailsTasks({
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
-        title={gt`Tasks`}
+        title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
         showHeading={false}
       >
         <div className="flex h-7 min-w-0 items-center gap-2.5 px-2.5 text-sm">
-          <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
+          <span className="shrink-0 text-muted-foreground">{gt({
+            context: "the to-do list an agent keeps while it works",
+          })`Tasks`}</span>
           <span className="min-w-0 flex-1 truncate text-foreground">
             {current?.text ?? gt`All done`}
           </span>
@@ -58,7 +60,7 @@ export function ThreadDetailsTasks({
   return (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
-      title={gt`Tasks`}
+      title={gt({ context: "the to-do list an agent keeps while it works" })`Tasks`}
       actions={
         <Button
           variant="ghost-muted"
