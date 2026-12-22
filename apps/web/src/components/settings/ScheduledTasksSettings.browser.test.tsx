@@ -317,7 +317,7 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(screen.getByRole("button", { name: "New task" })).toHaveFocus();
   });
 
-  it("says that a run started and leads to its thread, then when it last succeeded", async () => {
+  it("says that a run started and leads to its thread, then when it last ran", async () => {
     setup();
     vi.setSystemTime("2026-09-17T08:00:45.000Z");
     const addToast = vi.spyOn(toastManager, "add");
@@ -338,7 +338,7 @@ describe("ScheduledTasksSettings", () => {
       Effect.succeed({ task: ran, threadId: ThreadId.make("started-thread") }),
     );
     await using screen = await render(<ScheduledTasksSettings />);
-    await expect.element(screen.getByText("Last run succeeded just now")).toBeVisible();
+    await expect.element(screen.getByText("Last run just now")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Run now" }));
     await vi.waitFor(() =>

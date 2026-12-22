@@ -889,11 +889,12 @@ function ScheduledTaskRow({
       }
       detail={
         hasThread || task.lastRunStatus === "failed" || task.lastRunStatus === "succeeded" ? (
-          <div className="-mt-1 flex min-h-7 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          <div className="-mt-2 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            {/* The server records a success once the run has started, and a failure when it fails. */}
             {task.lastRunStatus === "succeeded" ? (
               <span>
                 <T>
-                  Last run succeeded <ScheduledRelativeLabel past value={task.lastRunAt} />
+                  Last run <ScheduledRelativeLabel past value={task.lastRunAt} />
                 </T>
               </span>
             ) : null}
