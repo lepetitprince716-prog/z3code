@@ -116,6 +116,17 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command: "thread.steerQueuedMessage",
     when: "!terminalFocus && (!editableFocus || composerFocus) && (isMac || !composerFocus || composerEmpty)",
   },
+  // Later than every other Mod+Enter: with nothing typed there is nothing to send.
+  {
+    key: "mod+enter",
+    command: "approval.accept",
+    when: "approvalPending && composerEmpty && (!editableFocus || composerFocus) && !terminalFocus",
+  },
+  {
+    key: "mod+backspace",
+    command: "approval.decline",
+    when: "approvalPending && composerEmpty && (!editableFocus || composerFocus) && !terminalFocus",
+  },
   { key: "mod+n", command: "chat.new", when: "!terminalFocus" },
   { key: "mod+shift+o", command: "chat.new", when: "!terminalFocus" },
   { key: "mod+shift+n", command: "chat.newLocal", when: "!terminalFocus" },

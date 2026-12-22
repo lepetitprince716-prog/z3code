@@ -329,7 +329,9 @@ export function resolveChatShortcutCommand(
     : null;
 }
 
-function formatShortcutKeyLabel(key: string): string {
+function formatShortcutKeyLabel(key: string, isMac: boolean): string {
+  if (isMac && key === "enter") return "\u21b5";
+  if (isMac && key === "backspace") return "\u232b";
   if (key === " ") return "Space";
   if (key.length === 1) return key.toUpperCase();
   if (key === "escape") return "Esc";
@@ -356,7 +358,7 @@ export function formatShortcutKeyParts(
   if (showAlt) parts.push(useMetaForMod ? "\u2325" : "Alt");
   if (showShift) parts.push(useMetaForMod ? "\u21e7" : "Shift");
   if (showMeta) parts.push(useMetaForMod ? "\u2318" : "Meta");
-  parts.push(formatShortcutKeyLabel(shortcut.key));
+  parts.push(formatShortcutKeyLabel(shortcut.key, useMetaForMod));
   return parts;
 }
 
