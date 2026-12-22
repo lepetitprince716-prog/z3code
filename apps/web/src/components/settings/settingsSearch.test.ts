@@ -5,6 +5,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
+  movedSettingsPath,
   searchSettings,
   settingsNavGroups,
   SETTINGS_NAV_LABELS,
@@ -80,6 +81,13 @@ describe("searchSettings", () => {
         scope: "environment-defaults",
       });
     }
+  });
+
+  it("follows an old link to the page its row moved to", () => {
+    expect(movedSettingsPath("/settings/threads", "add-project-starts-in")).toBe(
+      "/settings/projects",
+    );
+    expect(movedSettingsPath("/settings/threads", "fallback-model")).toBeNull();
   });
 
   it("shows the Tools page in nav and search", () => {
