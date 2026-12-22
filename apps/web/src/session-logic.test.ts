@@ -22,6 +22,7 @@ import {
   OrchestrationV2DomainEventJson,
   OrchestrationV2TurnItemJson,
   type OrchestrationV2TurnItem,
+  type ProviderApprovalDecision,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
@@ -1325,7 +1326,11 @@ describe("tool results in the timeline", () => {
     }).map((row) => row.kind);
 
   const rootNodeId = NodeId.make("root");
-  const requestUnder = (parentNodeId: NodeId, status: "pending" | "resolved") => ({
+  const requestUnder = (
+    parentNodeId: NodeId,
+    status: "pending" | "resolved",
+    decision?: ProviderApprovalDecision,
+  ) => ({
     nodes: [
       {
         id: NodeId.make("request"),
@@ -1354,6 +1359,7 @@ describe("tool results in the timeline", () => {
         kind: "command" as const,
         status,
         responseCapability: { type: "message" as const },
+        ...(decision === undefined ? {} : { decision }),
         createdAt: at(1),
         resolvedAt: null,
       },
@@ -1361,15 +1367,16 @@ describe("tool results in the timeline", () => {
   });
 
   it.each([
-    { status: "pending" as const, shown: ["other"] },
-    { status: "resolved" as const, shown: ["step", "other"] },
-  ])("shows a step only once its request is $status", ({ status, shown }) => {
+    { status: "pending" as const, decision: undefined, shown: ["other"] },
+    { status: "resolved" as const, decision: "accept" as const, shown: ["step", "other"] },
+    { status: "resolved" as const, decision: "decline" as const, shown: ["other"] },
+  ])("shows a step only if it may run: $status, $decision", ({ status, decision, shown }) => {
     const nodeId = NodeId.make("step");
     const step = { ...command("step", 1), nodeId, status: "running" as const };
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [visible(step), visible(command("other", 2))],
       optimisticMessages: [],
-      ...requestUnder(nodeId, status),
+      ...requestUnder(nodeId, status, decision),
     });
     expect(entries.map((entry) => entry.id)).toEqual(shown);
   });

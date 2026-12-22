@@ -14,6 +14,7 @@ import {
   type ToolActivitySurface,
   type ToolActivityIcon,
   type ToolActivitySource,
+  type ProviderApprovalDecision,
 } from "@t3tools/contracts";
 import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
@@ -400,6 +401,10 @@ function fileSearchTitle(
   return title;
 }
 
+function isTurnedDown(decision: ProviderApprovalDecision | undefined): boolean {
+  return decision === "decline" || decision === "cancel";
+}
+
 function answeredApproval(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>,
   requests: TimelineEntriesInput["runtimeRequests"],
@@ -407,7 +412,7 @@ function answeredApproval(
 ): Pick<WorkLogEntry, "approvalAnswer" | "label"> | null {
   const decision = requests?.find((request) => request.id === item.requestId)?.decision;
   if (decision === undefined) return null;
-  const declined = decision === "decline" || decision === "cancel";
+  const declined = isTurnedDown(decision);
   const request = item.prompt?.trim().replace(/\s+/g, " ") || item.title?.trim();
   return {
     approvalAnswer: declined ? "declined" : "approved",
@@ -634,10 +639,12 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
   // A step still waiting for permission has not started; its request stands above the composer.
+  // One that was turned down never will; its request says so in its place.
   // A request that names no step hangs under the turn itself, whose node carries the user's message.
-  const waitingStepNodeIds = new Set(
+  const heldStepNodeIds = new Set(
     (input.runtimeRequests ?? []).flatMap((request) => {
-      const node = request.status === "pending" ? nodeById.get(request.nodeId) : undefined;
+      const held = request.status === "pending" || isTurnedDown(request.decision);
+      const node = held ? nodeById.get(request.nodeId) : undefined;
       return node?.parentNodeId === node?.rootNodeId ? [] : (node?.parentNodeId ?? []);
     }),
   );
@@ -666,7 +673,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint" && item.status !== "failed") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
-    if (item.nodeId !== null && item.type !== "subagent" && waitingStepNodeIds.has(item.nodeId))
+    if (item.nodeId !== null && item.type !== "subagent" && heldStepNodeIds.has(item.nodeId))
       continue;
     if (
       item.type === "user_message" &&
