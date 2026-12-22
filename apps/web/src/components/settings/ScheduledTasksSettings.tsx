@@ -1581,6 +1581,8 @@ function ScheduledTaskEditorForm({
     tasksQuery.data !== null &&
     !tasksQuery.data.tasks.some((entry) => entry.id === draft.editingId);
   const runAtZone = scheduleTimeZoneLabel(tasksQuery.data?.timeZone);
+  // A one-time run is entered in this browser's zone, a repeating one in the workstation's.
+  const deviceZone = scheduleTimeZoneLabel(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   const liveTask = tasksQuery.data
     ? (tasksQuery.data.tasks.find((entry) => entry.id === draft.editingId) ?? null)
     : task;
@@ -2058,13 +2060,16 @@ function ScheduledTaskEditorForm({
                   </SettingsFold>
                 </div>
               ) : draft.scheduleMode === "once" ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Label htmlFor="scheduled-task-run-at">
                     <T>Run on</T>
                   </Label>
                   <Input
                     type="datetime-local"
                     id="scheduled-task-run-at"
+                    aria-describedby={
+                      deviceZone === undefined ? undefined : "scheduled-task-run-at-zone"
+                    }
                     nativeInput
                     className="w-56"
                     value={draft.runAt}
@@ -2072,6 +2077,11 @@ function ScheduledTaskEditorForm({
                       setDraft((current) => ({ ...current, runAt: event.target.value }))
                     }
                   />
+                  {deviceZone === undefined ? null : (
+                    <span id="scheduled-task-run-at-zone" className="text-xs text-muted-foreground">
+                      {deviceZone}
+                    </span>
+                  )}
                 </div>
               ) : draft.scheduleMode === "fixed" ? (
                 <div className="flex flex-wrap items-center gap-3">

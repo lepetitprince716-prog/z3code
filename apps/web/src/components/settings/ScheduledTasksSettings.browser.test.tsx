@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
@@ -416,6 +417,15 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(url).toHaveFocus();
     await page.getByRole("button", { name: "Done" }).click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("names the time zone a one-time run is entered in", async () => {
+    setup();
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("button", { name: "Once", exact: true }).click();
+    const zone = scheduleTimeZoneLabel(new Intl.DateTimeFormat().resolvedOptions().timeZone)!;
+    await expect.element(page.getByLabelText("Run on")).toHaveAccessibleDescription(zone);
   });
 
   it.each([
