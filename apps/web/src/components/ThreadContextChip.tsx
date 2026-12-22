@@ -1,8 +1,9 @@
+import { sideChatTitle } from "@t3tools/client-runtime/contract-labels";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { ThreadContextRecord, ProjectId } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -22,6 +23,7 @@ export function ThreadContextChip(props: {
   unreadable?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { environmentId, threadId } = props.record;
   const shell = useThreadShell({ environmentId, threadId });
   const lookup = useEnvironmentQuery(
@@ -35,7 +37,10 @@ export function ThreadContextChip(props: {
   const metadata = lookup.data?.[threadId];
   const projectId = shell?.projectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
-  const title = shell?.title?.trim() || metadata?.title.trim() || props.record.title;
+  const title = sideChatTitle(
+    shell?.title?.trim() || metadata?.title.trim() || props.record.title,
+    m,
+  );
   const navigate = useNavigate();
   return (
     <Tooltip>

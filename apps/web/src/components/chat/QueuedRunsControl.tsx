@@ -214,7 +214,7 @@ export function QueuedRunsControl({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: m(msg("Could not send queued message")),
+        title: m(msg("Couldn't send queued message")),
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)

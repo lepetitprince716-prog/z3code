@@ -23,11 +23,11 @@ export function createLocalApi(): LocalApi {
     },
     shell: {
       openExternal: async (url) => {
-        if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
+        if (!isWebUrl(url)) throw new Error(m(msg("Couldn't open link.")));
         // `noopener` makes open() return null even on success, so open a blank tab to detect a
         // blocked pop-up, then navigate it through a `noreferrer` link to keep our origin private.
         const opened = window.open("", "_blank");
-        if (!opened) throw new Error(m(msg("Unable to open link.")));
+        if (!opened) throw new Error(m(msg("Couldn't open link.")));
         opened.opener = null;
         const link = opened.document.createElement("a");
         link.href = url;

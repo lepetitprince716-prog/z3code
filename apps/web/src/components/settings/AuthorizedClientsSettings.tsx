@@ -139,8 +139,8 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           type: "error",
           title: canCopyToClipboard
             ? kind === "link"
-              ? gt`Could not copy pairing URL`
-              : gt`Could not copy pairing code`
+              ? gt`Couldn't copy pairing URL`
+              : gt`Couldn't copy pairing code`
             : gt`Clipboard copy unavailable`,
           description: canCopyToClipboard ? error.message : gt`Showing the full value instead.`,
         }),
@@ -467,11 +467,11 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Could not create the link.`;
+          : gt`Couldn't create the link.`;
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not create the link`,
+          title: gt`Couldn't create the link`,
           description: message,
         }),
       );

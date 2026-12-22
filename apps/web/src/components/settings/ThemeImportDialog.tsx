@@ -253,7 +253,7 @@ function ThemeImportBody({
     if (!isCurrentRequest(requestId)) return;
     setIsReading(false);
     if (fileText._tag === "Failure") {
-      setError(gt`Could not read that file. Paste the JSON below instead.`);
+      setError(gt`Couldn't read that file. Paste the JSON below instead.`);
       return;
     }
     setJson(fileText.value);

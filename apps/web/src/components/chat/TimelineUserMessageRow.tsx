@@ -368,10 +368,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         )}
         data-user-message-bubble=""
       >
-        <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
+        <MessageAuthorHeading>{gt`Scheduled task`}</MessageAuthorHeading>
         <FoldedMessageHeader
           icon={CalendarClockIcon}
-          label={gt`Automation`}
+          label={gt`Scheduled task`}
           fitLabel
           summary={summary}
           expanded={expanded}
@@ -399,7 +399,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
                 search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
                 className="rounded-sm text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <T>Open automation</T>
+                <T>Open scheduled task</T>
               </Link>
             ) : null}
             <TimelineRowTimestamp

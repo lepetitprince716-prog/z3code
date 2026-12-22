@@ -59,7 +59,7 @@ type Loaded =
   | { readonly status: "invalid"; readonly message: string }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = msg("Could not reach this workstation. Try again.");
+const UNREACHABLE = msg("Couldn't reach this workstation. Try again.");
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
 type McpApprovalAnswer<A> =

@@ -73,12 +73,12 @@ describe("AddEnvironmentDialog", () => {
     await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
     const dialog = page.getByRole("dialog");
     await userEvent.fill(
-      dialog.getByLabelText("Pairing link or host"),
+      dialog.getByLabelText("Pairing link or address"),
       "https://desk.example:3737/pair#token=abc",
     );
     await userEvent.fill(dialog.getByLabelText("Name on this device"), "Local name");
     await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
-    await expect.element(dialog.getByText(/Could not allow this address/)).toBeVisible();
+    await expect.element(dialog.getByText(/Couldn't allow this address/)).toBeVisible();
     expect(mocks.add).toHaveBeenCalledExactlyOnceWith("https://desk.example:3737");
     expect(mocks.connectPairing).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("z3connect:pair")).toBeNull();
@@ -95,7 +95,7 @@ describe("AddEnvironmentDialog", () => {
     await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
     const dialog = page.getByRole("dialog");
     await userEvent.fill(
-      dialog.getByLabelText("Pairing link or host"),
+      dialog.getByLabelText("Pairing link or address"),
       "https://desk.example/pair#token=abc",
     );
     await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
@@ -144,7 +144,7 @@ describe("AddEnvironmentDialog", () => {
       await expect.element(option).toBeChecked();
       if (pairOnly) await userEvent.click(option);
       await userEvent.fill(
-        dialog.getByLabelText("Pairing link or host"),
+        dialog.getByLabelText("Pairing link or address"),
         "https://desk.example/pair#token=abc",
       );
       await userEvent.click(dialog.getByRole("button", { name: "Add workstation" }));
@@ -178,7 +178,7 @@ describe("AddEnvironmentDialog", () => {
     await userEvent.click(page.getByRole("button", { name: "Add workstation" }));
     const dialog = page.getByRole("dialog");
     await userEvent.fill(
-      dialog.getByLabelText("Pairing link or host"),
+      dialog.getByLabelText("Pairing link or address"),
       "http://office.test:3737/pair#token=abc",
     );
     await userEvent.fill(dialog.getByLabelText("Name on this device"), "  Workbench  ");

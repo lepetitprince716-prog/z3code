@@ -20,7 +20,7 @@ test(
 
       await forkActions.tap();
       await screen.getByRole("menuitem", "Regenerate title").tap();
-      await expect(screen.getByText("Failed to regenerate thread title")).toBeVisible();
+      await expect(screen.getByText("Couldn't regenerate thread title")).toBeVisible();
       await app.screenshot("regenerate-result");
       await expect(screen.getByText("Codex CLI command", { exact: false })).toBeVisible();
     });

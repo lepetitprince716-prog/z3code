@@ -49,7 +49,7 @@ export function ThinkingTranslationSettings() {
       {...searchableSetting("thinking-translation")}
       description={
         mixed
-          ? gt`The selected targets use different translation modes.`
+          ? gt`The selected workstations and projects use different modes.`
           : messages(MODE_DESCRIPTIONS[settings.thinkingTranslation])
       }
       status={

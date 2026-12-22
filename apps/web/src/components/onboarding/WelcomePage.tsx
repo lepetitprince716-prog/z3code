@@ -1,3 +1,4 @@
+import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AgentSessionProjectCandidate,
@@ -86,9 +87,7 @@ const AddProviderInstanceDialog = lazy(() =>
   })),
 );
 
-const SCAN_LIMIT_MESSAGE = msg(
-  "Scan limit reached. Some projects or conversations may be missing.",
-);
+const SCAN_LIMIT_MESSAGE = msg("Scan limit reached. Some projects or threads may be missing.");
 
 /**
  * First-run page for one workstation: its agents, then the projects found in agent history.
@@ -207,7 +206,7 @@ export function WelcomePage({
         holdPageRef.current = false;
         const errorToast = {
           type: "error",
-          title: gt`Could not finish setup`,
+          title: gt`Couldn't finish setup`,
           description: gt`Your settings could not be saved. Try again.`,
         } as const;
         if (completionErrorToastIdRef.current === null) {
@@ -468,7 +467,7 @@ function AgentsSection({
         const cause = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt`Could not turn on ${{ agent: agentName(provider) }}`,
+          title: gt`Couldn't turn on ${{ agent: agentName(provider) }}`,
           ...(cause instanceof Error ? { description: cause.message } : {}),
         });
       }
@@ -637,7 +636,7 @@ function FindProjectsSection({
     );
     // Discovery goes ahead either way; Usage asks again for any agent that did not save.
     if (results.some((result) => result._tag === "Failure" && !isAtomCommandInterrupted(result))) {
-      toastManager.add({ type: "error", title: gt`Could not save usage access` });
+      toastManager.add({ type: "error", title: gt`Couldn't save usage access` });
     }
   };
   if (importSourceCount === 0) return null;
@@ -735,7 +734,7 @@ function ProjectsSection({
           role="alert"
           className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground"
         >
-          <span>{gt`Could not check projects. ${{ error: scan.error }}`}</span>
+          <span>{gt`Couldn't check projects. ${{ error: scan.error }}`}</span>
           {retry}
         </div>
       </WelcomeSection>
@@ -866,7 +865,7 @@ function ProjectsSection({
           role="alert"
           className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground"
         >
-          <span>{gt`Could not check projects again. ${{ error: scan.error }}`}</span>
+          <span>{gt`Couldn't check projects again. ${{ error: scan.error }}`}</span>
           {retry}
         </div>
       ) : null}
@@ -901,7 +900,7 @@ function AgentRow({
       : state === "attention"
         ? (provider.unavailableReason ??
           brokenMessage ??
-          provider.message ??
+          (provider.message && providerStatusText(provider.message, messages)) ??
           getProviderSummary(provider, messages).headline)
         : (brokenMessage ?? getProviderSummary(provider, messages).headline);
   return (
@@ -1192,7 +1191,7 @@ function useProjectImport({
           },
         )}`;
       } else {
-        importWarningRef.current = gt`Could not import thread history.`;
+        importWarningRef.current = gt`Couldn't import thread history.`;
       }
     }
     finishAfterImport();

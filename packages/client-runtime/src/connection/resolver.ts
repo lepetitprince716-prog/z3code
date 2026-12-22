@@ -109,7 +109,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
+          msg`Connection profile ${{ connectionId: target.connectionId }} is not a paired connection.`,
         ),
       });
     }

@@ -11,7 +11,6 @@ import {
 } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { QrCode } from "@t3tools/shared/qrCode";
-import { buildPairingAppLink } from "@t3tools/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import { HttpServer } from "effect/http";
@@ -253,15 +252,14 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
   [
     "z3code server is ready.",
     `Connection string: ${accessInfo.connectionString}`,
-    `Token: ${accessInfo.token}`,
+    `Pairing code: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
-    `App link: ${buildPairingAppLink(accessInfo.pairingUrl)}`,
     ...(isLoopbackHost(new URL(accessInfo.connectionString).hostname)
       ? []
       : [
           "",
           "Warning: this address uses plain HTTP. Anyone on the same network can read the",
-          "token and control this machine. Use it over a VPN or tailnet you trust.",
+          "pairing code and control this workstation. Use it over a VPN or tailnet you trust.",
         ]),
     "",
     renderTerminalQrCode(accessInfo.pairingUrl),

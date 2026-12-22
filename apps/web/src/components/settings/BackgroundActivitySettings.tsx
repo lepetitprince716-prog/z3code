@@ -196,7 +196,7 @@ export function BackgroundActivitySettingsRow() {
               ref={configureButtonRef}
               size="sm"
               variant="ghost"
-              aria-label={gt`Configure advanced background activity`}
+              aria-label={gt`Customize background activity`}
               onClick={() => setBackgroundActivityDialogOpen(true)}
             >
               <T>Edit</T>

@@ -101,9 +101,9 @@ export function RequestGone({ child = false }: { child?: boolean }) {
   return (
     <p className="text-warning-foreground text-sm">
       {child ? (
-        <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+        <T>The agent process is gone. Stop or restart this subagent to respond.</T>
       ) : (
-        <T>Provider process is gone. Interrupt or restart the run to respond.</T>
+        <T>The agent process is gone. Stop or restart the turn to respond.</T>
       )}
     </p>
   );

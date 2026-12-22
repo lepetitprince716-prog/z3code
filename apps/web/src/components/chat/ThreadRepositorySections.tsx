@@ -266,7 +266,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg`Could not add ${{ name: repository.name }}`),
+          title: m(msg`Couldn't add ${{ name: repository.name }}`),
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -322,7 +322,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
             <PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
             <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
               {addingName === null
-                ? gt`Other repositories...`
+                ? gt`Other repositories…`
                 : gt`Adding a worktree of ${{ name: addingName }}…`}
             </span>
           </MenuTrigger>

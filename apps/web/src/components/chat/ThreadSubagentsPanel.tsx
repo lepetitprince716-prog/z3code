@@ -474,7 +474,7 @@ function SubagentRowItem(props: {
     attentionKind === "approval"
       ? gt`Needs approval`
       : attentionKind === "user_input"
-        ? gt`Needs input`
+        ? gt`Needs an answer`
         : null;
   const preview = formatCompactPreview(
     (subagent ? subagentDetailPreview(subagent) : null) ??
@@ -851,8 +851,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title:
-          target.kind === "workflow" ? gt`Could not stop workflow` : gt`Could not stop subagent`,
+        title: target.kind === "workflow" ? gt`Couldn't stop workflow` : gt`Couldn't stop subagent`,
       });
     }
   };
@@ -874,7 +873,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         ) : familyReadState === "failed" ? (
           <>
             <span className="min-w-0 flex-1">
-              <T>Could not load subagents</T>
+              <T>Couldn&apos;t load subagents</T>
             </span>
             <Button
               size="xs"
@@ -935,7 +934,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
               {familyReadState === "failed" ? (
                 <div className="mt-2 flex items-center justify-between gap-2 px-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">
-                    <T>Could not load subagents</T>
+                    <T>Couldn&apos;t load subagents</T>
                   </span>
                   <Button
                     size="xs"

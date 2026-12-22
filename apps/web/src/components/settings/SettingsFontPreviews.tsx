@@ -17,18 +17,19 @@ const PREVIEW_SKILLS: ReadonlyArray<ServerProviderSkill> = [
   { name: "frontend-design", path: ".agents/skills/frontend-design/SKILL.md", enabled: true },
 ];
 
-const PROMPT_PREVIEW_TEXT =
-  "Use $frontend-design to fix the flaky test in " +
-  "[surface.test.ts](apps/web/src/terminal/ghostty/surface.test.ts) and align the header with " +
-  "[SettingsPanels.tsx](apps/web/src/components/settings/SettingsPanels.tsx) before shipping.";
+const PREVIEW_SKILL = "$frontend-design";
+const PREVIEW_TEST_LINK = "[surface.test.ts](apps/web/src/terminal/ghostty/surface.test.ts)";
+const PREVIEW_PANEL_LINK =
+  "[SettingsPanels.tsx](apps/web/src/components/settings/SettingsPanels.tsx)";
 
 function noop() {}
 
 export function PromptFontPreview() {
   const gt = useGT();
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
-  const [prompt, setPrompt] = useState(PROMPT_PREVIEW_TEXT);
-  const [cursor, setCursor] = useState(PROMPT_PREVIEW_TEXT.length);
+  const sample = gt`Use ${{ skill: PREVIEW_SKILL }} to fix the flaky test in ${{ test: PREVIEW_TEST_LINK }} and align the header with ${{ panel: PREVIEW_PANEL_LINK }} before shipping.`;
+  const [prompt, setPrompt] = useState(sample);
+  const [cursor, setCursor] = useState(sample.length);
   const onChange = (nextValue: string, nextCursor: number) => {
     setPrompt(nextValue);
     setCursor(nextCursor);

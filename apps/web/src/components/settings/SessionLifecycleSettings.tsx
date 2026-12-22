@@ -259,7 +259,7 @@ export function SessionLifecycleSettings() {
           <div className="flex items-center gap-2">
             {warmSessionLimit !== null ? (
               <SessionLimit
-                label={gt`Warm sessions`}
+                label={gt`Warm agents`}
                 value={warmSessionLimit}
                 max={64}
                 disabled={!writable}
@@ -267,7 +267,7 @@ export function SessionLifecycleSettings() {
               />
             ) : null}
             <Switch
-              aria-label={gt`Limit warm sessions`}
+              aria-label={gt`Limit warm agents`}
               checked={warmSessionLimit !== null}
               disabled={!writable}
               onCheckedChange={(checked) =>

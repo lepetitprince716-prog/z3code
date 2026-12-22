@@ -318,13 +318,10 @@ export function AppearanceSettingsPanel() {
           <SettingsRow
             {...searchableSetting("environment-identification")}
             description={environmentIdentificationDescription}
-            resetAction={reset(
-              "environmentIdentificationMode",
-              gt`Reset environment identification to default`,
-            )}
+            resetAction={reset("environmentIdentificationMode", gt`Reset build marker to default`)}
             control={
               <SettingsSelect
-                label={gt`Environment identification`}
+                label={gt`Build marker`}
                 value={identificationMode}
                 options={identificationChoices.map(([value, label]) => ({
                   value,

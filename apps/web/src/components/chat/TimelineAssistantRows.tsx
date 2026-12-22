@@ -80,7 +80,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               key={resource.attachmentId}
               environmentId={ctx.activeThreadEnvironmentId}
               resource={resource}
-              alt={gt`Assistant image`}
+              alt={gt`Image from the agent`}
               onImageExpand={ctx.onImageExpand}
             />
           ))}

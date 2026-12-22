@@ -11,6 +11,7 @@ import {
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+import { parseClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
 import { mFallback, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -32,6 +33,7 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   [RUN_STOPPED_BY_USER_REASON]: msg("Stopped by user"),
   [RUN_STOPPED_BY_PROVIDER_REASON]: msg("Stopped by the provider"),
   "Provider error": msg("Provider error"),
+  "This ACP agent has not been checked yet.": msg("This ACP agent has not been checked yet."),
   "Message is too long": msg("Message is too long"),
   "Cannot compact an empty thread": msg("Cannot compact an empty thread"),
   "Couldn't recreate thread workspace": msg("Couldn't recreate thread workspace"),
@@ -50,6 +52,12 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   "Answer delivery not confirmed": msg("Answer delivery not confirmed"),
   "Workspace preparation cancelled": msg("Workspace preparation cancelled"),
   "Workspace preparation failed": msg("Workspace preparation failed"),
+  "Workspace ready": msg("Workspace ready"),
+  "Provider handoff": msg("Provider handoff"),
+  "Imported context": msg("Imported context"),
+  "Resumed thread": msg("Resumed thread"),
+  "Interrupt requested": msg("Interrupt requested"),
+  Interrupted: msg("Interrupted"),
   "Stopped to apply /goal": msg("Stopped to apply /goal"),
   "Stopped to send a new message": msg("Stopped to send a new message"),
   "Killed: out of memory.": msg("Killed: out of memory."),
@@ -67,6 +75,125 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
 export function serverTextLabel(text: string, resolve: M = mFallback): string {
   const label = SERVER_TEXT_LABELS[text];
   return label === undefined ? text : resolve(label);
+}
+
+// A side chat is saved under this title until its first message names it.
+const NEW_SIDE_CHAT_TITLE = "Side chat";
+
+export function sideChatTitle(title: string, resolve: M = mFallback): string {
+  return title === NEW_SIDE_CHAT_TITLE ? resolve(msg("Side chat")) : title;
+}
+
+// An agent names its own model options. These are the names the server gives the common ones.
+const MODEL_OPTION_LABELS: Readonly<Record<string, string | Msg>> = {
+  Default: msg({ context: "model option value" })`Default`,
+  On: msg({ context: "model option value" })`On`,
+  Off: msg({ context: "model option value" })`Off`,
+  Unknown: msg({ context: "model option value" })`Unknown`,
+  None: msg({ context: "reasoning level" })`None`,
+  Minimal: msg({ context: "reasoning level" })`Minimal`,
+  Low: msg({ context: "reasoning level" })`Low`,
+  Medium: msg({ context: "reasoning level" })`Medium`,
+  High: msg({ context: "reasoning level" })`High`,
+  "Extra High": msg({ context: "reasoning level" })`Extra high`,
+  Max: msg({ context: "reasoning level" })`Max`,
+  Fast: msg({ context: "speed tier" })`Fast`,
+  Standard: msg({ context: "speed tier" })`Standard`,
+  Reasoning: msg({ context: "model option name" })`Reasoning`,
+  Thinking: msg({ context: "model option name" })`Thinking`,
+  Agent: msg({ context: "model option name" })`Agent`,
+  Mode: msg({ context: "model option name" })`Mode`,
+  "Service Tier": msg({ context: "model option name" })`Speed`,
+  "Fast Mode": msg({ context: "model option name" })`Fast mode`,
+};
+
+export function modelOptionLabel(label: string, resolve: M = mFallback): string {
+  const known = MODEL_OPTION_LABELS[label];
+  return known === undefined ? label : resolve(known);
+}
+
+const PROVIDER_STATUS_SENTENCES: ReadonlyArray<
+  readonly [RegExp, (subject: string) => string | Msg]
+> = [
+  [
+    /^(.+) is disabled in z3code settings\.$/,
+    (provider) => msg`${{ provider }} is disabled in z3code settings.`,
+  ],
+  [
+    /^(?!This )(?:The )?(.+?)(?: provider status)? has not been checked (?:in this session )?yet\.$/,
+    (provider) => msg`${{ provider }} has not been checked yet.`,
+  ],
+  [
+    /^(.+) is installed but failed to run\.$/,
+    (program) => msg`${{ program }} is installed but failed to run.`,
+  ],
+  [
+    /^(.+) is installed but failed to run\. Timed out while running command\.$/,
+    (program) => msg`${{ program }} is installed but did not answer in time.`,
+  ],
+  [/^(.+) was not found on PATH\.$/, (program) => msg`${{ program }} was not found on PATH.`],
+  [
+    /^(.+) is not installed or not on PATH\.$/,
+    (program) => msg`${{ program }} is not installed or not on PATH.`,
+  ],
+  [/^Failed to execute (.+) health check\.$/, (program) => msg`Couldn't check ${{ program }}.`],
+  [
+    /^(.+) did not complete its version check\.$/,
+    (program) => msg`${{ program }} did not complete its version check.`,
+  ],
+  [
+    /^Could not start (.+)\. Check the configured binary path\.$/,
+    (program) => msg`Couldn't start ${{ program }}. Check the configured binary path.`,
+  ],
+];
+
+const PROVIDER_SIGN_IN_SENTENCE =
+  /^(.+) is not signed in\. Run (`[^`]+`)(?: in a terminal on this workstation, then try again)?\.$/;
+
+/** The server's fixed sentence about a provider. Any other text is the provider's own. */
+export function providerStatusText(message: string, resolve: M = mFallback): string {
+  const signIn = PROVIDER_SIGN_IN_SENTENCE.exec(message);
+  if (signIn?.[1] && signIn[2]) {
+    const [, program, command] = signIn;
+    return resolve(
+      msg`${{ program }} is not signed in. Run ${{ command }} in a terminal on this workstation, then try again.`,
+    );
+  }
+  for (const [pattern, sentence] of PROVIDER_STATUS_SENTENCES) {
+    const subject = pattern.exec(message)?.[1];
+    if (subject !== undefined) return resolve(sentence(subject));
+  }
+  return serverTextLabel(message, resolve);
+}
+
+const RESUME_QUESTION_LABELS: Readonly<Record<string, string>> = {
+  "Resume session": msg("Resume session"),
+  "Compact and continue": msg("Compact and continue"),
+  "Resume with a summary and use fewer tokens.": msg("Resume with a summary and use fewer tokens."),
+  "Keep full history": msg("Keep full history"),
+  "Resume without changing the conversation.": msg("Resume without changing the conversation."),
+  "Don't ask again": msg("Don't ask again"),
+  "Keep full history and skip future resume prompts.": msg(
+    "Keep full history and skip future resume prompts.",
+  ),
+};
+
+/** Shows the server's own resume question in the reader's language; an agent's question stays as asked. */
+export function questionText(
+  question: string,
+  resolve: M = mFallback,
+): { readonly question: string; readonly label: (text: string) => string } {
+  const resume = parseClaudeResumeCompactionQuestion(question);
+  if (resume === null) return { question, label: (text) => text };
+  return {
+    question: resolve(
+      msg`This session is ${{ age: resume.age }} old and uses ${{ tokens: resume.tokens }} tokens. Compact it before continuing?`,
+    ),
+    label: (text) => {
+      const label = RESUME_QUESTION_LABELS[text];
+      return label === undefined ? text : resolve(label);
+    },
+  };
 }
 
 /** Why a provider cannot run `mode` in the current folder, or undefined when it can. */

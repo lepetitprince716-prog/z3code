@@ -285,7 +285,7 @@ export function DraftHeroHeadline({
       >
         <ComboboxSearchInput
           aria-label={gt`Search projects`}
-          placeholder={gt`Search projects...`}
+          placeholder={gt`Search projects…`}
           value={pickerQuery}
           onChange={(event) => setPickerQuery(event.target.value)}
           onKeyDown={(event) => {

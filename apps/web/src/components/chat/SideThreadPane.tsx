@@ -196,7 +196,7 @@ export default function SideThreadPane(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt`Could not delete the side chat`,
+        title: gt`Couldn't delete the side chat`,
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -253,9 +253,7 @@ export default function SideThreadPane(props: {
       toastManager.add({
         type: "error",
         title:
-          stopTarget.kind === "workflow"
-            ? gt`Could not stop workflow`
-            : gt`Could not stop subagent`,
+          stopTarget.kind === "workflow" ? gt`Couldn't stop workflow` : gt`Couldn't stop subagent`,
       });
     }
   };
@@ -397,7 +395,7 @@ export default function SideThreadPane(props: {
         </p>
       ) : loadFailure !== null && thread === null ? (
         <p className="px-3 py-2 text-sm text-muted-foreground">
-          <T>Could not load this thread</T>
+          <T>Couldn&apos;t load this thread</T>
         </p>
       ) : (renderState === "loading" || renderState === "failed") && thread === null ? null : (
         <BackgroundThreadContext value>

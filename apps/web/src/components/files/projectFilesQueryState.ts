@@ -54,7 +54,7 @@ function failureCause<A>(result: AsyncResult.AsyncResult<A, unknown>): unknown {
 
 function errorMessage(cause: unknown, resolve: MessageResolver): string | null {
   if (cause === null) return null;
-  return thrownErrorMessage(cause, resolve) ?? resolve(msg("Workspace query failed."));
+  return thrownErrorMessage(cause, resolve) ?? resolve(msg("Couldn't read the workspace."));
 }
 
 const isProjectReadFileError = Schema.is(ProjectReadFileError);
@@ -123,7 +123,8 @@ export function useProjectFileQuery(
           ? isMissing
             ? resolve(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, resolve)
-          : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot read files on this workstation."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),
     readError,
     isNotFile,

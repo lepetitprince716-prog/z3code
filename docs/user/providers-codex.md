@@ -1,6 +1,6 @@
 # Codex
 
-z3code runs OpenAI's Codex CLI on your environment and uses the CLI's own sign-in.
+z3code runs OpenAI's Codex CLI on your workstation and uses the CLI's own sign-in.
 
 ## Set up Codex
 

@@ -279,7 +279,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to un-settle thread")),
+          title: m(msg("Couldn't un-settle thread")),
           description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
         }),
       );
@@ -322,7 +322,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to wake thread")),
+          title: m(msg("Couldn't wake thread")),
           description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
         }),
       );
@@ -390,7 +390,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Failed to switch checkout")),
+            title: m(msg("Couldn't switch checkout")),
             description: actionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -478,7 +478,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
           activeThread.id,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to stop background work.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't stop background work.")),
         );
       }
     }
@@ -697,7 +697,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             : gt({ context: "thread status" })`Snoozed`
         }
         clockMinute={nowMinute}
-        actionLabel={isUnsnoozing ? gt`Waking...` : gt`Wake now`}
+        actionLabel={isUnsnoozing ? gt`Waking…` : gt`Wake now`}
         actionDisabled={!canTriageThread || isUnsnoozing}
         onAction={() => void handleUnsnoozeActiveThreadStable()}
       />
@@ -711,7 +711,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           : gt({ context: "thread status" })`Settled`
       }
       clockMinute={nowMinute}
-      actionLabel={isUnsettling ? gt`Un-settling...` : gt`Un-settle`}
+      actionLabel={isUnsettling ? gt`Un-settling…` : gt`Un-settle`}
       actionDisabled={!canTriageThread || isUnsettling}
       onAction={() => void handleUnsettleActiveThreadStable()}
     />
@@ -747,7 +747,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       }
       if (settleAndAdvance(activeThreadRef)) return;
       void settleThread(activeThreadRef).then(
-        toastThreadActionFailure(m(msg("Failed to settle thread"))),
+        toastThreadActionFailure(m(msg("Couldn't settle thread"))),
       );
     },
     "thread.pin": ({ event }) => {
@@ -765,7 +765,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         activeThreadPinned ? confirmAndUnpinThread(activeThreadRef) : pinThread(activeThreadRef)
       ).then(
         toastThreadActionFailure(
-          activeThreadPinned ? m(msg("Failed to unpin thread")) : m(msg("Failed to pin thread")),
+          activeThreadPinned ? m(msg("Couldn't unpin thread")) : m(msg("Couldn't pin thread")),
         ),
       );
     },

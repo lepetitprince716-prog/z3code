@@ -2957,7 +2957,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const error = squashAtomCommandFailure(importResult);
         toastManager.add({
           type: "error",
-          title: gt`Unable to read the dropped thread`,
+          title: gt`Couldn't read the dropped thread`,
           description:
             isEnvironmentRequestInvalidError(error) &&
             error.reason === "thread_transcript_too_large"
@@ -3006,7 +3006,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!inserted) {
         toastManager.add({
           type: "error",
-          title: gt`Unable to add thread`,
+          title: gt`Couldn't add thread`,
           description: gt`The composer is busy; try again once it is ready.`,
         });
         return;

@@ -295,7 +295,7 @@ export function AddProviderInstanceDialog({
       setIsSaving(false);
       toastManager.add({
         type: "error",
-        title: gt`Could not add provider instance`,
+        title: gt`Couldn't add provider instance`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
@@ -440,7 +440,7 @@ export function AddProviderInstanceDialog({
                 wide
                 title={
                   <label htmlFor="add-provider-label">
-                    {gt({ context: "noun, display name" })`Label`}
+                    {gt({ context: "noun, display name" })`Name`}
                   </label>
                 }
                 control={

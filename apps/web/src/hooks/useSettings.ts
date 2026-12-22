@@ -466,7 +466,7 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
       toastManager.add({
         type: "error",
         title: m(msg("Model preferences not saved")),
-        description: m(msg("Could not load saved model preferences. Try again.")),
+        description: m(msg("Couldn't load saved model preferences. Try again.")),
       });
       return;
     }
@@ -493,7 +493,7 @@ export function useToggleEnvironmentModelFavorite(environmentId: EnvironmentId |
         toastManager.add({
           type: "error",
           title: m(msg("Favorites not saved")),
-          description: m(msg("Could not load saved model preferences. Try again.")),
+          description: m(msg("Couldn't load saved model preferences. Try again.")),
         });
         return;
       }
@@ -598,7 +598,7 @@ function useSharedSettingsSyncTargetIds(includePending = false): ReadonlyArray<E
 
 function deniedSettingsDescription(environmentLabel: string | null | undefined): string {
   return environmentLabel == null
-    ? m(msg("This connection lacks permission to change settings on the selected environment."))
+    ? m(msg("This connection lacks permission to change settings on the selected workstation."))
     : m(
         msg`This connection lacks permission to change settings on ${{ environments: environmentLabel }}.`,
       );
@@ -626,7 +626,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         type: "error",
         title: m(msg("Setting not saved")),
         description: m(
-          msg`Could not save on ${{ label }}: ${{
+          msg`Couldn't save on ${{ label }}: ${{
             error:
               (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
               m(msg("The save failed. Try reconnecting and saving again.")),
@@ -744,7 +744,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
               const error = squashAtomCommandFailure(result);
               return [
                 m(
-                  msg`Could not save on ${{ label }}: ${{
+                  msg`Couldn't save on ${{ label }}: ${{
                     error:
                       (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
                       m(msg("The save failed. Try reconnecting and saving again.")),
@@ -766,7 +766,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
               type: "error",
               title:
                 saved.length > 0
-                  ? m(msg("Setting saved on some environments"))
+                  ? m(msg("Setting saved on some workstations"))
                   : m(msg("Setting not saved")),
               description: [
                 ...failures,

@@ -210,7 +210,7 @@ export function ProviderModelsSection({
     if (!canManageCustomModels || driverKind === "antigravity" || isSaving) return;
     const normalized = normalizeCustomModelSlug(input);
     if (!normalized) {
-      setError(gt`Enter a model slug.`);
+      setError(gt`Enter a model ID.`);
       return;
     }
     if (models.some((model) => !model.isCustom && model.slug === normalized)) {
@@ -218,7 +218,7 @@ export function ProviderModelsSection({
       return;
     }
     if (normalized.length > MAX_CUSTOM_MODEL_LENGTH) {
-      setError(gt`Model slugs must be ${{ max: MAX_CUSTOM_MODEL_LENGTH }} characters or less.`);
+      setError(gt`Model IDs must be ${{ max: MAX_CUSTOM_MODEL_LENGTH }} characters or fewer.`);
       return;
     }
     if (customModels.some((entry) => entry.slug === normalized)) {

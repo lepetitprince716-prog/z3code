@@ -135,7 +135,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   };
 
   const addFolder = async (folder: ProjectTrackedFolder) => {
-    if (!(await save({ track: folder }, gt`Failed to add folder`))) return;
+    if (!(await save({ track: folder }, gt`Couldn't add folder`))) return;
     // Wait for save's refresh so Add folder is enabled when the dialog returns focus.
     if (access.canReadFiles) await waitList({ environmentId, input: { projectId: member.id } });
     setIsAddingFolder(false);
@@ -198,7 +198,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
                   variant="ghost"
                   disabled={disabled}
                   aria-label={gt`Remove ${{ name: folder.name }} from the project`}
-                  onClick={() => void save({ untrack: folder.path }, gt`Failed to remove folder`)}
+                  onClick={() => void save({ untrack: folder.path }, gt`Couldn't remove folder`)}
                 >
                   <T>Remove</T>
                 </Button>
@@ -229,7 +229,7 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
             variant="ghost"
             disabled={disabled}
             aria-label={gt`Add ${{ name: folder.name }} to the project`}
-            onClick={() => void save({ track: folder }, gt`Failed to add folder`)}
+            onClick={() => void save({ track: folder }, gt`Couldn't add folder`)}
           >
             <T>Add</T>
           </Button>

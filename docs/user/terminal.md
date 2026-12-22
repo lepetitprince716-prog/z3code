@@ -1,6 +1,6 @@
 # Terminal
 
-z3code includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
+z3code includes integrated terminals running on the workstation, with persistent scrollback across reconnects.
 
 ## Choose a shell
 

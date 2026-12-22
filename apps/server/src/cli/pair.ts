@@ -8,7 +8,6 @@ import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
-import { buildPairingAppLink } from "@t3tools/shared/remote";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -79,8 +78,8 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
 ) {
   override get message(): string {
     return [
-      `The running z3code server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
-      `Pair with the matching CLI instead: \`${this.pairCommand}\`.`,
+      `The running z3code server (${this.serverVersion}) and this command are different versions. Update the older one.`,
+      `To pair now, use the server's own version: \`${this.pairCommand}\`.`,
     ].join("\n");
   }
 }
@@ -109,8 +108,7 @@ const formatPairOutput = (input: {
     renderTerminalQrCode(input.pairingUrl),
     "",
     `Pairing URL: ${input.pairingUrl}`,
-    `App link: ${buildPairingAppLink(input.pairingUrl)}`,
-    `Token: ${input.token}`,
+    `Pairing code: ${input.token}`,
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     ...input.notes.flatMap((note) => ["", `Note: ${note}`]),
     "",
@@ -283,7 +281,7 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
   Flag.withDescription(
-    "Token TTL, for example `5m`, `1h`, or `15 minutes`. Defaults to 5 minutes.",
+    "How long the code works, for example `5m`, `1h`, or `15 minutes`. Defaults to 5 minutes.",
   ),
   Flag.optional,
 );
@@ -300,7 +298,7 @@ export const pairCommand = Command.make("pair", {
   label: labelFlag,
 }).pipe(
   Command.withDescription(
-    "Mint a pairing token for a running z3code server and print it as a QR code.",
+    "Create a pairing code for the running z3code server and print it as a QR code.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -330,10 +328,10 @@ export const pairCommand = Command.make("pair", {
       const pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
       if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
         notes.push(
-          "This URL is only reachable from this machine. To reach it from your other devices, restart the server with --lan or --host.",
+          "This URL is only reachable from this workstation. To reach it from your other devices, restart the server with --lan or --host.",
         );
       } else if (target.state.privateNetworkOnly) {
-        notes.push("This URL works only from this machine's local network.");
+        notes.push("This URL works only from this workstation's local network.");
       }
       if (target.variant === "dev" && target.state.devUrl === undefined) {
         notes.push(

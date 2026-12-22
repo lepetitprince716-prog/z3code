@@ -119,8 +119,8 @@ export async function startFanoutThread(input: {
     const failureToastId = toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg`Could not start ${{ model: input.model }}`),
-        description: error instanceof Error ? error.message : m(msg("Failed to send message.")),
+        title: m(msg`Couldn't start ${{ model: input.model }}`),
+        description: error instanceof Error ? error.message : m(msg("Couldn't send message.")),
         ...(retainedThreadId
           ? {
               timeout: 0,
@@ -202,7 +202,7 @@ export async function rewindToMessage(input: {
       throw new Error(m(msg("Wait for attachments to finish preparing before rewinding.")));
     }
     const connection = readPreparedConnection(environmentId);
-    if (!connection) throw new Error(m(msg("The environment is not connected.")));
+    if (!connection) throw new Error(m(msg("The workstation is not connected.")));
     const files = await prepareRevertedMessageAttachments({
       message,
       environmentId,
@@ -312,7 +312,7 @@ export async function rewindToMessage(input: {
     return { error: null, prompt: nextPrompt };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : m(msg("Failed to revert thread state.")),
+      error: error instanceof Error ? error.message : m(msg("Couldn't revert thread state.")),
     };
   }
 }

@@ -109,7 +109,7 @@ export function ProjectActionsSettings() {
         error:
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to import action.`,
+            : gt`Couldn't import script.`,
       });
     }
   };
@@ -117,7 +117,7 @@ export function ProjectActionsSettings() {
   return (
     <SettingsSection
       id="project-actions"
-      title={gt({ context: "commands a project can run" })`Actions`}
+      title={gt({ context: "commands a project can run" })`Scripts`}
     >
       <SettingsRow
         serverScoped
@@ -175,15 +175,15 @@ export function ProjectActionsSettings() {
               onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
             >
               <PlusIcon />
-              <T>Add action</T>
+              <T>Add script</T>
             </Button>
           </div>
         }
       />
       {mixed ? (
         <SettingsRow
-          title={gt`Different actions across checkouts`}
-          description={gt`Choose one checkout above to edit its list. An action you add here goes to all of them.`}
+          title={gt`Different scripts across checkouts`}
+          description={gt`Choose one checkout above to edit its list. A script you add here goes to all of them.`}
         />
       ) : (
         <ProjectActionsList
@@ -196,7 +196,7 @@ export function ProjectActionsSettings() {
       {t3File.status === "invalid" ? (
         <SettingsRow
           title={<span className="text-destructive">{gt`z3code.json is invalid`}</span>}
-          description={gt`Its actions and icons are ignored until the JSON is fixed.`}
+          description={gt`Its scripts and icons are ignored until the JSON is fixed.`}
         />
       ) : null}
       {target && (

@@ -530,7 +530,7 @@ describe("connection onboarding", () => {
         expectedEnvironmentId: EnvironmentId.make("some-other-machine"),
       }).pipe(Effect.provide(layerPairingOnboarding(undefined, calls)), Effect.flip);
       expect(error).toMatchObject({ reason: "configuration" });
-      expect(error.message).toContain("different machine");
+      expect(error.message).toContain("different workstation");
       expect(calls.map((call) => call.url)).toEqual([
         "https://remote.example.test/.well-known/t3/environment",
       ]);

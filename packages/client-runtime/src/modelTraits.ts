@@ -1,3 +1,4 @@
+import { modelOptionLabel } from "./contractLabels.ts";
 import type { ModelSelection, ProviderOptionDescriptor } from "@t3tools/contracts";
 import {
   buildProviderOptionSelectionsFromDescriptors,
@@ -166,8 +167,8 @@ export function buildTraitsTriggerDisplay(
         ? "Ultrathink"
         : descriptor.type === "boolean"
           ? descriptor.currentValue === true
-            ? resolve(msg`${{ label: descriptor.label }} On`)
-            : resolve(msg`${{ label: descriptor.label }} Off`)
+            ? resolve(msg`${{ label: modelOptionLabel(descriptor.label, resolve) }} On`)
+            : resolve(msg`${{ label: modelOptionLabel(descriptor.label, resolve) }} Off`)
           : (getProviderOptionCurrentLabel(
               descriptor,
               input.modelSelection,
@@ -177,19 +178,20 @@ export function buildTraitsTriggerDisplay(
       if (reasoningLabelIndex === -1 && isReasoningSelect(descriptor)) {
         reasoningLabelIndex = labels.length;
       }
-      labels.push(label);
+      labels.push(modelOptionLabel(label, resolve));
     }
   }
 
   const ultracode = ultracodeLabelIndex >= 0;
   if (labels.length === 0 && fastModeFallbackLabel !== null) {
-    return { label: fastModeFallbackLabel, speedLabel, ultracode };
+    return { label: modelOptionLabel(fastModeFallbackLabel, resolve), speedLabel, ultracode };
   }
   if (speedLabel) {
+    const speed = modelOptionLabel(speedLabel, resolve);
     if (reasoningLabelIndex >= 0) {
-      labels[reasoningLabelIndex] = `${labels[reasoningLabelIndex]} ${speedLabel}`;
+      labels[reasoningLabelIndex] = `${labels[reasoningLabelIndex]} ${speed}`;
     } else {
-      labels.push(speedLabel);
+      labels.push(speed);
     }
   }
   return { label: labels.join(" · "), speedLabel, ultracode };

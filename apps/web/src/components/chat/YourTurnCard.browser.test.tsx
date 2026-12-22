@@ -218,7 +218,7 @@ it("disables the answers it cannot send and says why", async () => {
 
   await screen.rerender(card({ approvals: [{ ...pending, responseCapability: "not_resumable" }] }));
   await expect
-    .element(screen.getByText("Provider process is gone. Interrupt or restart the run to respond."))
+    .element(screen.getByText("The agent process is gone. Stop or restart the turn to respond."))
     .toBeVisible();
   await expect.element(button("Approve")).not.toBeInTheDocument();
 });

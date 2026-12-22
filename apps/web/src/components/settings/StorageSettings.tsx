@@ -475,7 +475,7 @@ function CleanupSection() {
             )}`
           : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, nowMs, messages) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered.`
         : query?.failed
-          ? gt`Could not load the last run.`
+          ? gt`Couldn't load the last run.`
           : query?.loading
             ? gt`Loading last run…`
             : gt`Cleanup hasn't run yet.`,
@@ -502,7 +502,7 @@ function CleanupSection() {
           } else if (!isAtomCommandInterrupted(result)) {
             toastManager.add({
               type: "error",
-              title: gt`Could not run cleanup on ${{ label: environment.label }}`,
+              title: gt`Couldn't run cleanup on ${{ label: environment.label }}`,
               description: String(squashAtomCommandFailure(result)),
             });
           }

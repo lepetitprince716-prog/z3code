@@ -279,7 +279,7 @@ function ThreadLoadFailedState({ error }: { error: string }) {
     <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          <T>This conversation could not be opened</T>
+          <T>This thread could not be opened</T>
         </EmptyTitle>
         <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
       </EmptyHeader>
@@ -297,10 +297,10 @@ function UnreachableEnvironmentState() {
     <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          <T>This conversation is on another workstation</T>
+          <T>This thread is on another workstation</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>This browser is not connected to it. Connect it to open the conversation.</T>
+          <T>This browser is not connected to it. Connect it to open the thread.</T>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

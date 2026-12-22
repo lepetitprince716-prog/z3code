@@ -7,7 +7,7 @@ import type { PreviewFailure } from "./previewFailure";
 const PREVIEW_FAILURE_MESSAGES = {
   "document-unavailable": msg("This file is unavailable."),
   "document-too-large": msg("This file is too large to preview."),
-  "read-failed": msg("Could not read this file."),
+  "read-failed": msg("Couldn't read this file."),
   "text-binary": msg("This file contains binary data."),
   "text-not-utf8": msg("This file is not UTF-8 text. Open it in another app to view its contents."),
   "text-line-too-long": msg("A line or record exceeds the 1 MB preview limit."),

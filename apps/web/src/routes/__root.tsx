@@ -175,8 +175,7 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "error-report",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy error-report to the clipboard."),
+      failureMessage: msg("Couldn't copy error report to the clipboard."),
     },
   });
 
@@ -184,7 +183,7 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
     <StandalonePage>
       <StandalonePageHeader
         title={gt`This page ran into an error`}
-        description={gt`Your conversations are safe on the workstation, and agents there keep working.`}
+        description={gt`Your threads are safe on the workstation, and agents there keep working.`}
       />
       <StandalonePageActions>
         <Button

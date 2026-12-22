@@ -349,9 +349,7 @@ export function SettingsRow({
       source === "project" || source === "mixed" ? (
         <SettingResetButton
           ariaLabel={
-            typeof title === "string"
-              ? gt`Reset ${{ title }} to default`
-              : gt`Reset override to default`
+            typeof title === "string" ? gt`Reset ${{ title }} to default` : gt`Reset to default`
           }
           tooltip={gt`Reset to inherited value`}
           onClick={() => (onResetOverride ? onResetOverride() : clearOverrides(scopedKeys))}

@@ -590,7 +590,7 @@ export function useComposerStash(input: {
     if (pendingDraftWork.has(attachmentTargetKey)) {
       toastManager.add({
         type: "info",
-        title: m(msg("Still bringing attached context into this message.")),
+        title: m(msg("Still adding the attached context to this message.")),
         description: m(msg("Stash again once it has loaded.")),
       });
       return;
@@ -720,7 +720,7 @@ export function useComposerStash(input: {
       if (!written) {
         toastManager.add({
           type: "error",
-          title: m(msg("Could not stash this prompt")),
+          title: m(msg("Couldn't stash this prompt")),
           description: m(
             msg(
               "Browser storage rejected the write, so the composer was left as-is. Free up site data and try again.",

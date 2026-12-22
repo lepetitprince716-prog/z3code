@@ -246,7 +246,7 @@ export const drive = async (options: {
       const onData = (chunk: Buffer) => {
         NodeFS.appendFileSync(serverLog, chunk);
         output += chunk.toString();
-        const match = /^Token: (\S+)\r?\n/m.exec(output);
+        const match = /^Pairing code: (\S+)\r?\n/m.exec(output);
         if (match?.[1]) resolve(match[1]);
       };
       server.stdout.on("data", onData);

@@ -72,7 +72,7 @@ test(
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     const picker = browser.locator("[data-chat-provider-model-picker]");
     await picker.tap();
-    await screen.getByPlaceholder("Search models...").fill("Multi turn");
+    await screen.getByPlaceholder("Search models…").fill("Multi turn");
     await browser.keyboard.down("Shift");
     await screen.getByRole("option", /^Multi turn/).tap();
     await browser.keyboard.up("Shift");
@@ -143,7 +143,7 @@ test(
     const warning =
       "The previous request may have started. Open its thread to check before sending again.";
     const retainedLaunch = screen
-      .getByRole("dialog", "Could not start showcase", { exact: true })
+      .getByRole("dialog", "Couldn't start showcase", { exact: true })
       .filter({ hasText: warning });
     await expect(retainedLaunch.getByRole("button", "Open thread", { exact: true })).toBeVisible();
   },

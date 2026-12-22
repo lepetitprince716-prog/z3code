@@ -942,8 +942,8 @@ export function ThemeEditorPanel({
         cause instanceof Error
           ? (errorDisplayMessage(cause, m) ?? cause.message)
           : isEditing
-            ? gt`Could not save the theme.`
-            : gt`Could not create the theme.`,
+            ? gt`Couldn't save the theme.`
+            : gt`Couldn't create the theme.`,
       );
     }
   };

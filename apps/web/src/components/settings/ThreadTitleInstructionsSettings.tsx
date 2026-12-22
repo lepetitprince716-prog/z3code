@@ -46,7 +46,7 @@ export function ThreadTitleInstructionsSettings() {
           defaultValue={mixed ? "" : settings.threadTitleInstructions}
           placeholder={
             mixed
-              ? gt`Mixed. Enter instructions to apply to all selected targets.`
+              ? gt`Mixed. Enter instructions to apply to everything selected.`
               : gt`Keep titles to a few words. Lead with the main subject.`
           }
           onBlur={(event) => {

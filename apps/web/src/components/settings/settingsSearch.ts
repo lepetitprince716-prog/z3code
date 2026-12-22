@@ -347,7 +347,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-identification",
-    title: msg("Environment identification"),
+    title: msg("Build marker"),
     to: "/settings/appearance",
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
     targetId: "appearance-interface",
@@ -655,7 +655,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "warm-session-limit",
-    title: msg("Limit warm sessions"),
+    title: msg("Limit warm agents"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
   },

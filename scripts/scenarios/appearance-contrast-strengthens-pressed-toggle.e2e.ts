@@ -14,15 +14,13 @@ test(
       messages: ["Hello"],
     });
     const readPressedBackground = async () => {
-      const toggle = screen.getByRole("button", "Toggle thread details panel", { exact: true });
+      const toggle = screen.getByRole("button", "Toggle thread details", { exact: true });
       await toggle.waitFor();
       if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.tap();
-      await screen
-        .getByRole("button", { name: "Toggle thread details panel", pressed: true })
-        .waitFor();
+      await screen.getByRole("button", { name: "Toggle thread details", pressed: true }).waitFor();
       return browser.evaluate(() => {
         const toggle = document.querySelector(
-          '[data-slot="toggle"][aria-label="Toggle thread details panel"][aria-pressed="true"]',
+          '[data-slot="toggle"][aria-label="Toggle thread details"][aria-pressed="true"]',
         );
         if (!toggle) throw new Error("No open thread details toggle");
         return getComputedStyle(toggle).backgroundColor;

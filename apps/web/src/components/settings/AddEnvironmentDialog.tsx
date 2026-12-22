@@ -125,9 +125,7 @@ export function AddEnvironmentDialog({
       const origin = new URL(resolveRemotePairingTarget(fields).httpBaseUrl).origin;
       if (!directory.includes(origin)) {
         if (!(await directory.add(origin))) {
-          return reportError(
-            gt`Could not allow this address on the workstation serving this page.`,
-          );
+          return reportError(gt`Couldn't allow this address on the workstation serving this page.`);
         }
         if (session !== savedBackendSessionRef.current) {
           setIsAddingSavedBackend(false);
@@ -142,7 +140,7 @@ export function AddEnvironmentDialog({
       return reportError(
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Could not add the workstation.`,
+          : gt`Couldn't add the workstation.`,
       );
     }
 
@@ -166,7 +164,7 @@ export function AddEnvironmentDialog({
         const detail =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Could not add the workstation.`;
+            : gt`Couldn't add the workstation.`;
         if (session === savedBackendSessionRef.current) {
           onErrorChange(
             isConnectionTransientError(error) &&
@@ -181,7 +179,7 @@ export function AddEnvironmentDialog({
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Could not add the workstation`,
+              title: gt`Couldn't add the workstation`,
               description: detail,
             }),
           );
@@ -248,7 +246,7 @@ export function AddEnvironmentDialog({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-foreground">
-            <T>Pairing link or host</T>
+            <T>Pairing link or address</T>
           </span>
           <Input
             value={savedBackendHost}
@@ -375,7 +373,7 @@ export function AddEnvironmentDialog({
             {routeTarget
               ? gt`Pair it again over another address, such as its LAN address.`
               : prefill
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`z3code pair\`, and enter it here.`
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with z3code pair, and enter it here.`
                 : gt`Paste a link from the other workstation, or enter its address and code. This browser connects to it directly.`}
           </DialogDescription>
         </DialogHeader>

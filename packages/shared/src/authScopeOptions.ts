@@ -36,7 +36,7 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthSettingsWriteScope,
     title: msg("Change workstation settings"),
-    description: msg("Edit workstation preferences and keybindings."),
+    description: msg("Edit workstation settings and shortcuts."),
   },
   {
     scope: AuthProvidersManageScope,
@@ -75,7 +75,9 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthFilesystemReadScope,
     title: msg("Read files"),
-    description: msg("Browse host files, search workspaces, and inspect local changes."),
+    description: msg(
+      "Browse this workstation's files, search workspaces, and inspect local changes.",
+    ),
   },
   {
     scope: AuthFilesystemWriteScope,
@@ -92,12 +94,12 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthAccessReadScope,
     title: msg("View access"),
-    description: msg("Inspect pairing links and authorized clients."),
+    description: msg("View pairing links and authorized devices."),
   },
   {
     scope: AuthAccessWriteScope,
     title: msg("Manage access"),
-    description: msg("Issue and revoke credentials for other clients."),
+    description: msg("Let other devices in and shut them out."),
   },
 ];
 
@@ -112,11 +114,10 @@ export function sessionPermissionsUnavailableMessage(
   },
   resolve: M = mFallback,
 ): string {
-  if (!input.connected)
-    return resolve(msg("Connect to this workstation to view this session's permissions."));
+  if (!input.connected) return resolve(msg("Connect to this workstation to see your permissions."));
   if (input.rejected)
-    return resolve(msg("This workstation did not accept your session. Reconnect to try again."));
+    return resolve(msg("This workstation did not accept your sign-in. Reconnect to try again."));
   return input.failed
-    ? resolve(msg("Could not verify your permissions. Retrying automatically."))
+    ? resolve(msg("Couldn't verify your permissions. Retrying automatically."))
     : resolve(msg("Checking permissions…"));
 }

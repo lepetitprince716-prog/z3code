@@ -110,18 +110,17 @@ export function useThreadActionMenu(input: {
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
-    onError: (error) => failureToast(m(msg("Failed to copy path")), error),
+    onError: (error) => failureToast(m(msg("Couldn't copy path")), error),
   });
   const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
     target: {
       target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
+      failureMessage: msg("Couldn't copy branch name to the clipboard."),
     },
-    onError: (error) => failureToast(m(msg("Failed to copy branch")), error),
+    onError: (error) => failureToast(m(msg("Couldn't copy branch")), error),
   });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
-    onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error),
+    onError: (error) => failureToast(m(msg("Couldn't copy thread ID")), error),
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
@@ -194,7 +193,7 @@ export function useThreadActionMenu(input: {
         if (!preset) return;
         const result = await snoozeThread(threadRef, preset.snoozedUntil);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-          failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
+          failureToast(m(msg("Couldn't snooze thread")), squashAtomCommandFailure(result));
         }
         return;
       }
@@ -247,33 +246,31 @@ export function useThreadActionMenu(input: {
             }),
           );
           if (result._tag === "Failure") {
-            failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result));
+            failureToast(m(msg("Couldn't create thread")), squashAtomCommandFailure(result));
           }
           return;
         }
         case "settle":
-          await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
+          await reportFailure(m(msg("Couldn't settle thread")), () => settleThread(threadRef));
           return;
         case "unsettle":
-          await reportFailure(m(msg("Failed to un-settle thread")), () =>
-            unsettleThread(threadRef),
-          );
+          await reportFailure(m(msg("Couldn't un-settle thread")), () => unsettleThread(threadRef));
           return;
         case "unsnooze":
-          await reportFailure(m(msg("Failed to wake thread")), () => unsnoozeThread(threadRef));
+          await reportFailure(m(msg("Couldn't wake thread")), () => unsnoozeThread(threadRef));
           return;
         case "pin":
-          await reportFailure(m(msg("Failed to pin thread")), () => pinThread(threadRef));
+          await reportFailure(m(msg("Couldn't pin thread")), () => pinThread(threadRef));
           return;
         case "unpin": {
-          await reportFailure(m(msg("Failed to unpin thread")), () =>
+          await reportFailure(m(msg("Couldn't unpin thread")), () =>
             confirmAndUnpinThread(threadRef),
           );
           return;
         }
         case "auto-settle:enabled":
         case "auto-settle:disabled":
-          await reportFailure(m(msg("Failed to update auto-settle")), () =>
+          await reportFailure(m(msg("Couldn't update auto-settle")), () =>
             setThreadAutoSettle(threadRef, action === "auto-settle:enabled"),
           );
           return;
@@ -310,7 +307,7 @@ export function useThreadActionMenu(input: {
             });
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
-              m(msg("Could not turn thread into a project")),
+              m(msg("Couldn't turn thread into a project")),
               squashAtomCommandFailure(result),
             );
           }
@@ -361,7 +358,7 @@ export function useThreadActionMenu(input: {
             failureToast(
               didArchive
                 ? m(msg("Thread archived, but navigation failed"))
-                : m(msg("Failed to archive thread")),
+                : m(msg("Couldn't archive thread")),
               squashAtomCommandFailure(result),
             );
           }
@@ -387,7 +384,7 @@ export function useThreadActionMenu(input: {
             // A missing thread means cleanup failed after deletion; deleteThread already toasted that failure.
             readThreadShell(threadRef) !== null
           ) {
-            failureToast(m(msg("Failed to delete thread")), squashAtomCommandFailure(deleted));
+            failureToast(m(msg("Couldn't delete thread")), squashAtomCommandFailure(deleted));
           }
           return;
         }

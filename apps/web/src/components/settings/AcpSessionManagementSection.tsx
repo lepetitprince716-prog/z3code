@@ -169,7 +169,7 @@ function InstanceSessionManagement(
       setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
       return;
     }
-    reportFailure(gt`Could not list ACP sessions`, result);
+    reportFailure(gt`Couldn't list ACP sessions`, result);
   };
 
   const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
@@ -222,7 +222,7 @@ function InstanceSessionManagement(
         nativeHistoryPending: true,
       });
     }
-    reportFailure(gt`Could not import ACP session`, result);
+    reportFailure(gt`Couldn't import ACP session`, result);
   };
 
   const deleteNativeSession = async (session: AcpRegistrySession) => {
@@ -230,7 +230,7 @@ function InstanceSessionManagement(
     if (projectId === null || deletingSessionId !== null || session.importedThreadId !== null)
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt`Permanently delete native ACP session "${{ session: session.title ?? session.sessionId }}"?`,
+      gt`Permanently delete ACP session "${{ session: session.title ?? session.sessionId }}"?`,
       { variant: "destructive" },
     );
     if (
@@ -253,7 +253,7 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure(gt`Could not delete ACP session`, result);
+    reportFailure(gt`Couldn't delete ACP session`, result);
   };
 
   return (

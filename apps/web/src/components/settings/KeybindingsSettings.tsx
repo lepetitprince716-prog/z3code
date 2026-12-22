@@ -274,10 +274,7 @@ function UnknownWhenVariableWarning({
 
   return (
     <WarningTooltipIcon label={label} focusable={focusable} className="size-4.5">
-      <T>
-        z3code does not recognize this condition yet. It can still be saved, but it may not match
-        unless the runtime provides it.
-      </T>
+      <T>z3code does not know this condition. You can save it, but it may never match.</T>
     </WarningTooltipIcon>
   );
 }
@@ -883,7 +880,7 @@ function KeybindingKeyControl({
         <Input
           data-keybinding-capture=""
           autoFocus={isRecording}
-          aria-label={gt`Keybinding for ${{ command: commandLabel(row.command, m) }}`}
+          aria-label={gt`Shortcut for ${{ command: commandLabel(row.command, m) }}`}
           value={isRecording ? "" : keyDraft}
           placeholder={isRecording ? gt`Press shortcut` : gt`Unassigned`}
           size="sm"
@@ -1006,7 +1003,7 @@ function KeybindingRowMenu({
         ) : null}
         {canRemove ? (
           <MenuItem variant="destructive" disabled={isSaving} onClick={() => onRemove(row)}>
-            {gt({ context: "verb, removes a keybinding" })`Remove`}
+            {gt({ context: "verb, removes a keybinding" })`Clear shortcut`}
           </MenuItem>
         ) : null}
       </MenuPopup>
@@ -1280,8 +1277,8 @@ function NewKeybindingKeyInput({
       autoFocus={autoFocus}
       aria-label={
         draft.commandLabelText === null
-          ? gt`Keybinding for new keybinding`
-          : gt`Keybinding for ${{ command: draft.commandLabelText }}`
+          ? gt`Shortcut for the new keybinding`
+          : gt`Shortcut for ${{ command: draft.commandLabelText }}`
       }
       value={draft.isRecording ? "" : draft.keyDraft}
       placeholder={gt`Press shortcut`}
@@ -1510,7 +1507,7 @@ export function KeybindingsSettingsPanel() {
       }
       const error = squashAtomCommandFailure(result);
       toastManager.add({
-        title: gt`Unable to open keybindings file`,
+        title: gt`Couldn't open keybindings file`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
@@ -1551,7 +1548,7 @@ export function KeybindingsSettingsPanel() {
       if (!isAtomCommandInterrupted(failed)) {
         const error = squashAtomCommandFailure(failed);
         toastManager.add({
-          title: gt`Unable to save keybinding`,
+          title: gt`Couldn't save keybinding`,
           description:
             error instanceof Error
               ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
@@ -1585,7 +1582,7 @@ export function KeybindingsSettingsPanel() {
       if (result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
-          title: gt`Unable to remove keybinding`,
+          title: gt`Couldn't remove keybinding`,
           description:
             error instanceof Error
               ? (thrownErrorMessage(error, resolveMessage) ?? error.message)

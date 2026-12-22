@@ -727,7 +727,7 @@ function OpenCommandPaletteDialog(props: {
   const isBrowsePending = hasBrowseTarget && (browseAccess.isPending || browseQuery.isPending);
   const browseAccessError =
     hasBrowseTarget && !browseAccess.isPending && !browseAccess.canReadFiles
-      ? (browseAccess.error ?? gt`This connection cannot browse host folders.`)
+      ? (browseAccess.error ?? gt`This connection cannot browse folders on this workstation.`)
       : null;
   const browseEntries = browseResult?.entries ?? EMPTY_BROWSE_ENTRIES;
   const { visibleEntries: visibleBrowseEntries, exactEntry: exactBrowseEntry } =
@@ -1212,7 +1212,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "submenu",
       value: "action:new-thread-in",
       searchTerms: ["new thread", "project", "pick", "choose", "select"],
-      title: gt`New thread in...`,
+      title: gt`New thread in…`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`New thread in`, items: projectThreadItems }],
     });
@@ -1666,7 +1666,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to add project`,
+          title: gt`Couldn't add project`,
           description: gt`Windows-style paths are only supported on Windows.`,
         }),
       );
@@ -1677,8 +1677,8 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to add project`,
-          description: gt`Relative paths require an active project.`,
+          title: gt`Couldn't add project`,
+          description: gt`Relative paths need an open project.`,
         }),
       );
       return;
@@ -1697,7 +1697,7 @@ function OpenCommandPaletteDialog(props: {
         void updateProject({
           environmentId: existing.environmentId,
           input: { projectId: existing.id, archived: false },
-        }).then((result) => reportProjectFailure(gt`Failed to unarchive project`, result));
+        }).then((result) => reportProjectFailure(gt`Couldn't unarchive project`, result));
       }
       if (await moveDraftToAddedProject(existing, router.latestLocation.pathname)) {
         closeProjectView();
@@ -1724,7 +1724,7 @@ function OpenCommandPaletteDialog(props: {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to open project`,
+              title: gt`Couldn't open project`,
               description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
             }),
           );
@@ -1764,7 +1764,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to add project`,
+            title: gt`Couldn't add project`,
             description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           }),
         );
@@ -1784,7 +1784,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to add project`,
+          title: gt`Couldn't add project`,
           description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
@@ -1820,14 +1820,14 @@ function OpenCommandPaletteDialog(props: {
       if (result._tag === "Failure") {
         const message =
           thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-          gt`Could not change the workspace.`;
+          gt`Couldn't change the workspace.`;
         if (isCurrent()) {
           setWorkspaceFolderError(message);
         } else {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Could not change the workspace.`,
+              title: gt`Couldn't change the workspace.`,
               description: message,
             }),
           );
@@ -2255,7 +2255,7 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Unable to run command`,
+          title: gt`Couldn't run command`,
           description: thrownErrorMessage(error, m) ?? gt`An unexpected error occurred.`,
         }),
       );
@@ -2313,7 +2313,7 @@ function OpenCommandPaletteDialog(props: {
         : undefined;
 
   const emptyStateMessage = relativePathNeedsActiveProject
-    ? gt`Relative paths require an active project.`
+    ? gt`Relative paths need an open project.`
     : willCreateProjectPath
       ? gt`Press Enter to create this folder and add it as a project.`
       : isBrowsing
@@ -2390,7 +2390,7 @@ function OpenCommandPaletteDialog(props: {
         </div>
       ) : isBrowsePending && browseResult === null ? (
         <div role="status" className="px-4 py-3 text-sm text-muted-foreground">
-          <T>Loading folders...</T>
+          <T>Loading folders…</T>
         </div>
       ) : null}
 

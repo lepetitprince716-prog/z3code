@@ -161,7 +161,7 @@ export function CustomModelEditor({
         onChange={(event) =>
           updateChoice(descriptor.key, choice.key, { label: event.target.value })
         }
-        placeholder={gt({ context: "noun, display name" })`Label`}
+        placeholder={gt({ context: "noun, display name" })`Name`}
         className="min-w-0 flex-1"
         aria-label={gt`Choice label`}
       />
@@ -238,7 +238,7 @@ export function CustomModelEditor({
           size="compact"
           value={descriptor.label}
           onChange={(event) => updateDescriptor(descriptor.key, { label: event.target.value })}
-          placeholder={gt({ context: "noun, display name" })`Label`}
+          placeholder={gt({ context: "noun, display name" })`Name`}
           className="min-w-0 flex-1"
           aria-label={gt`Option label`}
         />

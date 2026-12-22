@@ -79,7 +79,7 @@ test(
     );
     await expect.poll(() => read("ready")).toBe("ready");
     await t3.open(thread);
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const input = screen.getByLabel("Terminal input");
     await expect
       .poll(async () => {

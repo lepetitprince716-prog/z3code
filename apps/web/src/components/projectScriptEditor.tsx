@@ -225,7 +225,7 @@ export function ProjectScriptEditorDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>
               <T>
-                Delete action "<Var>{deleteName}</Var>"?
+                Delete script "<Var>{deleteName}</Var>"?
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -242,7 +242,7 @@ export function ProjectScriptEditorDialog({
               onClick={() => {
                 if (!request?.scriptId) return;
                 if (!readEnvironmentScope(environmentId, editScope)) {
-                  setValidationError(gt`This connection cannot change project actions.`);
+                  setValidationError(gt`This connection cannot change project scripts.`);
                   return;
                 }
                 setDeleteConfirmOpen(false);
@@ -250,7 +250,7 @@ export function ProjectScriptEditorDialog({
                 onDelete(request.scriptId);
               }}
             >
-              <T>Delete action</T>
+              <T>Delete script</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -341,7 +341,7 @@ function ProjectScriptEditorForm({
     event.preventDefault();
     if (pendingSubmissionRef.current !== null) return;
     if (!readEnvironmentScope(environmentId, editScope)) {
-      setValidationError(gt`This connection cannot change project actions.`);
+      setValidationError(gt`This connection cannot change project scripts.`);
       return;
     }
     const changesKeybinding =
@@ -390,7 +390,7 @@ function ProjectScriptEditorForm({
           : {}),
       } satisfies NewProjectScriptInput;
     } catch (error) {
-      setValidationError(thrownErrorMessage(error, m) ?? gt`Failed to save action.`);
+      setValidationError(thrownErrorMessage(error, m) ?? gt`Couldn't save script.`);
       return;
     }
 
@@ -413,7 +413,7 @@ function ProjectScriptEditorForm({
         if (result._tag === "Failure") {
           if (!isAtomCommandInterrupted(result)) {
             const error = squashAtomCommandFailure(result);
-            setValidationError(thrownErrorMessage(error, m) ?? gt`Failed to save action.`);
+            setValidationError(thrownErrorMessage(error, m) ?? gt`Couldn't save script.`);
           }
         } else {
           close();
@@ -421,7 +421,7 @@ function ProjectScriptEditorForm({
       }
     } catch (error) {
       if (pendingSubmissionRef.current === submission) {
-        setValidationError(thrownErrorMessage(error, m) ?? gt`Failed to save action.`);
+        setValidationError(thrownErrorMessage(error, m) ?? gt`Couldn't save script.`);
       }
     }
     if (pendingSubmissionRef.current === submission) {
@@ -433,9 +433,11 @@ function ProjectScriptEditorForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEditing ? <T>Edit Action</T> : <T>Add Action</T>}</DialogTitle>
+        <DialogTitle>{isEditing ? <T>Edit script</T> : <T>Add script</T>}</DialogTitle>
         <DialogDescription>
-          <T>Actions are project-scoped commands you can run from the top bar or keybindings.</T>
+          <T>
+            Scripts are commands for this project. Run them from the top bar or with a shortcut.
+          </T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -496,7 +498,7 @@ function ProjectScriptEditorForm({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="script-keybinding">
-                <T>Keybinding</T>
+                <T>Shortcut</T>
               </Label>
               <Input
                 data-keybinding-capture=""
@@ -510,7 +512,7 @@ function ProjectScriptEditorForm({
               <p className="text-xs text-muted-foreground">
                 <T>
                   Press a shortcut. Use <code>Backspace</code> to clear. Shortcuts are
-                  environment-wide. Projects using the same action share its shortcut.
+                  workstation-wide. Projects using the same script share its shortcut.
                 </T>
               </p>
             </div>
@@ -561,7 +563,7 @@ function ProjectScriptEditorForm({
             </label>
             <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
-                <T>Stop this action when the thread settles</T>
+                <T>Stop this script when the thread settles</T>
               </span>
               <Switch
                 checked={stopOnSettle}
@@ -588,7 +590,7 @@ function ProjectScriptEditorForm({
           <T>Cancel</T>
         </Button>
         <Button form={formId} type="submit" disabled={isSaving || !canEditActions}>
-          {isSaving ? <T>Saving…</T> : isEditing ? <T>Save changes</T> : <T>Save action</T>}
+          {isSaving ? <T>Saving…</T> : isEditing ? <T>Save changes</T> : <T>Save script</T>}
         </Button>
       </DialogFooter>
     </>

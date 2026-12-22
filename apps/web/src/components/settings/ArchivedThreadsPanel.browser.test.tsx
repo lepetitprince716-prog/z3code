@@ -57,19 +57,19 @@ it("names the workstation that is offline and still shows what the others answer
 
   await expect.element(page.getByText("No archived threads")).toBeVisible();
   await expect.element(page.getByText("Not connected: Server")).toBeVisible();
-  await expect.element(page.getByText("Could not load archived threads")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Couldn't load archived threads")).not.toBeInTheDocument();
 });
 
 it("names the connected workstation whose archive did not load", async () => {
   Object.assign(state, { serverPhase: "connected", loadedIds: [laptopId], isLoading: false });
   await using _screen = await render(<ArchivedThreadsPanel />);
 
-  await expect.element(page.getByText("Could not load archived threads: Server")).toBeVisible();
+  await expect.element(page.getByText("Couldn't load archived threads: Server")).toBeVisible();
 });
 
 it("reports a failure when no workstation answered", async () => {
   Object.assign(state, { serverPhase: "connected", loadedIds: [], isLoading: false });
   await using _screen = await render(<ArchivedThreadsPanel />);
 
-  await expect.element(page.getByText("Could not load archived threads")).toBeVisible();
+  await expect.element(page.getByText("Couldn't load archived threads")).toBeVisible();
 });

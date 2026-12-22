@@ -51,7 +51,7 @@ export const createProof = Effect.fn("DpopProof.createProof")(function* (input: 
 }) {
   const htu = normalizeDpopHtu(input.url);
   if (htu === null)
-    return yield* new DpopProofError(translatableMessage(msg("DPoP URL is invalid.")));
+    return yield* new DpopProofError(translatableMessage(msg("The sign-in URL is invalid.")));
   const random = yield* SecureRandom.SecureRandom;
   const signingInput = dpopSigningInput(input.key.publicJwk, {
     htm: input.method.toUpperCase(),

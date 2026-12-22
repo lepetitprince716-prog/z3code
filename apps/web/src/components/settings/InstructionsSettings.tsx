@@ -169,7 +169,7 @@ function InstructionsPage({ target }: { readonly target: Target }) {
             title={<T>This browser may not open instruction files here</T>}
             description={
               <T>
-                Open z3code on that machine, or pair again with the Edit instruction files
+                Open z3code on that workstation, or pair again with the Edit instruction files
                 permission.
               </T>
             }
@@ -323,7 +323,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
           description: gt`Added to ${{ target: result.value.path }}`,
         });
       } else if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not share ${{ file: file.path }}`, squashAtomCommandFailure(result));
+        reportFailure(gt`Couldn't share ${{ file: file.path }}`, squashAtomCommandFailure(result));
       }
     },
     acceptStyle: async (leak, accepted) => {
@@ -333,7 +333,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
       });
       registry.refresh(overviewAtom);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not update the style check`, squashAtomCommandFailure(result));
+        reportFailure(gt`Couldn't update the style check`, squashAtomCommandFailure(result));
       }
     },
   };
@@ -430,7 +430,7 @@ function FileRow({
           {[...readers, file.exists ? formatBytes(file.bytes ?? 0) : gt`Not created`].join(" · ")}
           {file.editable ? null : (
             <span className="block">
-              <T>It resolves outside its tool's folder, so edit it where it lives.</T>
+              <T>It lives outside its tool&apos;s folder, so edit it there.</T>
             </span>
           )}
           <Copies file={file} actions={actions} />
@@ -542,7 +542,7 @@ function InventorySection({
         query.error === null ? (
           <SettingsEmpty role="status" title={<T>Reading…</T>} />
         ) : (
-          <SettingsEmpty title={gt`Could not read what is installed`}>
+          <SettingsEmpty title={gt`Couldn't read what is installed`}>
             <SettingsFoldedText summary={gt`Details`}>{query.error}</SettingsFoldedText>
           </SettingsEmpty>
         )
@@ -987,7 +987,7 @@ function InstructionFileEditor({
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     if (isChanged(failure)) setConflict(failure.currentHash ?? null);
-    else failed(gt`Could not save ${{ file: file.path }}`, failure);
+    else failed(gt`Couldn't save ${{ file: file.path }}`, failure);
   };
 
   const undo = async () => {
@@ -1006,7 +1006,7 @@ function InstructionFileEditor({
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     if (isChanged(failure)) setConflict(failure.currentHash ?? null);
-    else failed(gt`Could not undo the last save`, failure);
+    else failed(gt`Couldn't undo the last save`, failure);
   };
 
   const reload = () => {
@@ -1163,7 +1163,7 @@ function UpdateCopyDialog({
     }
     toastManager.add({
       type: "error",
-      title: gt`Could not update ${{ file: file.path }} on ${{ workstation: peer.label }}`,
+      title: gt`Couldn't update ${{ file: file.path }} on ${{ workstation: peer.label }}`,
       description: thrownErrorMessage(failure, messages) ?? gt`Check the connection and try again.`,
     });
   };

@@ -169,7 +169,7 @@ describe("headlessServeOutput", () => {
     Effect.gen(function* () {
       const { text, issued } = yield* output();
       expect(issued).toBe(1);
-      expect(text).toContain("Token: FIXTURECODE1");
+      expect(text).toContain("Pairing code: FIXTURECODE1");
       expect(text).toContain("#token=FIXTURECODE1");
     }),
   );

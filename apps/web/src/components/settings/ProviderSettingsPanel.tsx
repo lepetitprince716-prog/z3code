@@ -161,7 +161,7 @@ function EnvironmentUnavailable({
           title={
             isLoading
               ? gt`Loading providers of ${{ workstation: environment.label }}`
-              : gt`Could not connect to ${{ workstation: environment.label }}`
+              : gt`Couldn't connect to ${{ workstation: environment.label }}`
           }
           {...(isLoading ? {} : { description: connectionStatusTitle(environment.connection, m) })}
         >
@@ -394,7 +394,7 @@ export function EnvironmentProviderSettings({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt`Could not update provider instance`,
+        title: gt`Couldn't update provider instance`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveNow) ?? error.message)
@@ -408,7 +408,7 @@ export function EnvironmentProviderSettings({
     ) {
       toastManager.add({
         type: "error",
-        title: gt`Could not update provider instance`,
+        title: gt`Couldn't update provider instance`,
         description: gt`This workstation does not support this setting. Update z3code on it.`,
       });
       return false;
@@ -454,7 +454,7 @@ export function EnvironmentProviderSettings({
         const error = squashAtomCommandFailure(updateResult);
         toastManager.add({
           type: "error",
-          title: gt`Could not delete provider instance`,
+          title: gt`Couldn't delete provider instance`,
           description:
             error instanceof Error
               ? (thrownErrorMessage(error, resolveNow) ?? error.message)
@@ -482,7 +482,7 @@ export function EnvironmentProviderSettings({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt`Could not reset provider instance`,
+        title: gt`Couldn't reset provider instance`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveNow) ?? error.message)

@@ -13,7 +13,7 @@ export function showAnchoredCopyErrorToast(ref: RefObject<HTMLButtonElement | nu
     positionerProps: {
       anchor: ref.current,
     },
-    title: m(msg("Failed to copy")),
+    title: m(msg("Couldn't copy")),
     description: error.message,
   });
 }

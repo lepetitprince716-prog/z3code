@@ -439,7 +439,7 @@ const runProjectMutation = Effect.fn("runProjectMutation")(function* (
 const projectAddCommand = Command.make("add", {
   ...projectLocationFlags,
   workspaceRoot: Argument.String("path").pipe(
-    Argument.withDescription("Workspace root to add as a project."),
+    Argument.withDescription("Folder to add as a project."),
   ),
   title: Flag.String("title").pipe(Flag.withDescription("Optional project title."), Flag.optional),
   track: Flag.String("track").pipe(

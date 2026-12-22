@@ -136,8 +136,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to copy path")),
-          description: m(msg("Clipboard API unavailable.")),
+          title: m(msg("Couldn't copy path")),
+          description: m(msg("Your browser blocked clipboard access.")),
         }),
       );
       return;
@@ -151,7 +151,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to copy path")),
+          title: m(msg("Couldn't copy path")),
           description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
         }),
       );

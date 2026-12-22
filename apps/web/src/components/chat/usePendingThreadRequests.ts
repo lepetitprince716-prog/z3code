@@ -401,7 +401,7 @@ export function usePendingThreadRequests(input: {
       const error = squashAtomCommandFailure(result);
       setRequestError(
         requestId,
-        thrownErrorMessage(error, m) ?? m(msg("Failed to submit approval decision.")),
+        thrownErrorMessage(error, m) ?? m(msg("Couldn't submit approval decision.")),
       );
     }
     setRespondingRequestIds((existing) => existing.filter((id) => id !== requestId));
@@ -510,7 +510,7 @@ export function usePendingThreadRequests(input: {
         const error = squashAtomCommandFailure(result);
         setRequestError(
           requestId,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't submit user input.")),
         );
       }
       return result;
@@ -536,7 +536,7 @@ export function usePendingThreadRequests(input: {
       const error = squashAtomCommandFailure(result);
       setRequestError(
         requestId,
-        thrownErrorMessage(error, m) ?? m(msg("Failed to dismiss the question.")),
+        thrownErrorMessage(error, m) ?? m(msg("Couldn't dismiss the question.")),
       );
     }
     setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));

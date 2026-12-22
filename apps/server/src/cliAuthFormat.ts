@@ -58,8 +58,8 @@ export function formatIssuedPairingCredential(
 
   return (
     [
-      `Issued client pairing token ${credential.id}.`,
-      `Token: ${credential.credential}`,
+      `Created pairing code ${credential.id}.`,
+      `Pairing code: ${credential.credential}`,
       ...(pairUrl ? [`Pair URL: ${pairUrl}`] : []),
       `Expires at: ${toIsoString(credential.expiresAt)}`,
     ].join(newline) + newline

@@ -14,7 +14,7 @@ test(
     await screen.getByLabel("语言", { exact: true }).waitFor();
 
     await t3.open();
-    const toggle = screen.getByRole("button", "切换终端抽屉");
+    const toggle = screen.getByRole("button", "显示或隐藏终端");
     await toggle.tap();
     const input = browser.locator('[aria-label="终端输入"][data-workspace-focus-default]');
     await input.waitFor();

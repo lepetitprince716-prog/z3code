@@ -173,7 +173,7 @@ export function useComposerResume(input: ComposerResumeInput) {
         setThreadError(
           threadId,
           thrownErrorMessage(error, m) ??
-            m(turn.kind === "retry" ? msg("Could not retry.") : msg("Could not resume thread.")),
+            m(turn.kind === "retry" ? msg("Couldn't retry.") : msg("Couldn't resume thread.")),
         );
       }
     } else {

@@ -61,7 +61,7 @@ function headline(
     case "clock_skew":
       return resolve(msg("This device's clock is off"));
     case "session_expired":
-      return resolve(msg`This device's session on ${{ host }} expired`);
+      return resolve(msg`This device's sign-in to ${{ host }} expired`);
     case "session_revoked":
       return resolve(msg`This device's access to ${{ host }} was revoked`);
     case "missing_credential":
@@ -102,7 +102,7 @@ function steps(
     case "session_expired":
       return [
         resolve(
-          msg`This device's session on ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
+          msg`This device's sign-in to ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
         ),
       ];
     case "session_revoked":
@@ -207,7 +207,7 @@ export function presentConnectionDiagnosis(
       : DateTime.formatIso(DateTime.makeUnsafe(input.state.retryAt)),
   );
   add(resolve(msg("App version")), input.clientVersion);
-  add(resolve(msg("Host version")), input.serverVersion);
+  add(resolve(msg("Server version")), input.serverVersion);
   add(resolve(msg({ context: "diagnostics field label" })`Error`), failure?.detail);
   add(resolve(msg("Trace ID")), failure?.traceId);
 

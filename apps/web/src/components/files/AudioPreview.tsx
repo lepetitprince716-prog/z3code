@@ -176,7 +176,7 @@ function AudioChip(props: AudioPreviewProps) {
         {props.failed
           ? gt`Unavailable`
           : loading
-            ? "..."
+            ? "…"
             : duration > 0
               ? elapsed > 0 || playing
                 ? `${audioTime(elapsed)} / ${audioTime(duration)}`

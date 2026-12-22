@@ -206,7 +206,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
           activeThread.id,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to fork this response.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't fork this response.")),
         );
       }
       return;

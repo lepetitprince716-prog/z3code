@@ -116,7 +116,7 @@ function shellStatusForSnapshot(
   return Option.isSome(snapshot) ? "cached" : "empty";
 }
 
-const SHELL_SYNCHRONIZATION_ERROR_MESSAGE = msg("Could not synchronize environment data.");
+const SHELL_SYNCHRONIZATION_ERROR_MESSAGE = msg("Couldn't synchronize workstation data.");
 
 /** @public The shell's sync error in the active language; other messages stay as they are. */
 export function shellErrorText(error: string, resolve: M = mFallback): string {

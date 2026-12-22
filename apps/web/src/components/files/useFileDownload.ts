@@ -24,7 +24,7 @@ export function useFileDownload(environmentId: EnvironmentId | null) {
     void (async () => {
       const path = await filePath;
       const httpBaseUrl = readPreparedConnection(environmentId)?.httpBaseUrl;
-      if (!httpBaseUrl) throw new Error(gt`Reconnect to the environment and try again.`);
+      if (!httpBaseUrl) throw new Error(gt`Reconnect to the workstation and try again.`);
       const result = await createUrl({
         environmentId,
         input: { resource: { _tag: "draft-workspace-file", cwd, path, disposition: "attachment" } },
@@ -36,7 +36,7 @@ export function useFileDownload(environmentId: EnvironmentId | null) {
     })().catch((cause: unknown) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not download file`,
+        title: gt`Couldn't download file`,
         description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
       }),
     );

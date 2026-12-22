@@ -119,7 +119,7 @@ export function ResourceTelemetryDiagnostics({
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt`Could not restart resource monitor`,
+          title: gt`Couldn't restart resource monitor`,
           description:
             error instanceof Error
               ? (thrownErrorMessage(error, m) ?? error.message)
@@ -344,7 +344,7 @@ function HistoryProcessTable({
   return (
     <DiagnosticsTable
       minWidth="min-w-160"
-      empty={processes.length === 0 ? gt`No retained process samples in this window.` : null}
+      empty={processes.length === 0 ? gt`No process samples in this period.` : null}
       columns={[
         { key: "process", label: gt`Process` },
         { key: "kind", label: gt`Category`, width: "w-24" },

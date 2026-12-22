@@ -51,7 +51,7 @@ function RenameEnvironmentForm({
       : serverConfig.environment.capabilities.environmentName !== true
         ? gt`Update z3code on this workstation to rename it.`
         : !canWriteSettings
-          ? gt`Your session on this workstation cannot change its settings.`
+          ? gt`You don't have permission to change this workstation's settings.`
           : null;
   // Follows the live name until edited, so a rename from another device is not undone here.
   const [draft, setDraft] = useState<string | null>(null);
@@ -110,7 +110,7 @@ function RenameEnvironmentForm({
             onChange={(event) =>
               setDraft(event.target.value === target.label ? null : event.target.value)
             }
-            placeholder={gt`Machine name`}
+            placeholder={gt`Workstation name`}
             maxLength={ENVIRONMENT_NAME_MAX_LENGTH}
             disabled={saving || blocked !== null}
             autoFocus

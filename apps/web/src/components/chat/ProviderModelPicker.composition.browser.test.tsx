@@ -83,7 +83,7 @@ it("draws no effort column for a model without levels", async () => {
   await using screen = await render(<Picker docked />);
   const trigger = screen.getByRole("button", { name: "Choose model" });
   await trigger.click();
-  const search = page.getByPlaceholder("Search models...");
+  const search = page.getByPlaceholder("Search models…");
   await expect.element(search).toBeVisible();
   const list = search.element().closest("[data-model-picker-content]")!;
   expect(document.querySelector("[data-model-picker-effort]")).toBeNull();
@@ -113,7 +113,7 @@ it("lists the provider in use until another one is picked", async () => {
 it("keeps composition keys out of model selection and dismissal", async () => {
   await using screen = await render(<Picker />);
   await page.getByRole("button", { name: "Choose model" }).click();
-  const search = page.getByPlaceholder("Search models...");
+  const search = page.getByPlaceholder("Search models…");
   await search.fill("Target");
   await expect.element(page.getByRole("option", { name: /Target model/ })).toBeVisible();
 

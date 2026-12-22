@@ -143,7 +143,7 @@ export function AttachmentFilePreview(props: {
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -269,7 +269,7 @@ export function AttachmentFilePreview(props: {
       if (!controller.signal.aborted) setContent(result);
     })().catch((cause: unknown) => {
       if (!controller.signal.aborted)
-        setContentError(thrownErrorMessage(cause, m) ?? m(msg("Could not load this file.")));
+        setContentError(thrownErrorMessage(cause, m) ?? m(msg("Couldn't load this file.")));
     });
     return () => controller.abort();
   }, [url, needsText, streamsText, revision, props.sizeBytes, props.file, refresh]);
@@ -311,7 +311,7 @@ export function AttachmentFilePreview(props: {
         const cause = Cause.squash(result.cause);
         toastManager.add({
           type: "error",
-          title: gt`Could not save file`,
+          title: gt`Couldn't save file`,
           description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
         });
       }
@@ -378,7 +378,7 @@ export function AttachmentFilePreview(props: {
   ) : kind === "html" ? (
     <BrowserDocumentFrame src={url} title={props.name} />
   ) : kind === "audio" && browserCanPlayAudio(props) ? (
-    <AudioPreview src={url} name={props.name} onError={() => setError(gt`Unable to load audio.`)} />
+    <AudioPreview src={url} name={props.name} onError={() => setError(gt`Couldn't load audio.`)} />
   ) : kind === "video" ? (
     <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
       <video
@@ -387,7 +387,7 @@ export function AttachmentFilePreview(props: {
         src={url}
         aria-label={props.name}
         className="max-h-full max-w-full"
-        onError={() => setError(gt`Unable to load video.`)}
+        onError={() => setError(gt`Couldn't load video.`)}
       />
     </div>
   ) : kind === "image" ? (
@@ -470,7 +470,7 @@ export function AttachmentFilePreview(props: {
             if (!copy) {
               toastManager.add({
                 type: "error",
-                title: gt`Could not copy file`,
+                title: gt`Couldn't copy file`,
                 description: gt`Wait for the file to finish loading before copying.`,
               });
               return;
@@ -480,7 +480,7 @@ export function AttachmentFilePreview(props: {
               .catch((cause: unknown) =>
                 toastManager.add({
                   type: "error",
-                  title: gt`Could not copy file`,
+                  title: gt`Couldn't copy file`,
                   description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
                 }),
               );

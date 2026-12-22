@@ -115,7 +115,7 @@ test(
     await screen.getByRole("button", "Thread actions for Main work").waitFor();
     const sideChats = browser.locator("[data-thread-side-chats-panel]");
     if (!(await sideChats.isVisible())) {
-      await screen.getByRole("button", "Toggle thread details panel", { exact: true }).tap();
+      await screen.getByRole("button", "Toggle thread details", { exact: true }).tap();
     }
     await sideChats.waitFor();
     await app.screenshot("side-chats-after-retry");

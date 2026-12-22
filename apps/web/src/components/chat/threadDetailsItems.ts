@@ -4,14 +4,14 @@ import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
+  { id: "environment", label: msg("Workstation and worktree"), defaultVisible: true },
   { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
   { id: "branch", label: msg("Branch"), defaultVisible: true },
   { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "servers",
-    label: msg({ context: "thread details item: running dev servers" })`Servers`,
+    label: msg({ context: "thread details item: running dev servers" })`Local servers`,
     defaultVisible: true,
   },
   {
@@ -29,14 +29,14 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
     defaultVisible: true,
   },
-  { id: "automations", label: msg("Automations"), defaultVisible: true },
+  { id: "automations", label: msg("Scheduled tasks"), defaultVisible: true },
   {
     id: "lineage",
     label: msg({ context: "thread details item: parent and child agents" })`Thread relations`,
     defaultVisible: true,
   },
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
-  { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
+  { id: "tasks", label: msg("To-do"), defaultVisible: false },
   { id: "usage", label: msg("Usage limits"), defaultVisible: false },
   { id: "context", label: msg("Context window"), defaultVisible: false },
   { id: "meters", label: msg("Tokens and speed"), defaultVisible: true },
@@ -92,7 +92,7 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
-  { id: "environment", group: "workspace", label: msg("Environment and worktree") },
+  { id: "environment", group: "workspace", label: msg("Workstation and worktree") },
   { id: "openIn", group: "workspace", label: msg("Open in editor") },
   { id: "scripts", group: "workspace", label: msg("Project scripts") },
   { id: "branch", group: "versionControl", label: msg("Branch") },
@@ -100,7 +100,7 @@ export const THREAD_DETAILS_BLOCKS = [
   {
     id: "servers",
     group: null,
-    label: msg({ context: "thread details item: running dev servers" })`Servers`,
+    label: msg({ context: "thread details item: running dev servers" })`Local servers`,
   },
   {
     id: "jobs",
@@ -117,9 +117,9 @@ export const THREAD_DETAILS_BLOCKS = [
     group: null,
     label: msg({ context: "thread details item: the agent's ego lite pages" })`Browser pages`,
   },
-  { id: "automations", group: null, label: msg("Automations") },
+  { id: "automations", group: null, label: msg("Scheduled tasks") },
   { id: "relationships", group: null, label: msg("Thread relations and side chats") },
-  { id: "tasks", group: null, label: msg("Agent tasks") },
+  { id: "tasks", group: null, label: msg("To-do") },
   { id: "usage", group: null, label: msg("Usage limits") },
   { id: "context", group: null, label: msg("Context window") },
   { id: "meters", group: null, label: msg("Tokens and speed") },

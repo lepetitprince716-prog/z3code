@@ -58,8 +58,8 @@ export function ThreadTaskActions({
         type: "error",
         title:
           action === "close"
-            ? gt`Could not close ${{ task: assignment.taskId }}`
-            : gt`Could not release ${{ task: assignment.taskId }}`,
+            ? gt`Couldn't close ${{ task: assignment.taskId }}`
+            : gt`Couldn't release ${{ task: assignment.taskId }}`,
         description:
           thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
           gt`Check the connection and try again.`,

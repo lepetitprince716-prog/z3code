@@ -71,8 +71,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not reconnect workstation")),
-          description: thrownErrorMessage(error, m) ?? m(msg("Failed to reconnect.")),
+          title: m(msg("Couldn't reconnect workstation")),
+          description: thrownErrorMessage(error, m) ?? m(msg("Couldn't reconnect.")),
         }),
       );
     }
@@ -99,8 +99,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not disconnect server")),
-            description: thrownErrorMessage(error, m) ?? m(msg("Failed to disconnect.")),
+            title: m(msg("Couldn't disconnect server")),
+            description: thrownErrorMessage(error, m) ?? m(msg("Couldn't disconnect.")),
           }),
         );
       }

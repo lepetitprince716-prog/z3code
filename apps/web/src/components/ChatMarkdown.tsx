@@ -714,7 +714,7 @@ function useChatMarkdownState(
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Unable to open in browser`,
+          title: gt`Couldn't open in browser`,
           description: thrownErrorMessage(cause, m) ?? gt`An error occurred.`,
         }),
       );
@@ -1243,8 +1243,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               copyLink: (target) =>
                 writeTextToClipboard(target, {
                   target: "link",
-                  unavailableMessage: msg("Your browser blocked clipboard access."),
-                  failureMessage: msg("Failed to copy link to the clipboard."),
+                  failureMessage: msg("Couldn't copy link to the clipboard."),
                 }),
               reportFailure: (operation, cause) => {
                 reportMarkdownActionFailure({ operation, target: href }, cause);
@@ -1252,7 +1251,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
                   toastManager.add(
                     stackedThreadToast({
                       type: "error",
-                      title: gt`Unable to open in ego lite`,
+                      title: gt`Couldn't open in ego lite`,
                       description: thrownErrorMessage(cause, m) ?? gt`The request failed.`,
                     }),
                   );

@@ -177,7 +177,7 @@ describe("large text preview recovery", () => {
       await vi.waitFor(() => expect(screen.container.textContent).toContain("original"));
       assetUrlState.mockReturnValue({ _tag: "Failure" });
       await screen.rerender(preview("legacy-edit", 1));
-      expect(screen.container.textContent).toContain("Unable to load file preview.");
+      expect(screen.container.textContent).toContain("Couldn't load file preview.");
       refresh.mockClear();
       refresh.mockImplementation(async () => {
         state(`${changed}#retried`);
@@ -326,7 +326,7 @@ it("reports a denied clipboard write when copying an attached file's contents", 
     .spyOn(navigator.clipboard, "writeText")
     .mockRejectedValue(new DOMException("Write permission denied.", "NotAllowedError"));
   await screen.getByRole("button", { name: "Copy contents" }).click();
-  await expect.element(page.getByText("Could not copy file")).toBeVisible();
+  await expect.element(page.getByText("Couldn't copy file")).toBeVisible();
   expect(write).toHaveBeenCalledWith("attached notes\n");
   expect(screen.getByRole("button", { name: "Copied" }).query()).toBeNull();
 });

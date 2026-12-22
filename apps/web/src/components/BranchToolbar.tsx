@@ -136,17 +136,16 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string)
       const clipboardPath = formatFilePathForClipboard(workspacePath);
       void writeTextToClipboard(clipboardPath, {
         target: "workspace path",
-        unavailableMessage: msg("Clipboard API is unavailable while copying workspace path."),
-        failureMessage: msg("Failed to copy workspace path to the clipboard."),
+        failureMessage: msg("Couldn't copy workspace path to the clipboard."),
       }).then(undefined, (error: unknown) => {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: resolveMessage(msg("Failed to copy path")),
+            title: resolveMessage(msg("Couldn't copy path")),
             description: isClipboardApiUnavailableError(error)
-              ? resolveMessage(msg("Clipboard API is unavailable while copying workspace path."))
+              ? resolveMessage(msg("Your browser blocked clipboard access."))
               : isClipboardWriteError(error)
-                ? resolveMessage(msg("Failed to copy workspace path to the clipboard."))
+                ? resolveMessage(msg("Couldn't copy workspace path to the clipboard."))
                 : (thrownErrorMessage(error, resolveMessage) ??
                   resolveMessage(msg("An error occurred."))),
           }),

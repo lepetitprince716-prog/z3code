@@ -37,13 +37,13 @@ export function titleRegenerationToast(results: ReadonlyArray<TitleRegenerationR
       type: "error",
       title:
         results.length === 1
-          ? m(msg("Failed to regenerate thread title"))
+          ? m(msg("Couldn't regenerate thread title"))
           : m(
               msg`${plural(
                 { total: results.length },
                 {
-                  one: part`Failed to regenerate ${{ failed: failures.length }} of ${{ total: results.length }} thread titles`,
-                  other: part`Failed to regenerate ${{ failed: failures.length }} of ${{ total: results.length }} thread titles`,
+                  one: part`Couldn't regenerate ${{ failed: failures.length }} of ${{ total: results.length }} thread titles`,
+                  other: part`Couldn't regenerate ${{ failed: failures.length }} of ${{ total: results.length }} thread titles`,
                 },
               )}`,
             ),

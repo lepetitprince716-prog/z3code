@@ -822,7 +822,7 @@ describe("environment shell cold start", () => {
               Stream.filter((state) =>
                 Option.exists(
                   state.error,
-                  (error) => error === "Could not synchronize environment data.",
+                  (error) => error === "Couldn't synchronize workstation data.",
                 ),
               ),
               Stream.runHead,

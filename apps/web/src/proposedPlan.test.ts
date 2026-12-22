@@ -13,7 +13,7 @@ describe("buildCollapsedProposedPlanPreviewMarkdown", () => {
       expect(buildCollapsedProposedPlanPreviewMarkdown(plan, { maxLines: 10 })).toBe(displayed);
       expect(
         buildCollapsedProposedPlanPreviewMarkdown(`${plan}\nAnother step`, { maxLines: 10 }),
-      ).toBe(`${displayed}\n\n...`);
+      ).toBe(`${displayed}\n\n…`);
     },
   );
 
@@ -28,7 +28,7 @@ describe("buildCollapsedProposedPlanPreviewMarkdown", () => {
       "Done.",
     ].join("\n");
     expect(buildCollapsedProposedPlanPreviewMarkdown(plan, { maxLines: 3 })).toBe(
-      ["- Step", "  ```ts", "  const a = 1;", "  ```", "", "..."].join("\n"),
+      ["- Step", "  ```ts", "  const a = 1;", "  ```", "", "…"].join("\n"),
     );
   });
 });

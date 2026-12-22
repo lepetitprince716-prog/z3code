@@ -1,5 +1,5 @@
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
-import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
+import { modelOptionLabel, serverTextLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -97,7 +97,7 @@ export function V2LifecycleRow(props: {
         <TimelineEvent
           {...(item.message === RUN_STOPPED_BY_USER_REASON
             ? { label: gt`You stopped this response` }
-            : { label: gt`Run interrupted`, detail: `· ${serverTextLabel(item.message, m)}` })}
+            : { label: gt`Turn stopped`, detail: `· ${serverTextLabel(item.message, m)}` })}
           icon={CircleStopIcon}
         />
         {props.onRetryWorkspacePreparation ? (
@@ -149,7 +149,7 @@ export function V2LifecycleRow(props: {
             }
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
-            <T>Open chat</T>
+            <T>Open thread</T>
           </Button>
         </div>
       );
@@ -174,7 +174,7 @@ export function V2LifecycleRow(props: {
             }
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
-            <T>Open chat</T>
+            <T>Open thread</T>
           </InlineButton>
         }
       />
@@ -672,13 +672,16 @@ export function ModelSwitchRow(props: {
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(props.environmentId)) ??
     EMPTY_SERVER_PROVIDERS;
+  const m = useMessages();
   const change = resolveModelSwitchChange(props.modelSwitch, providers);
   if (change === null) return null;
   const describe = (selection: ModelSelection, effort: string | undefined) => {
     const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
     const model = provider?.models.find((candidate) => candidate.slug === selection.model);
     const modelName = model ? getTriggerDisplayModelName(model, provider?.driver) : selection.model;
-    return [change.modelChanged ? modelName : null, effort].filter(Boolean).join(" ");
+    return [change.modelChanged ? modelName : null, effort && modelOptionLabel(effort, m)]
+      .filter(Boolean)
+      .join(" ");
   };
   const { from, to } = props.modelSwitch;
   return (

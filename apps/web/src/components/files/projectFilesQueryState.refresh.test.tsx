@@ -124,7 +124,7 @@ describe("project query refresh", () => {
       const query = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
       expect(projectMocks.readFile).not.toHaveBeenCalled();
       expect(query.data).toBeNull();
-      expect(query.error).toBe("This connection cannot read host files.");
+      expect(query.error).toBe("This connection cannot read files on this workstation.");
       expect(query.isPending).toBe(false);
     } finally {
       registry.dispose();

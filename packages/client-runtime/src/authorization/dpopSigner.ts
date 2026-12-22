@@ -24,7 +24,7 @@ export class ManagedRelayDpopKeyLoadError extends Schema.TaggedError<ManagedRela
   }
 
   get i18nMessage(): MarkedText {
-    return [msg("Could not load the DPoP proof key.")];
+    return [msg("Couldn't load the sign-in key.")];
   }
 }
 

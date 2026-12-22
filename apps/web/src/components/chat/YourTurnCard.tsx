@@ -250,7 +250,7 @@ function ChildApprovalRequest({
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           const failure = squashAtomCommandFailure(result);
           setError(
-            failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
+            failure instanceof Error ? failure.message : gt`Couldn't submit approval decision.`,
           );
         }
         setResponding(false);

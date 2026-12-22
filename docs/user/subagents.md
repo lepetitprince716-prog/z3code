@@ -1,6 +1,6 @@
 # Subagents and delegation
 
-z3code supports running parallel agents, either spawned natively by a provider or delegated through z3code's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
+z3code supports running parallel agents, either spawned natively by a provider or delegated through z3code's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or workstations.
 
 ## Two kinds of subagents
 

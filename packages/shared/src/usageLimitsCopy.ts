@@ -17,7 +17,7 @@ export function limitsNotice(
     return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
+    return limits.unavailable.message ?? resolve(msg("Couldn't read limits."));
   }
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
 }

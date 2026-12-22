@@ -360,13 +360,12 @@ export function BranchToolbarBranchSelector({
   const copyBranchName = (branchName: string) => {
     void writeTextToClipboard(branchName, {
       target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
+      failureMessage: msg("Couldn't copy branch name to the clipboard."),
     }).then(undefined, (error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy branch name`,
+          title: gt`Couldn't copy branch name`,
           description: toBranchActionErrorMessage(error),
         }),
       );
@@ -561,7 +560,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to switch branch.`,
+            title: gt`Couldn't switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -613,7 +612,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to create and switch branch.`,
+            title: gt`Couldn't create and switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
           }),
         );

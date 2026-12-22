@@ -132,7 +132,7 @@ function setup() {
   };
 }
 
-it.each([["merge", "Could not merge back"]])(
+it.each([["merge", "Couldn't merge back"]])(
   "clears the previous %s error after a successful retry",
   async (action, title) => {
     setup();

@@ -20,7 +20,7 @@ const FAILURE_OPERATION_BY_ACTION = {
 const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
   { id: "open-external", label: msg("Open in system browser") },
   { id: "open-in-ego-lite", label: msg("Open in ego lite") },
-  { id: "copy-link", label: msg("Copy Link") },
+  { id: "copy-link", label: msg("Copy link") },
 ] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
 
 function externalLinkContextMenuItems(

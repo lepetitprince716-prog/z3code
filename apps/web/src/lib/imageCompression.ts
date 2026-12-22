@@ -180,10 +180,10 @@ export function readFileAsDataUrl(file: Blob): Promise<string> {
         resolve(reader.result);
         return;
       }
-      reject(new Error(m(msg("Could not read image data."))));
+      reject(new Error(m(msg("Couldn't read image data."))));
     });
     reader.addEventListener("error", () => {
-      reject(reader.error ?? new Error(m(msg("Failed to read image."))));
+      reject(reader.error ?? new Error(m(msg("Couldn't read image."))));
     });
     reader.readAsDataURL(file);
   });

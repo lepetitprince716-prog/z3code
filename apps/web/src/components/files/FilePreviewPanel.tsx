@@ -155,7 +155,7 @@ function WorkspaceImagePreview(props: {
     return (
       <MediaActions source={actionsSource}>
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive">
-          <T>Unable to load workspace image.</T>
+          <T>Couldn&apos;t load workspace image.</T>
         </div>
       </MediaActions>
     );
@@ -388,7 +388,7 @@ function WorkspaceAudioPreview(props: {
   if (assetUrl._tag === "Failure" || (url !== null && failedUrl === url)) {
     return (
       <FileSurfaceFailure
-        message={gt`Unable to load audio.`}
+        message={gt`Couldn't load audio.`}
         onRetry={() => {
           setFailedUrl(null);
           void refreshAssetUrl().catch(() => undefined);
@@ -883,7 +883,7 @@ function FilePreviewPanelContent({
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -934,7 +934,7 @@ function FilePreviewPanelContent({
     }
     return (
       <div className="p-4 text-sm text-muted-foreground">
-        {fileAccess.error ?? gt`This connection cannot read host files.`}
+        {fileAccess.error ?? gt`This connection cannot read files on this workstation.`}
       </div>
     );
   }
@@ -1242,7 +1242,7 @@ function LargeFileActions(props: {
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -1255,7 +1255,7 @@ function LargeFileActions(props: {
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
-      title: gt`Could not read file`,
+      title: gt`Couldn't read file`,
       description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
     });
   };
@@ -1329,7 +1329,7 @@ export function WorkspaceLargeTextPreview(props: {
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
-      title: gt`Could not read file`,
+      title: gt`Couldn't read file`,
       description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
     });
   };
@@ -1351,7 +1351,7 @@ export function WorkspaceLargeTextPreview(props: {
   if (assetUrl._tag === "Failure")
     return (
       <FileSurfaceFailure
-        message={gt`Unable to load file preview.`}
+        message={gt`Couldn't load file preview.`}
         onRetry={() => {
           setRevision((value) => value + 1);
           void refreshAssetUrl().catch(showError);

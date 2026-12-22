@@ -81,14 +81,13 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "plan",
-      unavailableMessage: msg("Your browser blocked clipboard access."),
-      failureMessage: msg("Failed to copy plan to the clipboard."),
+      failureMessage: msg("Couldn't copy plan to the clipboard."),
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not copy plan`,
+          title: gt`Couldn't copy plan`,
           description:
             error instanceof Error ? error.message : gt`An error occurred while copying.`,
         }),
@@ -171,7 +170,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Could not save plan`,
+            title: gt`Couldn't save plan`,
             description:
               error instanceof Error ? error.message : gt`An error occurred while saving.`,
           }),
@@ -198,7 +197,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={handleCopyPlan}>
-              {isCopied ? gt`Copied!` : gt`Copy to clipboard`}
+              {isCopied ? gt`Copied` : gt`Copy to clipboard`}
             </MenuItem>
             <MenuItem onClick={handleDownload}>
               <T>Download as markdown</T>

@@ -313,7 +313,7 @@ export function useProjectScriptEditing(input: {
       toastManager.add({
         type: "success",
         title: m(
-          msg`Deleted action "${{ name: deletedName ?? m(msg({ context: "fallback name of a deleted action" })`Unknown`) }}"`,
+          msg`Deleted script "${{ name: deletedName ?? m(msg({ context: "fallback name of a deleted action" })`Unknown`) }}"`,
         ),
       });
     } else if (!isAtomCommandInterrupted(result)) {
@@ -321,7 +321,7 @@ export function useProjectScriptEditing(input: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not delete action")),
+          title: m(msg("Couldn't delete script")),
           description: thrownErrorMessage(error, m) ?? m(msg("An unexpected error occurred.")),
         }),
       );

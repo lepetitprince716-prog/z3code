@@ -187,7 +187,7 @@ export function SubagentTooltipContent(props: {
                     : props.status === "failed"
                       ? gt({ context: "subagent status" })`failed`
                       : props.status === "cancelled"
-                        ? gt({ context: "subagent status" })`cancelled`
+                        ? gt({ context: "subagent status" })`canceled`
                         : props.status === "interrupted"
                           ? gt({ context: "subagent status" })`interrupted`
                           : (props.status as string).replaceAll("_", " ")}

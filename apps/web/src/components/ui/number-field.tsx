@@ -1,4 +1,5 @@
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
+import { useGT } from "gt-react";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "~/lib/utils";
@@ -80,8 +81,10 @@ export function NumberFieldInput({
   className,
   ...props
 }: NumberFieldPrimitive.Input.Props): React.ReactElement {
+  const gt = useGT();
   return (
     <NumberFieldPrimitive.Input
+      aria-roledescription={gt`number field`}
       className={cn(
         "h-9.5 w-full min-w-0 grow bg-transparent px-2 text-center leading-9.5 tabular-nums outline-none [transition:background-color_5000000s_ease-in-out_0s] in-data-[size=sm]:h-8.5 in-data-[size=sm]:leading-8.5 sm:h-7.5 sm:leading-7.5 sm:in-data-[size=sm]:h-6.5 sm:in-data-[size=sm]:leading-6.5",
         className,

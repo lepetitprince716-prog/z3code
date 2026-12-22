@@ -218,8 +218,8 @@ export function LinkSeveralEnvironmentsDialog({
           <DialogDescription>
             <T>
               Agents here can then launch, message and wait on threads on each workstation you pick.
-              Each appears under Authorized clients in that workstation's Sharing & access, where it
-              can be revoked.
+              Each appears under Authorized devices in that workstation&apos;s Sharing &amp; access,
+              where it can be revoked.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -237,7 +237,7 @@ export function LinkSeveralEnvironmentsDialog({
                 {presetOnly ? (
                   <T>This app is not connected to any of the workstations you picked.</T>
                 ) : (
-                  <T>This app knows no other machines. Add them under Workstations first.</T>
+                  <T>This app knows no other workstations. Add them under Workstations first.</T>
                 )}
               </p>
             ) : (
@@ -274,7 +274,7 @@ export function LinkSeveralEnvironmentsDialog({
                     ) : (
                       <>
                         <span className="text-destructive">
-                          {gt`Could not check which workstations are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
+                          {gt`Couldn't check which workstations are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
                         </span>
                         <Button
                           type="button"
@@ -335,7 +335,7 @@ export function LinkSeveralEnvironmentsDialog({
                             ) : null}
                             {back?.kind === "failed" ? (
                               <span className="block text-xs text-destructive">
-                                {gt`Could not link back: ${{ reason: back.detail ?? linkBatchFailureLabel(back.failure, m) }}`}
+                                {gt`Couldn't link back: ${{ reason: back.detail ?? linkBatchFailureLabel(back.failure, m) }}`}
                               </span>
                             ) : null}
                           </span>

@@ -1,10 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { parseUrl } from "./url.ts";
-
 const PAIRING_TOKEN_PARAM = "token";
-const PAIRING_APP_LINK_PARAM = "pairingUrl";
-const APP_LINK_PROTOCOL = /^z3code(?:-[a-z]+)?:$/;
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
 const readHashParams = (url: URL): URLSearchParams =>
@@ -158,19 +154,6 @@ export const setPairingTokenOnUrl = (url: URL, credential: string): URL => {
   next.searchParams.delete(PAIRING_TOKEN_PARAM);
   next.hash = new URLSearchParams([[PAIRING_TOKEN_PARAM, credential]]).toString();
   return next;
-};
-
-/** Wraps a pairing URL in the `z3code://pair` link that desktop opens and mobile scans. */
-export const buildPairingAppLink = (pairingUrl: string): string =>
-  `z3code://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
-
-/** Reads the pairing URL from a `z3code://pair` link on any app channel scheme. */
-export const readPairingAppLink = (value: string): string | null => {
-  const url = parseUrl(value);
-  if (!url) return null;
-  if (!APP_LINK_PROTOCOL.test(url.protocol) || url.host !== "pair") return null;
-  if (url.pathname !== "" && url.pathname !== "/") return null;
-  return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;
 };
 
 export const resolveRemotePairingTarget = (input: {

@@ -280,12 +280,12 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Could not revoke the link.`;
+          : gt`Couldn't revoke the link.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not revoke pairing link`,
+          title: gt`Couldn't revoke pairing link`,
           description: message,
         }),
       );
@@ -309,12 +309,12 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Could not revoke access.`;
+          : gt`Couldn't revoke access.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not revoke client access`,
+          title: gt`Couldn't revoke the device's access`,
           description: message,
         }),
       );
@@ -336,26 +336,26 @@ function ConnectionsSettingsContent({
         type: "success",
         title:
           result.value === 1
-            ? gt`Revoked 1 other client`
+            ? gt`Revoked 1 other device`
             : gt`${plural(
                 { count: result.value },
                 {
-                  other: part`Revoked ${{ count: result.value }} clients`,
+                  other: part`Revoked ${{ count: result.value }} devices`,
                 },
               )}`,
-        description: gt`Other paired clients will need a new pairing link before reconnecting.`,
+        description: gt`Other paired devices will need a new pairing link before reconnecting.`,
       });
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Could not revoke the other clients.`;
+          : gt`Couldn't revoke the other devices.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not revoke other clients`,
+          title: gt`Couldn't revoke the other devices`,
           description: message,
         }),
       );
@@ -372,14 +372,14 @@ function ConnectionsSettingsContent({
         error instanceof Error
           ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
           : enabled
-            ? gt`Could not switch the workstation on.`
-            : gt`Could not switch the workstation off.`;
+            ? gt`Couldn't switch the workstation on.`
+            : gt`Couldn't switch the workstation off.`;
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: enabled
-            ? gt`Could not switch the workstation on`
-            : gt`Could not switch the workstation off`,
+            ? gt`Couldn't switch the workstation on`
+            : gt`Couldn't switch the workstation off`,
           description: message,
         }),
       );
@@ -399,11 +399,11 @@ function ConnectionsSettingsContent({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Could not remove the workstation.`;
+          : gt`Couldn't remove the workstation.`;
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not remove the workstation`,
+          title: gt`Couldn't remove the workstation`,
           description: message,
         }),
       );
@@ -415,7 +415,7 @@ function ConnectionsSettingsContent({
     const confirmed = await requestConfirmDialog(
       connected
         ? gt`Remove ${{ environment: environment.label }}? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved.`
-        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you'll need to revoke this session on that workstation.`,
+        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you'll need to revoke this device's sign-in on that workstation.`,
       { variant: "destructive" },
     );
     if (!confirmed) return;
@@ -424,7 +424,7 @@ function ConnectionsSettingsContent({
       if (ended._tag === "Failure") {
         if (isAtomCommandInterrupted(ended)) return;
         const forget = await requestConfirmDialog(
-          gt`Could not confirm that the session ended on ${{ environment: environment.label }}. Forget it here anyway? You can revoke it on that workstation.`,
+          gt`Couldn't confirm that the sign-in ended on ${{ environment: environment.label }}. Forget it here anyway? You can revoke it on that workstation.`,
           { variant: "destructive" },
         );
         if (!forget) return;
@@ -476,7 +476,7 @@ function ConnectionsSettingsContent({
             {canReadAccess || canWriteAccess ? (
               <SettingsSection
                 id="authorized-clients"
-                title={gt`Authorized clients`}
+                title={gt`Authorized devices`}
                 headerAction={
                   canWriteAccess ? (
                     <AuthorizedClientsHeaderAction

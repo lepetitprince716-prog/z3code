@@ -21,7 +21,7 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
       _tag: "ConnectionBlockedError",
       reason: "authentication",
       failureCause: "session_expired",
-      detail: "The environment session has expired.",
+      detail: "The sign-in expired.",
       hop: "server",
     });
     expect(isHostCredentialRefusal(mappedDirect)).toBe(true);
@@ -31,7 +31,7 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
       _tag: "ConnectionBlockedError",
       reason: "authentication",
       failureCause: "session_expired",
-      detail: "The environment session has expired.",
+      detail: "The sign-in expired.",
     });
     expect(mappedDpop.detail).not.toContain("clock skew");
 
@@ -47,7 +47,7 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
       _tag: "ConnectionBlockedError",
       reason: "authentication",
       failureCause: "session_revoked",
-      detail: "The environment session was revoked.",
+      detail: "The sign-in was revoked.",
     });
     expect(isHostCredentialRefusal(revoked)).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("mapRemoteEnvironmentError / mapRemoteDpopEnvironmentError", () => {
       _tag: "ConnectionBlockedError",
       reason: "authentication",
       failureCause: "missing_credential",
-      detail: "The environment did not receive credentials for this request.",
+      detail: "The workstation did not receive credentials for this request.",
     });
 
     expect(
