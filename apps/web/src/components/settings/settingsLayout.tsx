@@ -295,7 +295,10 @@ export function InertControl({
 }) {
   const isTouch = useMediaQuery({ pointer: "coarse" });
   const shown = (
-    <div inert className="flex w-full min-w-0 items-center gap-2 opacity-50">
+    <div
+      inert
+      className="flex w-full min-w-0 items-center gap-2 opacity-50 [&_:disabled]:opacity-100! [&_[data-disabled]]:opacity-100!"
+    >
       {children}
     </div>
   );
