@@ -1,38 +1,13 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { resolveThreadState, THREAD_STATES } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 
+import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { environmentThreadShells } from "../../state/threads";
+import { readThreadShell } from "../../state/entities";
+import { waitingItemsAtom } from "../../state/threads";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../../threadRoutes";
-
-/** The threads that wait on the user, the longest waiting first. */
-export function resolveWaitingThreads(
-  threads: ReadonlyArray<EnvironmentThreadShell>,
-  options: { readonly delegatedUnderParent: ReadonlySet<string>; readonly now: string },
-): ReadonlyArray<ScopedThreadRef> {
-  return threads
-    .filter(
-      (thread) =>
-        thread.archivedAt === null &&
-        thread.settledOverride !== "settled" &&
-        // A linked task has no row of its own; its request shows on the parent.
-        !options.delegatedUnderParent.has(`${thread.environmentId}:${thread.id}`) &&
-        THREAD_STATES[resolveThreadState(thread)].needsYou &&
-        !effectiveSnoozed(thread, options),
-    )
-    .toSorted((left, right) =>
-      (resolveThreadActivityTimestamp(left) ?? "").localeCompare(
-        resolveThreadActivityTimestamp(right) ?? "",
-      ),
-    )
-    .map((thread) => scopeThreadRef(thread.environmentId, thread.id));
-}
 
 /** The waiting thread after the open one, wrapping around. Null when no other thread waits. */
 export function nextWaitingThread(
@@ -45,26 +20,34 @@ export function nextWaitingThread(
   return next === undefined || (openIndex >= 0 && waiting.length === 1) ? null : next;
 }
 
-const waitingThreadsAtom = Atom.make((get) =>
-  resolveWaitingThreads(get(environmentThreadShells.quietThreadShellsAtom), {
-    delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
-    now: new Date().toISOString(),
-  }),
-).pipe(Atom.withLabel("waiting-threads"));
-
 /** A number, so what shows it renders only when it changes. */
-export const waitingThreadCountAtom = Atom.map(waitingThreadsAtom, (waiting) => waiting.length);
+export const waitingThreadCountAtom = Atom.map(waitingItemsAtom, (waiting) => waiting.length);
+
+/** Opens a waiting thread where it is answered: a side chat beside its parent. */
+export function openWaitingThread(router: AnyRouter, ref: ScopedThreadRef): void {
+  void router.navigate({
+    to: "/$environmentId/$threadId",
+    params: buildThreadRouteParams(resolveThreadOpenRoute(ref, readThreadShell(ref))),
+  });
+}
+
+/** A side chat has no page of its own, so its parent's page stands for it. */
+function isOnPage(ref: ScopedThreadRef, page: ScopedThreadRef): boolean {
+  const lineage = readThreadShell(ref)?.lineage;
+  const shownOn =
+    lineage?.sideChat === true && lineage.parentThreadId !== null
+      ? scopeThreadRef(ref.environmentId, lineage.parentThreadId)
+      : ref;
+  return scopedThreadKey(shownOn) === scopedThreadKey(page);
+}
 
 /** Opens the next thread that waits on the user. False when no other thread does. */
 export function openNextWaitingThread(router: AnyRouter): boolean {
-  const next = nextWaitingThread(
-    appAtomRegistry.get(waitingThreadsAtom),
-    resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {}),
-  );
+  const waiting = appAtomRegistry.get(waitingItemsAtom).map((item) => item.thread);
+  const page = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
+  const open = page === null ? null : (waiting.find((ref) => isOnPage(ref, page)) ?? null);
+  const next = nextWaitingThread(waiting, open);
   if (next === null) return false;
-  void router.navigate({
-    to: "/$environmentId/$threadId",
-    params: buildThreadRouteParams(next),
-  });
+  openWaitingThread(router, next);
   return true;
 }

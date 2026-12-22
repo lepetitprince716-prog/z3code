@@ -58,6 +58,10 @@ The composer surface is the reference.
   [`YourTurnCard.tsx`](../../apps/web/src/components/chat/YourTurnCard.tsx) compose the shelf. The
   stack owns the order of notices and folds all but the most urgent. The card owns everything that
   waits for the user, approvals and questions alike, so none of it is answered in the timeline.
+- [`Inbox.tsx`](../../apps/web/src/components/inbox/Inbox.tsx) gathers the same requests from every
+  thread and builds them from the card's parts. An answered entry keeps its room while the pointer
+  is over the list. It can stand in a window of its own, so popups inside it take their container
+  from `PopupContainer` instead of this page's body.
 
 Build new UI the same way. Compose or extend a component instead of copying its markup and classes.
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the

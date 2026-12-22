@@ -17,7 +17,6 @@ const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   sound: vi.fn(),
   unlock: vi.fn(),
-  badge: vi.fn(),
   settingsListeners: new Set<() => void>(),
 }));
 vi.mock(import("./ui/toast"), async (original) => {
@@ -82,7 +81,6 @@ vi.mock(import("../threadNotifications"), async (original) => ({
   ...(await original()),
   playNotificationSound: state.sound,
   unlockNotificationAudio: state.unlock,
-  setNotificationBadge: state.badge,
 }));
 
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
@@ -242,12 +240,11 @@ function setup() {
 }
 
 it.each(["hasPendingApprovals"] as const)(
-  "badges %s and clears when notifications are disabled",
+  "shows %s, opens its thread and closes when notifications are disabled",
   async (flag) => {
     await using app = setup();
     app.start();
     state.shells.set("one", shell({ [flag]: true }));
-    expect(state.badge).toHaveBeenLastCalledWith(1);
     const notification = TestNotification.sent[0]!;
     notification.dispatchEvent(new Event("click"));
     expect(state.navigate).toHaveBeenCalledWith({
@@ -256,7 +253,6 @@ it.each(["hasPendingApprovals"] as const)(
     });
     state.mode = "sound";
     app.changeSettings();
-    expect(state.badge).toHaveBeenLastCalledWith(0);
     expect(notification.close).toHaveBeenCalled();
   },
 );
@@ -411,11 +407,9 @@ it("closes a completion notification once the thread is read on another client",
   state.shells.set("one", completed(null));
   const notification = TestNotification.sent[0]!;
   expect(notification.title).toBe("Done");
-  expect(state.badge).toHaveBeenLastCalledWith(1);
 
   state.shells.set("one", completed("2026-09-13T07:06:00.000Z"));
   expect(notification.close).toHaveBeenCalled();
-  expect(state.badge).toHaveBeenLastCalledWith(0);
 });
 
 it("gives each Windows notification for a thread its own tag and closes the previous one", async () => {
@@ -429,7 +423,6 @@ it("gives each Windows notification for a thread its own tag and closes the prev
   const [first, second] = TestNotification.sent;
   expect(second!.tag).not.toBe(first!.tag);
   expect(first!.close).toHaveBeenCalled();
-  expect(state.badge).toHaveBeenLastCalledWith(1);
   second!.dispatchEvent(new Event("click"));
   expect(state.navigate).toHaveBeenCalledWith({
     to: "/$environmentId/$threadId",

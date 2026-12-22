@@ -39,6 +39,19 @@ Remap **Thread: Copy Reference** in **Settings → Keybindings**.
 
 Remap **Thread: Next That Needs You** in **Settings → Keybindings**.
 
+## Answer what waits for you
+
+- `mod+shift+k`: Opens **Your turn**, the list of approvals, questions and plans that wait for you. Press it again to close the list.
+
+In the list:
+
+- `Up` / `Down`: Moves to another request.
+- `mod+enter` / `mod+backspace`: Approves or declines it.
+- `1`–`9`: Chooses an option of a question. `Enter` then sends the answer.
+- `Enter`: Opens the thread.
+
+Remap **Your Turn: Toggle** in **Settings → Keybindings**. The approval keys follow **Approval: Approve** and **Approval: Decline**.
+
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
