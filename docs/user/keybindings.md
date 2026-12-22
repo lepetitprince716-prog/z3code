@@ -2,7 +2,7 @@
 
 Customize keyboard shortcuts in **Settings → Keybindings**. That page lists every available command ID and default binding.
 
-To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
+To free a shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
 > Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux.
 

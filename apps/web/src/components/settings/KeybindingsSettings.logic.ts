@@ -62,6 +62,8 @@ export interface KeybindingRow {
   readonly isUnassigned: boolean;
   readonly defaultKey: string | null;
   readonly defaultWhen: string;
+  /** No other row carries this command's default, so resetting this one brings it back. */
+  readonly replacesDefault: boolean;
   readonly binding: ResolvedKeybindingRule;
   readonly conflicts: ReadonlyArray<string>;
   readonly previewLabels: ReadonlyArray<string>;
@@ -179,24 +181,28 @@ function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
   return source;
 }
 
+/** Whether a default still has a row of its own, in use or unassigned. */
+function isDefaultBound(entry: ResolvedKeybindingRule, keybindings: ResolvedKeybindingsConfig) {
+  return keybindings.some(
+    (other) =>
+      other.command === entry.command &&
+      shortcutToKeybindingInput(other.shortcut) === shortcutToKeybindingInput(entry.shortcut) &&
+      [whenAstToExpression(entry.whenAst), "false"].includes(whenAstToExpression(other.whenAst)),
+  );
+}
+
 function defaultBindingForBinding(
   binding: ResolvedKeybindingRule,
   keybindings: ResolvedKeybindingsConfig,
 ): ResolvedKeybindingRule | undefined {
   const bindingKey = shortcutToKeybindingInput(binding.shortcut);
   const bindingWhen = whenAstToExpression(binding.whenAst);
-  const isBound = (entry: ResolvedKeybindingRule) =>
-    keybindings.some(
-      (other) =>
-        other.command === entry.command &&
-        shortcutToKeybindingInput(other.shortcut) === shortcutToKeybindingInput(entry.shortcut) &&
-        [whenAstToExpression(entry.whenAst), "false"].includes(whenAstToExpression(other.whenAst)),
-    );
   // An edited row does not record which default it replaced; a default the command still has,
   // or that is unassigned, cannot be it.
   const findDefault = (matches: (entry: ResolvedKeybindingRule) => boolean) =>
-    DEFAULT_RESOLVED_KEYBINDINGS.find((entry) => matches(entry) && !isBound(entry)) ??
-    DEFAULT_RESOLVED_KEYBINDINGS.find(matches);
+    DEFAULT_RESOLVED_KEYBINDINGS.find(
+      (entry) => matches(entry) && !isDefaultBound(entry, keybindings),
+    ) ?? DEFAULT_RESOLVED_KEYBINDINGS.find(matches);
 
   return (
     DEFAULT_RESOLVED_KEYBINDINGS.find(
@@ -220,7 +226,7 @@ function defaultBindingForBinding(
   );
 }
 
-function keybindingRowId(command: KeybindingCommand, key: string, when: string): string {
+export function keybindingRowId(command: KeybindingCommand, key: string, when: string): string {
   return `${command}\u0000${key}\u0000${when}`;
 }
 
@@ -368,6 +374,12 @@ export function buildKeybindingRows(
         key === shortcutToKeybindingInput(defaultBinding.shortcut),
       defaultKey: defaultBinding ? shortcutToKeybindingInput(defaultBinding.shortcut) : null,
       defaultWhen: whenAstToExpression(defaultBinding?.whenAst),
+      replacesDefault:
+        defaultBinding !== undefined &&
+        !isDefaultBound(
+          defaultBinding,
+          keybindings.filter((other) => other !== binding),
+        ),
       binding,
       conflicts: [],
       previewLabels: [...previewLabels[index]!],
