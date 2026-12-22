@@ -45,7 +45,7 @@ export function CommandOutputPanel(props: {
   if (text.length === 0) {
     if (error) {
       return (
-        <div className="text-destructive">
+        <div className="text-error-foreground">
           <T>
             Couldn&apos;t load output: <Var>{error}</Var>
           </T>
@@ -54,13 +54,13 @@ export function CommandOutputPanel(props: {
     }
     if (data === null) {
       return (
-        <div className="text-muted-foreground italic">
+        <div className="text-muted-foreground">
           <T>Loading output…</T>
         </div>
       );
     }
     return data.running ? null : (
-      <div className="text-muted-foreground italic">
+      <div className="text-muted-foreground">
         <T>No output.</T>
       </div>
     );
@@ -78,7 +78,7 @@ export function CommandOutputPanel(props: {
       className="max-h-80 overflow-auto text-muted-foreground"
     >
       {data?.output.truncated ? (
-        <div className="italic">
+        <div className="text-secondary-label">
           <T>Earlier output not shown</T>
         </div>
       ) : null}

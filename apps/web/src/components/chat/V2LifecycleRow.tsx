@@ -17,7 +17,7 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import ChatMarkdown from "../ChatMarkdown";
 import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
-import { WorkLogRow } from "./WorkLog";
+import { timelineCardClassName, WorkLogRow } from "./WorkLog";
 import {
   resolveHandoffEndpoints,
   type HandoffEndpoints,
@@ -66,9 +66,9 @@ import {
 } from "../../providerInstances";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
-import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
-import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { TimelineEvent } from "./TimelineEvent";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { AppMark } from "../AppMark";
@@ -93,15 +93,14 @@ export function V2LifecycleRow(props: {
   if (item.type === "run_interrupt_result") {
     return (
       <>
-        <TimelineSystemDivider
+        <TimelineEvent
           label={gt`Run interrupted`}
-          detail={runStopReasonLabel(item.message, m)}
+          detail={`· ${runStopReasonLabel(item.message, m)}`}
           icon={CircleStopIcon}
-          wrapDetail
         />
         {props.onRetryWorkspacePreparation ? (
           <div className="flex justify-center pb-2">
-            <Button size="xs" variant="outline" onClick={props.onRetryWorkspacePreparation}>
+            <Button size="sm" variant="outline" onClick={props.onRetryWorkspacePreparation}>
               <T>Retry</T>
             </Button>
           </div>
@@ -121,10 +120,10 @@ export function V2LifecycleRow(props: {
   if (item.type === "fork") {
     const relatedThreadId = item.source.type === "run" ? item.source.threadId : item.targetThreadId;
     return (
-      <TimelineSystemDivider
-        label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
+      <TimelineEvent
+        label={item.source.type === "run" ? gt`Forked from thread` : gt`Thread fork`}
         icon={GitForkIcon}
-        actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}
+        actionLabel={item.source.type === "run" ? gt`Open source thread` : gt`Open fork`}
         onAction={() => props.onOpenThread(relatedThreadId)}
       />
     );
@@ -134,16 +133,14 @@ export function V2LifecycleRow(props: {
       return (
         <div
           data-v2-item-type={item.type}
-          className="flex min-w-0 items-center gap-3 rounded-lg border border-border/60 p-3"
+          className={cn(timelineCardClassName, "flex items-center gap-3")}
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/60">
-            <MessageSquareIcon className="size-4 text-secondary-label" aria-hidden />
-          </span>
+          <MessageSquareIcon className="size-4 shrink-0 text-icon-muted" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {item.title ?? gt`Created thread`}
           </span>
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             aria-label={
               item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
@@ -206,25 +203,19 @@ export function V2LifecycleRow(props: {
 
 const STATUS_VISUALS: Record<
   OrchestrationV2TurnItem["status"],
-  { dotClass: string; label: string | Msg }
+  { dotClass: string | null; label: string | Msg }
 > = {
-  pending: { dotClass: "bg-info", label: msg({ context: "subagent status" })`Queued` },
-  running: { dotClass: "bg-info", label: msg({ context: "subagent status" })`Running` },
-  waiting: { dotClass: "bg-info", label: msg({ context: "subagent status" })`Waiting` },
-  idle: {
-    dotClass: "bg-muted-foreground/50",
-    label: msg({ context: "subagent status" })`Idle · resumable`,
+  pending: { dotClass: null, label: msg({ context: "subagent status" })`Queued` },
+  running: {
+    dotClass: "bg-running motion-safe:animate-status-pulse",
+    label: msg({ context: "subagent status" })`Running`,
   },
-  completed: { dotClass: "bg-success", label: msg({ context: "subagent status" })`Completed` },
-  failed: { dotClass: "bg-destructive", label: msg({ context: "subagent status" })`Failed` },
-  cancelled: {
-    dotClass: "bg-muted-foreground/60",
-    label: msg({ context: "subagent status" })`Stopped`,
-  },
-  interrupted: {
-    dotClass: "bg-muted-foreground/60",
-    label: msg({ context: "subagent status" })`Stopped`,
-  },
+  waiting: { dotClass: null, label: msg({ context: "subagent status" })`Waiting` },
+  idle: { dotClass: null, label: msg({ context: "subagent status" })`Idle · resumable` },
+  completed: { dotClass: null, label: msg({ context: "subagent status" })`Completed` },
+  failed: { dotClass: "bg-error", label: msg({ context: "subagent status" })`Failed` },
+  cancelled: { dotClass: null, label: msg({ context: "subagent status" })`Stopped` },
+  interrupted: { dotClass: null, label: msg({ context: "subagent status" })`Stopped` },
 };
 
 function subagentStatusVisual(status: OrchestrationV2TurnItem["status"]) {
@@ -263,11 +254,12 @@ function SubagentAvatar({
   status?: OrchestrationV2TurnItem["status"] | undefined;
   className?: string;
 }) {
+  const dotClass = status && subagentStatusVisual(status).dotClass;
   return (
     <span
       aria-hidden
       className={cn(
-        "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted ring-2 ring-background",
+        "relative inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary",
         className,
       )}
     >
@@ -284,12 +276,12 @@ function SubagentAvatar({
       ) : (
         <BotIcon className="size-3.5 text-muted-foreground" />
       )}
-      {status ? (
+      {dotClass ? (
         <span
           className={cn(
             "absolute -right-px size-2 rounded-full ring-2 ring-background",
             anyInstanceBadge ? "-top-px" : "-bottom-px",
-            subagentStatusVisual(status).dotClass,
+            dotClass,
           )}
         />
       ) : null}
@@ -311,6 +303,7 @@ export function EnvironmentSubagentAvatar({
   /** A task in a linked environment runs a provider instance there; its driver here is only a label. */
   remote?: OrchestrationV2RemoteTaskChild | undefined;
   status?: OrchestrationV2TurnItem["status"] | undefined;
+  className?: string;
 }) {
   const providerEnvironmentId = remote?.environmentId ?? environmentId;
   const providersAtom = serverEnvironment.providersValueAtom(providerEnvironmentId);
@@ -497,12 +490,11 @@ function SubagentTimelineLink(props: {
         driver={props.driver}
         remote={remote}
         status={status ?? undefined}
+        className="size-5"
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 truncate text-xs font-medium text-foreground">
-            {props.title}
-          </span>
+          <span className="min-w-0 truncate text-sm text-foreground">{props.title}</span>
           {remote !== undefined ? (
             <span className="shrink-0 text-xs text-muted-foreground">
               {gt`on ${{ environment: remote.label }}`}
@@ -511,8 +503,8 @@ function SubagentTimelineLink(props: {
         </span>
         <span
           className={cn(
-            "block text-2xs leading-relaxed",
-            failed ? "text-destructive" : "text-muted-foreground",
+            "block text-xs",
+            failed ? "text-error-foreground" : "text-muted-foreground",
           )}
         >
           {detail === null ? (
@@ -540,24 +532,27 @@ function SubagentTimelineLink(props: {
       </span>
       {detail !== null && (props.event !== undefined || status !== "completed") ? (
         <span
-          className={cn("shrink-0 text-xs", failed ? "text-destructive" : "text-muted-foreground")}
+          className={cn(
+            "shrink-0 text-xs",
+            failed ? "text-error-foreground" : "text-secondary-label",
+          )}
         >
           {statusLabel}
         </span>
       ) : null}
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+      <span className="shrink-0 text-xs text-secondary-label tabular-nums">
         {props.event ? props.event.timestamp : <SubagentElapsed agent={timing} />}
       </span>
       {open !== null ? (
         <ChevronRightIcon
           aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/subagent:text-foreground"
+          className="size-3.5 shrink-0 text-icon-muted group-hover/subagent:text-foreground"
         />
       ) : null}
     </>
   );
   const className =
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+    "group/subagent flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1.5 text-left";
   return (
     <Tooltip>
       <TooltipTrigger
@@ -576,7 +571,7 @@ function SubagentTimelineLink(props: {
               {...trigger(open, { panel })}
               className={cn(
                 className,
-                "cursor-pointer transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+                "cursor-pointer transition-colors duration-120 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               )}
             >
               {content}
@@ -664,7 +659,7 @@ function EnvironmentHandoffRow({
 /** Marks where `/clear` or an automation started a new provider session in this thread. */
 export function FreshSessionRow() {
   const gt = useGT();
-  return <TimelineSystemDivider label={gt`New session`} icon={EraserIcon} />;
+  return <TimelineEvent label={gt`New session`} icon={EraserIcon} />;
 }
 
 /** A same-harness model or effort change. Shows only what changed. */
@@ -685,7 +680,7 @@ export function ModelSwitchRow(props: {
   };
   const { from, to } = props.modelSwitch;
   return (
-    <TimelineSystemDivider
+    <TimelineEvent
       label={`${describe(from, change.effort?.from)} → ${describe(to, change.effort?.to)}`}
     />
   );
@@ -704,13 +699,12 @@ export function HandoffRow(props: {
   const derived = deriveProviderInstanceEntries(props.providers);
   const entries = settings ? applyProviderInstanceSettings(derived, settings, null) : derived;
   return (
-    <TimelineSystemDivider
+    <TimelineEvent
       label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
       icon={ArrowRightLeftIcon}
-      showDetailSeparator={false}
-      tone={props.failed ? "danger" : "neutral"}
+      failed={props.failed === true}
       detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5">
+        <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5 align-bottom">
           {fromEndpoints.map((endpoint, index) => (
             <span
               key={`${endpoint.instanceId}:${endpoint.model ?? ""}`}
@@ -729,7 +723,7 @@ export function HandoffRow(props: {
             </span>
           ))}
           {fromEndpoints.length > 0 ? (
-            <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
+            <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
           ) : null}
           <HandoffEndpoint entries={entries} instanceId={to.instanceId} model={to.model} />
         </span>
@@ -756,9 +750,6 @@ function HandoffEndpoint(props: {
       : model !== undefined && model.length > 0
         ? model
         : (entry?.displayName ?? props.instanceId);
-  const labelColor = providerTextColor(
-    entry?.driverKind ?? ProviderDriverKind.make(props.instanceId),
-  );
   return (
     <SharedTooltipTrigger
       render={
@@ -775,12 +766,7 @@ function HandoffEndpoint(props: {
             iconClassName={cn(showBadge && "opacity-60")}
             indicatorBackground="var(--background)"
           />
-          <span
-            className={cn("truncate font-medium", labelColor.className)}
-            style={labelColor.style}
-          >
-            {label}
-          </span>
+          <span className="truncate text-muted-foreground">{label}</span>
         </span>
       }
       label={

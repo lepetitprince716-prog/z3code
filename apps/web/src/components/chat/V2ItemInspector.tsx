@@ -30,6 +30,7 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
 import { FileSearchResults } from "./FileSearchResults";
+import { toolPanelClassName } from "./FileToolResult";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -192,21 +193,19 @@ export function TurnItemDetailStatus(props: {
   const gt = useGT();
   if (props.pending) {
     return (
-      <div className="text-muted-foreground text-xs italic">
+      <div className="text-muted-foreground text-xs">
         <T>Loading output…</T>
       </div>
     );
   }
   if (props.unavailable) {
     return (
-      <div className="text-muted-foreground text-xs italic">
-        {gt`Output is no longer available.`}
-      </div>
+      <div className="text-muted-foreground text-xs">{gt`Output is no longer available.`}</div>
     );
   }
   if (props.error) {
     return (
-      <div className="text-destructive text-xs">
+      <div className="text-error-foreground text-xs">
         <T>
           Couldn&apos;t load output: <Var>{props.error}</Var>
         </T>
@@ -220,17 +219,17 @@ function ToolOutput(props: ToolOutputState) {
   return props.output ? (
     <StructuredValue value={props.output} highlightJson />
   ) : props.pending ? (
-    <div className="text-muted-foreground italic">
+    <div className="text-muted-foreground">
       <T>Loading output…</T>
     </div>
   ) : props.error ? (
-    <div className="text-destructive">
+    <div className="text-error-foreground">
       <T>
         Couldn&apos;t load output: <Var>{props.error}</Var>
       </T>
     </div>
   ) : props.empty && props.images.length === 0 ? (
-    <div className="text-muted-foreground italic">
+    <div className="text-muted-foreground">
       <T>No output.</T>
     </div>
   ) : null;
@@ -255,14 +254,16 @@ export function FetchedToolOutput(props: {
 
   const missingFile = props.fileRead ? fileReadNotFoundText(item, output.output, props.cwd) : null;
   if (missingFile && output.images.length === 0) {
-    return <p className={cn(monoClassName, "wrap-anywhere text-destructive")}>{missingFile}</p>;
+    return (
+      <p className={cn(monoClassName, "wrap-anywhere text-error-foreground")}>{missingFile}</p>
+    );
   }
 
   const showFallback = !(props.fileRead && item.status === "failed" && output.pending);
   return (
     <>
       {showFallback ? props.fallbackBody : null}
-      <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
+      <div className={cn("mt-1.5 space-y-1.5", toolPanelClassName, monoClassName)}>
         <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
         <ToolOutput
           {...output}
@@ -300,11 +301,11 @@ function ToolCallBody(
 ) {
   const call = toolCallLines({ command: props.command, args: props.args });
   return (
-    <div className={cn("space-y-1.5", monoClassName)}>
+    <div className={cn("space-y-1.5", toolPanelClassName, monoClassName)}>
       <ToolOutputImages {...props} />
       {call.command ? <ShellCommandBlock command={call.command} /> : null}
       {call.args ? (
-        <div className="text-foreground/85">
+        <div className="text-foreground">
           {call.args.map((argument) => {
             const { key, text, inlineJson } = argument;
             const language = toolArgumentLanguage(argument, props.tool);
@@ -324,7 +325,7 @@ function ToolCallBody(
       {call.argsText ? <StructuredValue value={call.argsText} highlightJson /> : null}
       {props.outputSlot ?? <ToolOutput {...props} />}
       {props.exitCode !== undefined && props.exitCode !== 0 ? (
-        <div className="text-destructive">
+        <div className="text-error-foreground">
           <T>
             exit <Var>{props.exitCode}</Var>
           </T>
@@ -354,7 +355,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       {item.type === "reasoning" && (item.text || outputState.pending || outputState.error) ? (
         <div className="space-y-1.5">
           {item.text ? (
-            <div className="rounded-md border border-border/45 bg-muted/15 p-2 italic text-muted-foreground">
+            <div className="text-muted-foreground">
               <ChatMarkdown
                 text={item.text}
                 cwd={props.cwd}
@@ -410,10 +411,10 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                 role="group"
                 aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
               >
-                <span aria-hidden="true" className="text-diff-addition">
+                <span aria-hidden="true" className="text-diff-addition-foreground">
                   +{formatDiffCount(item.additions ?? 0)}
                 </span>{" "}
-                <span aria-hidden="true" className="text-diff-deletion">
+                <span aria-hidden="true" className="text-diff-deletion-foreground">
                   -{formatDiffCount(item.deletions ?? 0)}
                 </span>
               </span>
@@ -426,15 +427,15 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "file_search" && fileSearchInspectorShowsPattern(item) ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.pattern}</div>
+        <div className={cn("text-foreground", monoClassName)}>{item.pattern}</div>
       ) : null}
 
       {item.type === "web_search" && item.patterns?.length ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.patterns.join("\n")}</div>
+        <div className={cn("text-foreground", monoClassName)}>{item.patterns.join("\n")}</div>
       ) : null}
 
       {fileSearchFailure ? (
-        <pre className={cn("max-h-80 overflow-auto text-destructive", monoClassName)}>
+        <pre className={cn("max-h-80 overflow-auto text-error-foreground", monoClassName)}>
           {fileSearchFailure}
         </pre>
       ) : item.type === "file_search" && item.results?.length ? (

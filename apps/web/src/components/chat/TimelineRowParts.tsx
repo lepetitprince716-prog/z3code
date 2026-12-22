@@ -1,4 +1,5 @@
-import { useMessages } from "gt-react";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { msg, useMessages, type Msg } from "gt-react";
 import { type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
@@ -9,6 +10,38 @@ export const MESSAGE_HEADING_LEVEL = 3;
 
 export function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>;
+}
+
+const MESSAGE_STATUS_WORDS: Partial<
+  Record<OrchestrationV2TurnItem["status"], { word: string | Msg; failed: boolean }>
+> = {
+  failed: { word: msg({ context: "status of a message" })`Failed`, failed: true },
+  interrupted: { word: msg({ context: "status of a message" })`Stopped`, failed: false },
+  cancelled: { word: msg({ context: "status of a message" })`Stopped`, failed: false },
+};
+
+/** How a message ended, when it did not simply complete. */
+export function MessageStatus({
+  status,
+  className,
+}: {
+  status: OrchestrationV2TurnItem["status"] | undefined;
+  className?: string;
+}) {
+  const m = useMessages();
+  const words = status && MESSAGE_STATUS_WORDS[status];
+  if (!words) return null;
+  return (
+    <p
+      className={cn(
+        "text-xs",
+        words.failed ? "text-error-foreground" : "text-secondary-label",
+        className,
+      )}
+    >
+      {m(words.word)}
+    </p>
+  );
 }
 
 export function TimelineRowTimestamp({
@@ -29,8 +62,9 @@ export function TimelineRowTimestamp({
       render={
         <span
           className={cn(
-            "pointer-events-none absolute me-1 shrink-0 whitespace-nowrap rounded-md text-muted-foreground text-xs tabular-nums opacity-0 group-hover/timeline-row:pointer-events-auto group-hover/timeline-row:static group-hover/timeline-row:opacity-100 group-focus-within/timeline-row:pointer-events-auto group-focus-within/timeline-row:static group-focus-within/timeline-row:opacity-100",
-            alwaysVisible && "pointer-events-auto static opacity-100",
+            "shrink-0 whitespace-nowrap text-secondary-label text-xs tabular-nums",
+            !alwaysVisible &&
+              "pointer-events-none opacity-0 transition-opacity duration-120 group-hover/timeline-row:pointer-events-auto group-hover/timeline-row:opacity-100 group-focus-within/timeline-row:pointer-events-auto group-focus-within/timeline-row:opacity-100 pointer-coarse:hidden",
             className,
           )}
         />

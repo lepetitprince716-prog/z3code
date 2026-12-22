@@ -23,7 +23,7 @@ import { ExpandableText } from "../settings/ExpandableText";
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
     target: "admin request",
-    unavailableMessage: msg("Clipboard API is unavailable while copying admin request."),
+    unavailableMessage: msg("Your browser blocked clipboard access."),
     failureMessage: msg("Failed to copy admin request to the clipboard."),
   }).then(
     () =>

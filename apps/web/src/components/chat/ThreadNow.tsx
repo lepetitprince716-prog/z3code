@@ -56,9 +56,7 @@ function ThreadNowLine({
         {item.description ? (
           <>
             {" "}
-            <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
-              {item.description}
-            </span>
+            <span className="ms-0.5 text-secondary-label">{item.description}</span>
           </>
         ) : null}
       </span>

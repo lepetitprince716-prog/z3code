@@ -3425,13 +3425,13 @@
   "5654e658c8e6145e": "Important",
   "7f9082282b6178fe": "Warning",
   "26ed779f41b71a4d": "Caution",
-  "f7f865090f468286": "Clipboard API is unavailable while copying link.",
+  "8246b8c404db7701": "Your browser blocked clipboard access.",
   "79b4b9784e2e167c": "Failed to copy link to the clipboard.",
   "dc1ba7aedde3017d": [["name"], " template"],
   "122d06b433fc7581": "The file could not be loaded. It may have been moved or deleted.",
   "d3a1b1f242b3cb78": ["The file was not found on ", ["machine"], " at ", ["path"], "."],
   "fbeef3b406bf39c9": "Media unavailable",
-  "4d4e2fa1517a8cca": "This connection cannot reveal files on this environment.",
+  "7679dfb2ea79b481": "This connection cannot reveal files on this workstation.",
   "e466d85b01957916": "Unable to open in browser",
   "25c03bbe77a3e152": "Opened in ego lite",
   "715099892d8e96ea": "It is a new page in this thread's task space.",
@@ -4006,6 +4006,16 @@
   "cbbd08753f9cc234": ["Close Terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Close Terminal",
   "9b1326a11cfe3308": "No terminal sessions for this thread yet.",
+  "060a6a218f3de76f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread needs you. Open it."],
+        "other": [["count"], " threads need you. Open the next one."]
+      }
+    ]
+  ],
   "f49a87f1d9610d58": "Runs when a worktree thread starts, and when its folder is restored",
   "98afc858aabb8604": "Runs when a thread's worktree is removed",
   "7e8476e7306acabe": "Let this project run its worktree commands?",
@@ -4687,7 +4697,7 @@
   "5eeb203080dd342c": "Add comment to citation",
   "8203f2f0724e25c3": "Comment on selected text",
   "392f151cfaf9c7cc": "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
-  "719979312f837062": "Add an optional comment...",
+  "fc064ca26ee7531b": "Add an optional comment…",
   "5faaba2f94d48413": "Shorten comment",
   "55ea4384a5bea291": "Save",
   "f4238bce6dd83f34": [
@@ -4783,13 +4793,13 @@
       "v": "v"
     }
   ],
-  "618698958b0620de": [
+  "498270aa9624ab1b": [
     "Started by an agent on ",
     {
       "i": 1,
       "v": "v"
     },
-    " through a linked environment."
+    " through a linked workstation."
   ],
   "01b498bc46bc79d1": ["Preview ", ["name"]],
   "8efcc803cb1c777c": "Preview image",
@@ -5107,7 +5117,6 @@
   "39aaa5d9fd739713": "Erase",
   "ad422c0ee1a91555": "Stroke color",
   "e1f48e1e3fde408a": "The drawing could not be saved. Try again or cancel.",
-  "40feda290b02e463": ["Language: ", ["language"]],
   "851e344cd1d660bb": "Disable line wrap",
   "7680872380257a67": "Wrap lines",
   "7e1af7e45a4afe12": "Copy code",
@@ -5154,57 +5163,19 @@
       }
     ]
   ],
-  "42b5d2e261922d73": "Superseded attempt",
+  "2731b547f09f43e2": "Cut off by a steer",
   "c2cd1abeed1da46d": "Context compaction",
   "b155a9a21242207e": "Context from",
   "fe3b3460786d3529": "Subagent of",
   "06eaa31e4413f4f0": "Open parent thread",
-  "54667f9a590bed16": "Load earlier turns",
   "95e434270986b514": "Loading earlier turns…",
+  "54667f9a590bed16": "Load earlier turns",
   "d4f75b155683fe16": "Loading skipped turns…",
   "d97ed11658559960": "Load skipped turns",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "be8f34b3eb795bd9": "Couldn't load work. Click to retry.",
   "af6bc7ae73374c91": "Loading work history",
   "70267e0b78c1df51": "Send a message to start the conversation.",
-  "8c2d81e40e6a8454": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 3
-    },
-    {
-      "i": 4,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "1ef62b9636671aea": [
-    "Context compacted ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "ArrowRightIcon",
-      "i": 2
-    },
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " tokens"
-  ],
-  "5e304d3afa0b58f1": "Cut off by a steer",
-  "e2fb20ffcf133b45": "Changed files",
   "a060187e70ab99ff": "New model",
   "9c02cb24883723b8": "New",
   "6be60e9733a1cef6": "Remove from favorites",
@@ -5274,6 +5245,7 @@
   ],
   "d951cb8c12ccd52e": "Open in…",
   "88c91fd12cf0f7d7": "Choose editor",
+  "9c9de1bff2201e0c": "Thread panels",
   "cdda050d769e26c1": "Toggle thread details panel",
   "635f510f4af6bde9": ["Toggle thread details (", ["shortcut"], ")"],
   "5dbd0ec36daececc": "Toggle thread details",
@@ -5287,7 +5259,9 @@
   "c49793ad30124210": "Maximize panel",
   "624adfca6a962529": ["Restore panel size (", ["shortcut"], ")"],
   "045ede436cff0fe1": ["Maximize panel (", ["shortcut"], ")"],
-  "6235ffd3f9e6e53e": "Clipboard API is unavailable while copying plan.",
+  "024e0a22652c800b": "Thread details",
+  "b0e84e35de44a0c3": "Terminal",
+  "d4245e4665d1c611": "Right panel",
   "b2087513c8c98673": "Failed to copy plan to the clipboard.",
   "4ec45d8f95fdcfe2": "Could not copy plan",
   "80a67966e7dfb289": "An error occurred while copying.",
@@ -5297,13 +5271,11 @@
   "0cd7bc65f49511c7": "Plan saved to workspace",
   "63dd1b5421a581ed": "Could not save plan",
   "a5f71ece2dcb7510": "An error occurred while saving.",
-  "aa777039f667dfd0": "Plan",
   "edc383735f7efaa6": "Plan actions",
   "b873028b281c2720": "Copied!",
   "493f112918702671": "Copy to clipboard",
   "83573caaca81c9e4": "Collapse plan",
   "ab327fb1fdb92a79": "Expand plan",
-  "0a9329ecdd07ae0d": "Saving...",
   "ac670afc4c280e6f": "Download as markdown",
   "7b4d16e6e203579d": "Save to workspace",
   "2e6574ee1fa81515": "Save plan to workspace",
@@ -5344,7 +5316,7 @@
     ]
   ],
   "95fcf13ff18f4fd5": "Model picker is disabled",
-  "10154dcb7583e239": "Sign in via the CLI to authenticate again.",
+  "4ee9c72ce886bb2a": "Sign in again from a terminal.",
   "459bdd06ca72b5c2": "No models are available for this provider.",
   "76b7c1e02f8274aa": [["provider"], " provider is unavailable."],
   "41d6c5d93adb0138": [["provider"], " provider has limited availability."],
@@ -5353,7 +5325,7 @@
   "a7c80eb2a41fc8e0": [["provider"], " ", ["version"], " is unsupported"],
   "c92235c56e643800": [["provider"], " provider status"],
   "05815aeb9e23e98e": ["Refresh ", ["provider"], " provider status"],
-  "c275e5918cdc607e": "Refreshing...",
+  "56d3f4a265db57b9": "Refreshing…",
   "91d4bb5c268624f3": "Refresh",
   "26138075430fb558": ["Dismiss ", ["provider"], " provider error"],
   "03535c54a4d73230": ["Dismiss ", ["provider"], " provider warning"],
@@ -5481,7 +5453,7 @@
   "0e3886b02fb92ae3": "Agent not responding to Stop",
   "a9586d74868273b7": "Stopping",
   "aae1e87a3919b642": "It may be short on memory. Force stop kills its processes.",
-  "e9d48e7c2bae2f68": "Force stopping...",
+  "470cef5d9218ea61": "Force stopping…",
   "b9a547b1936fb658": "Force stop",
   "3ec95125ff90f5aa": [
     "Waiting · ",
@@ -5497,7 +5469,7 @@
       "v": "v"
     }
   ],
-  "58ac05b9fbce58ce": "Stopping...",
+  "aba7e8025f1ab49b": "Stopping…",
   "4bf9327818b58241": "Stop",
   "b39e709c216e32ce": [
     "This thread last ran on ",
@@ -5524,7 +5496,7 @@
       "v": "v"
     }
   ],
-  "67571d84e5950239": "Restoring...",
+  "2fafcb0f60e12c13": "Restoring…",
   "8dc01c69f37e07bb": "Restore branch",
   "b2ca78e944d7f42b": "Could not update automation",
   "31e1de387cb2bfdf": "Could not run automation",
@@ -5562,7 +5534,7 @@
   "2e0938ea9f728c43": "No pages open.",
   "ff0e109e84ce480b": "Reading ego lite…",
   "56b75c54b0c9e352": "Refresh",
-  "6cfcdea92cfd773f": "Version Control",
+  "bce7d6e2ac5dab6e": "Version control",
   "913eaa8bec3d6292": "To pick up a block, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
   "aef65e1ba59f67a4": ["Picked up ", ["item"], "."],
   "ac28bbb4be426483": [["item"], " is back in its place."],
@@ -5596,7 +5568,6 @@
   "8c4d63afc3ec27fc": "Running low on disk space",
   "6db1a671fe0d556c": "Machine load",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Unavailable",
   "9086c514bf648d6b": [
     [
       "count",
@@ -5623,7 +5594,6 @@
   "b00acc791a8e0a29": "Ahead of pace",
   "552e139c0166cffe": "On pace",
   "e9a32d3bc6c4b17d": "Under pace",
-  "0424f7ef1bbd30f8": "Limits",
   "f70dcd91536eb023": "Context window",
   "000eb0d8ff801e9b": "Context",
   "0f31682a17c49180": [["used"], "% used"],
@@ -5636,7 +5606,6 @@
   "97e259062514b692": [["left"], "% left"],
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
-  "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
   "2009fe299751c846": "Failed to copy admin request to the clipboard.",
   "3dcd23340601462b": "Request copied",
   "8014ec25d83da96a": "Send it to your workspace admin.",
@@ -5705,11 +5674,9 @@
   "4257efbf8bec6179": "All",
   "5d40d06d6d96eebd": "Only",
   "7d4e7a10d38d6e96": "None",
-  "9c22fae2b800f836": "From the Codex configuration. z3code's own tools stay on. Applies from the next turn.",
   "0325345a208bc875": "Active",
   "f08f8283d845532b": "Warm",
   "7538105b5926e669": "Hibernated",
-  "0034f83af4767360": "Process data unavailable",
   "890cdce94f210444": [
     [
       "count",
@@ -5721,10 +5688,11 @@
     ]
   ],
   "ee153afb8b374cb0": "Could not stop the process",
-  "2ced558fd5bb6fa0": "The process is no longer part of this session.",
+  "e9702aaf35d6a122": "This process no longer belongs to the agent.",
+  "051477da59a1673c": "Agent processes",
   "cc0942076d2b53b5": "Refresh process list",
-  "2efdd13c29510358": "Agent session",
   "d55274b971393992": ["Stop ", ["name"], " (pid ", ["pid"], ")"],
+  "46c8171c0d8eb672": "Agent processes",
   "46a1f59b084a6fbe": "Starting",
   "9d5919ee08628e3e": "Running",
   "e5a415ec6e6134ad": "Queued",
@@ -5740,29 +5708,29 @@
   "63cba75f47f3e20a": "Idle",
   "0591b6893eeba4d0": "Unknown",
   "318dd11ac35246e4": "Open side chat",
-  "0f8308bcf13f9677": "Open context transfer in this chat",
+  "02f5c60c99eb3119": "Open context handoff in this thread",
   "f1026d907399cab9": "Open subagent",
-  "6742274b2a6874d7": "Open parent agent in this chat",
-  "2f99392641dd648d": "Open fork in this chat",
-  "d953677bb0d9bf59": "Open parent thread in this chat",
+  "440ec6100517ed51": "Open parent agent in this thread",
+  "e08d1b05b4863ada": "Open fork in this thread",
+  "6a83863134f09cbf": "Open parent thread in this thread",
   "9700c9049eca60f7": "Related threads",
   "a0670e2dc3d3c7af": ["Open on ", ["label"]],
   "658f0fb266dfb29d": "Could not open the parent thread",
   "7e2cba596d81ca14": "The parent thread was deleted",
   "d31763024acacb68": ["Delegated from ", ["label"], ". Connect to it to open the parent thread."],
-  "31c8f30f37ec949b": "Delegated from a linked environment. Connect to it to open the parent thread.",
+  "b058ac6f3c64d736": "Delegated from a linked workstation. Connect to it to open the parent thread.",
   "a11ac76703e592b9": ["Open parent agent on ", ["label"]],
   "2f1833ad03b2c8e2": "Previous agents",
   "a5e8accd9ab1ecdd": "Could not merge back",
-  "23d9cb78e50a71b5": "Could not disconnect agent session",
+  "2b22ce8ec2e3081f": "Could not disconnect agent",
   "7816664d19416de2": ["Merge back to ", ["parentTitle"]],
-  "4573882893fc6858": "Merge back to source conversation",
+  "48c75c244ef5cc0b": "Merge back to source thread",
   "7de8abc5df9004cc": "Complete a run in this fork before merging it back",
-  "3e43ba38dc317506": ["Merge this conversation back into ", ["parentTitle"]],
-  "74a75caba8d196d3": "Merge this conversation back into its source",
+  "78608e052edee32f": ["Merge this thread back into ", ["parentTitle"]],
+  "fc77c0139ec80bb9": "Merge this thread back into its source",
   "70072b424c800470": ["Stop subagent ", ["threadTitle"]],
-  "010274c4de338057": ["Lineage · ", ["runningCount"], " running"],
-  "205aebd39280171b": "Lineage",
+  "a4be7abad32c76c1": ["Thread relations · ", ["runningCount"], " running"],
+  "0c05db56c73e4bb2": "Thread relations",
   "06dea1c0b1c820eb": "Open subagents in panel",
   "e9cc11706d0f04d4": "More thread actions",
   "e570baebc968676c": ["Side chats · ", ["runningSideChats"], " running"],
@@ -5789,18 +5757,16 @@
       "v": "v"
     }
   ],
-  "075398ac562d74b0": "Disconnect agent session",
+  "58405acabbec4a41": "Disconnect agent",
   "dc702d4d869058ac": ["Could not add ", ["name"]],
   "e1aa7836151aae97": ["Repository ", ["name"]],
   "7972b771c0723991": "Not a Git repository",
   "8731715f1dd2fde8": "Detached HEAD",
   "afdcf9a76edcdcff": [["additions"], " additions, ", ["deletions"], " deletions"],
-  "b4f7b1026cc9d789": "Loading repositories...",
-  "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
-  "712008dc3d24f18f": "This thread has no repository worktrees yet.",
+  "c06519791743846f": "Loading repositories…",
   "97979066245a093e": ["Show ", ["count"], " more"],
   "04abeda4a56d909d": "Other repositories...",
-  "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
+  "81b1680c7d256484": ["Adding a worktree of ", ["name"], "…"],
   "e89974d6fdbe5552": "Remove from this thread",
   "562eeedc0de805fe": "No other repositories",
   "db2ab9179ba7afa9": "Could not stop server",
@@ -5834,6 +5800,27 @@
   "11fc20f20336b19a": "Reply to this response",
   "f6958f38dc87c712": "Fork from this response",
   "72f8e14b1246d224": "Reply to this response",
+  "0ad6e26fba455611": "Changed files",
+  "ae807e5ec4e7834b": [
+    "Changed files",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "ace3070cbeb32e31": "Show fewer",
+  "bd3386b20bcef1b8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " more"
+  ],
   "b4d65967585aebbc": ["Jump to message: ", ["text"]],
   "2e428efbedf8ca48": "Previous turn",
   "97997b64983b4f64": "Next turn",
@@ -5851,6 +5838,8 @@
   "bc19acf16bc1916c": "App access request",
   "9c65d76ca030950f": "Waiting for approval",
   "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
+  "defb5e11e0f37e53": "Failed",
+  "caaf7d300d641e37": "Stopped",
   "d7dd8bda8962c48f": "Pasted text",
   "799ec087e40f686e": "File",
   "070389481f9e36c9": "Sending attachment",
@@ -5858,12 +5847,12 @@
   "5c2603b05a2d3421": ["Download ", ["label"]],
   "ff8499f923b0d7d6": "Thread moved from",
   "f58539dda26ef3a3": "Thread moved",
-  "bec2ae5558e973aa": "from another machine",
+  "2467ab48603ff6bb": "from another workstation",
   "071df873d735b899": "Agent",
   "a15d535be88d2ed9": "The snapshot is too large to copy.",
   "dfcaa7a8efd41b6e": "You",
   "62ded9fcbceb5b7b": [["name"], " (guest)"],
-  "2f61fd8d7d7dc60d": "Waiting for the agent to read this. It reads steers between steps, after a running command finishes.",
+  "e9c47645ac4a3d46": "Waiting for the agent to read this. It reads steers between steps, once a running command finishes.",
   "90005ecaf617a07c": "Originally queued, then promoted to steer the active turn",
   "ad7ed8b0d622f0f2": "Steered the active turn",
   "5661986afecc9e5e": "Steer · waiting to be read",
@@ -5897,7 +5886,6 @@
   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
   "1879b8ed43369156": "Usage limit reached.",
   "f6d3932712b66fe8": [["label"], ", tool call failed"],
-  "e294915783acc627": "Tool call failed",
   "8ecb601325fea12b": ["Open ", ["title"]],
   "bbe34284050132a0": "Open created thread",
   "8fb2556815ae2a75": "Open subagent thread",
@@ -5982,6 +5970,8 @@
     }
   ],
   "91aadfc843c600de": "Verify Google account",
+  "c0d9607d287118d0": "Declined",
+  "f942ec13807a6df0": "Failed",
   "a2aaca7ff8310186": "Open chat",
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
@@ -5992,6 +5982,8 @@
     ["scriptName"],
     ". Show setup progress."
   ],
+  "9bb6781829b6fc56": "Failed",
+  "fbc61d2dd26f753f": "Last one failed",
   "ff6edf13509031be": "Setting up worktree…",
   "eb06160a98c4dd18": [
     "Working for ",
@@ -6000,7 +5992,7 @@
       "i": 1
     }
   ],
-  "90e4f528f3f30fc2": "Working...",
+  "4ded69266072369e": "Working…",
   "6f4b0e797341e214": "Background setup",
   "e81927b01b8b505c": [
     "Compacting for ",
@@ -6030,6 +6022,7 @@
   "17c5901350cb0438": "You've reached your workspace's limit for using your ChatGPT plan in other apps.",
   "c91d9833437dbf90": "The reset time has passed. Retry the thread manually.",
   "47e24e1cc965deb3": "Could not change auto-resume",
+  "0a9329ecdd07ae0d": "Saving...",
   "a1e2aa31871695e4": "Cancel auto-resume",
   "35caf7a3c7b51ac3": "Resume now",
   "a6fa2e924e9b2ab2": "Resume at reset",
@@ -6064,9 +6057,9 @@
   "3bbfb30862ee6508": "Failed",
   "d4eb1f779523e500": "Stopped",
   "d7df88d3f5e7494c": "Updated",
-  "cceac3a5f47e5ff0": "Forked from conversation",
-  "8a30892cbcdde512": "Conversation fork",
-  "d62145682f19ece0": "Open source conversation",
+  "7950ccd3a3720485": "Forked from thread",
+  "d2b1521432a6609b": "Thread fork",
+  "efb7c898895f6719": "Open source thread",
   "576dfa37e05731fb": "Open fork",
   "1e18736c5a0b0c8f": ["on ", ["environment"]],
   "173bb3a942561a0e": "New session",
@@ -6133,7 +6126,7 @@
   "46f608cd8fa95054": "Worktree ready, setup script failed",
   "969bb2ebedd0a18d": "Worktree ready",
   "82be4cf064746ea6": "Worktree setup failed",
-  "c9be494877701d18": "Worktree setup cancelled",
+  "a60b3969d6717cda": "Worktree setup canceled",
   "0064c9cb5e658322": "skipped",
   "b45e82f739d3d83f": "Worktree setup",
   "8747248ce40d33be": "Branch",
@@ -6227,11 +6220,11 @@
   "a48cb78dc65c1801": "Jobs",
   "dac539b89dd506b8": "MCP servers",
   "806b6cf6db66fd6b": "Browser pages",
-  "bc3eb65b3b8e1dd9": "Lineage",
+  "31e38978fb6e6eb3": "Thread relations",
   "ae019410a77801db": "Agent tasks",
   "a92c8b6a2cc7b42c": "Tokens and speed",
   "8adb8d5bf0dd8021": "Machine load",
-  "65ffeb57c792abf4": "Lineage and side chats",
+  "4e645190fc205194": "Thread relations and side chats",
   "be81ceabbb653b72": ["Editing ", ["label"]],
   "42f51f3ddf0d05fa": ["Searching the web for ", ["label"]],
   "d5e49858274cf431": ["Searching for ", ["label"]],
@@ -6514,6 +6507,7 @@
   "5a75006af1c51b0b": ["Pause ", ["name"]],
   "f79937298ade6b25": "Audio unavailable. Open the file or retry playback.",
   "21ef54c9ca91c869": ["Retry ", ["name"]],
+  "15166c1be00d83be": "Unavailable",
   "7af7238975f15a8f": "Loading code...",
   "d3712f31ab236465": "This file is unavailable.",
   "d78cfeb7477ba03b": "This connection cannot read host files.",
@@ -6699,12 +6693,10 @@
   "0e6e45444747c00f": "From the first output to the last, tool runs included",
   "f4268528d4a9d039": "Network",
   "1e41297b5a593de2": [["sent"], " sent · ", ["received"], " received"],
-  "9680786ed137936f": "No per-process counters are available for this session.",
   "dd39f93008f06ebe": "Sent and received by this session's live agent processes since they started.",
-  "5cd6a6cec7437809": [["tokens"], " in"],
-  "19d90e766fec0f20": [["rate"], " cache hit"],
-  "33cac42bbec860d9": [["tokens"], " out"],
+  "3ef72248aecef948": ["took ", ["duration"]],
   "20b53566893d8d2c": [["seconds"], " s to first token"],
+  "33cac42bbec860d9": [["tokens"], " out"],
   "5012753505e77a68": "Input",
   "28b61d66af6934a2": "Cache read",
   "8a51da6d48b38844": "Cache write",
@@ -10481,6 +10473,7 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
+  "e9d48e7c2bae2f68": "Force stopping...",
   "7737f15cc36390b8": ", needs you",
   "47b0ec14afc8d78e": ", failed",
   "d65c42826207b5ea": ", done",
@@ -10843,7 +10836,6 @@
   "05df841368f3c7ec": "Some environments could not report usage",
   "4a5322248e3eb6a1": "Update required",
   "d66fb5526257009b": "Scanning…",
-  "56d3f4a265db57b9": "Refreshing…",
   "9e0cde6ba449c59f": "Ready",
   "cd31d4062208981f": "All providers",
   "8a34e6f68c332c58": "No providers",

@@ -47,7 +47,7 @@ import {
   PencilIcon,
 } from "lucide-react";
 import { Button, InlineButton } from "../ui/button";
-import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { TimelineEvent } from "./TimelineEvent";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
@@ -90,6 +90,7 @@ import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./time
 import {
   MESSAGE_HEADING_LEVEL,
   MessageAuthorHeading,
+  MessageStatus,
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
@@ -300,7 +301,7 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
 }
 
 /**
- * Where a thread that moved from another machine picks up; what is above it happened there.
+ * Where a thread that moved from another workstation picks up; what is above it happened there.
  * Drawn as a context handoff is, with the two machines in place of the two models.
  */
 function ThreadMovedRow(props: {
@@ -315,24 +316,23 @@ function ThreadMovedRow(props: {
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <EnvironmentMachineIcon
         kind={machines.get(environment.environmentId) ?? "server"}
-        className="size-3 shrink-0"
+        className="size-3.5 shrink-0"
       />
-      <span className="truncate font-medium">{environment.label}</span>
+      <span className="truncate text-muted-foreground">{environment.label}</span>
     </span>
   );
   const arrives = to !== null && to.environmentId !== from?.environmentId ? to : null;
   return (
-    <TimelineSystemDivider
+    <TimelineEvent
       icon={MonitorUpIcon}
       // A read-only view has no environment of its own to name as the destination.
       label={from !== null && arrives === null ? gt`Thread moved from` : gt`Thread moved`}
-      showDetailSeparator={false}
       detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5">
-          {from === null ? gt`from another machine` : endpoint(from)}
+        <span className="inline-flex min-w-0 flex-wrap items-center justify-center gap-1.5 align-bottom">
+          {from === null ? gt`from another workstation` : endpoint(from)}
           {arrives !== null ? (
             <>
-              <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
+              <ArrowRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
               {endpoint(arrives)}
             </>
           ) : null}
@@ -396,7 +396,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
           </div>
         ) : null}
       </div>
-      <UserMessageProjectedStatus row={row} />
+      <MessageStatus status={row.projectedItem?.item.status} className="me-1" />
       {expanded ? (
         <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
           <div className="flex shrink-0 items-center gap-2">
@@ -473,24 +473,6 @@ export function FoldedMessageHeader(props: {
         )}
       />
     </button>
-  );
-}
-
-function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
-  const status = row.projectedItem?.item.status;
-  if (
-    status === undefined ||
-    status === "completed" ||
-    status === "pending" ||
-    status === "waiting"
-  )
-    return null;
-  return (
-    <div className="me-1 flex items-center gap-1.5">
-      <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
-        {status}
-      </span>
-    </div>
   );
 }
 
@@ -856,7 +838,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             ) : (
               <div
                 className={cn(
-                  "flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-2xs text-muted-foreground/70",
+                  "flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-xs text-secondary-label",
                   loneImage && "h-48 w-64 max-w-full",
                   collage && "h-full",
                 )}
@@ -886,8 +868,8 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     ) : null;
 
   // Touch shows actions all the time, and narrow lanes have no room beside the
-  // bubble, so both keep the actions on their own line.
-  const floatActions = row.groupedWithNext === true && !coarsePointer;
+  // bubble, so both keep the actions on their own line. An open automated message can fill the lane.
+  const floatActions = !folded && !coarsePointer;
   const messageActions = (
     <div
       className={cn(
@@ -941,10 +923,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       data-user-message-attribution={folded ? "agent" : undefined}
     >
       {userMessage.attribution === "z3code" ? (
-        <p
-          className="me-1 text-2xs text-muted-foreground/70"
-          data-user-message-attribution="z3code"
-        >
+        <p className="me-1 text-xs text-secondary-label" data-user-message-attribution="z3code">
           <T>Sent by z3code</T>
         </p>
       ) : null}
@@ -1154,7 +1133,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           </div>
         ) : null}
       </div>
-      <UserMessageProjectedStatus row={row} />
+      <MessageStatus status={row.projectedItem?.item.status} className="me-1" />
       {!folded || expanded ? (
         <div
           className={cn(
@@ -1191,7 +1170,7 @@ function UserMessageIntentMarker({
       }
       label={
         unread
-          ? gt`Waiting for the agent to read this. It reads steers between steps, after a running command finishes.`
+          ? gt`Waiting for the agent to read this. It reads steers between steps, once a running command finishes.`
           : intent === "promoted_queued_to_steer"
             ? gt`Originally queued, then promoted to steer the active turn`
             : gt`Steered the active turn`

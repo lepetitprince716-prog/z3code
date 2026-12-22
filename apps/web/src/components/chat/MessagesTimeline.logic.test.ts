@@ -1722,7 +1722,7 @@ describe("v2 run and attempt history", () => {
     expect(collapsedRows.find((row) => row.kind === "attempt-fold")).toMatchObject({
       attemptId: supersededAttemptId,
       runId,
-      label: "Superseded attempt",
+      label: "Cut off by a steer",
       expanded: false,
       deferredWorkItemIds: ["old-work-anchor"],
     });

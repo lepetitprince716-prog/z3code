@@ -2165,7 +2165,7 @@ export function deriveMessagesTimelineRows(
             ),
         runId: supersededFold.runId,
         attemptId: supersededFold.attemptId,
-        label: resolve(msg("Superseded attempt")),
+        label: resolve(msg("Cut off by a steer")),
         expanded,
       });
     }

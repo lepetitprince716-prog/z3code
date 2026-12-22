@@ -64,20 +64,25 @@ export function addTurnMeters(left: TurnMeters, right: TurnMeters): TurnMeters {
 export interface TurnMeterRates {
   /** Cache-read tokens over all input tokens of the turns that reported cache reads, 0 to 1. */
   readonly cacheHitRate: number | null;
-  /** Mean wait from sending the request to the first content delta. */
+  /** Mean wait from sending the request to the first content delta, when long enough to be one. */
   readonly timeToFirstTokenMs: number | null;
   /** Output tokens over the time from the first delta to the last. */
   readonly outputTokensPerSecond: number | null;
 }
 
+/** No model answers this fast: a shorter mean wait comes from an agent that hands over finished text. */
+const MEASURABLE_FIRST_TOKEN_MS = 50;
+
 export function turnMeterRates(meters: TurnMeters): TurnMeterRates {
+  const firstTokenMs =
+    meters.firstTokenTurns > 0 ? meters.firstTokenMs / meters.firstTokenTurns : null;
   return {
     cacheHitRate:
       meters.cacheReadTokens !== undefined && meters.cacheReadInputTokens > 0
         ? meters.cacheReadTokens / meters.cacheReadInputTokens
         : null,
     timeToFirstTokenMs:
-      meters.firstTokenTurns > 0 ? meters.firstTokenMs / meters.firstTokenTurns : null,
+      firstTokenMs !== null && firstTokenMs >= MEASURABLE_FIRST_TOKEN_MS ? firstTokenMs : null,
     outputTokensPerSecond:
       meters.streamingMs > 0 ? meters.streamedOutputTokens / (meters.streamingMs / 1000) : null,
   };

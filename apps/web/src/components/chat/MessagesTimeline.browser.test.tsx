@@ -33,6 +33,8 @@ import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
@@ -1675,8 +1677,9 @@ describe("MessagesTimeline attachments", () => {
     );
   });
 
-  it("shows changed paths and line counts beneath the reply without links or buttons", async () => {
+  it("shows changed files beneath the reply, five at first, and opens one in the file viewer", async () => {
     const runId = RunId.make("run-changes");
+    const threadRef = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("changes-thread"));
     await using _screen = await renderTimeline(
       [message("Done", { role: "assistant", runId }, "changes-answer")],
       {
@@ -1688,16 +1691,32 @@ describe("MessagesTimeline attachments", () => {
             checkpointTurnCount: 1,
             checkpointRef: "checkpoint-1" as never,
             status: "ready",
-            files: [{ path: "src/index.ts", kind: "modified", additions: 3, deletions: 1 }],
+            files: [
+              { path: "src/index.ts", kind: "modified", additions: 3, deletions: 0 },
+              ...["a", "b", "c", "d", "e", "f"].map((name) => ({
+                path: `docs/${name}.md`,
+                kind: "added",
+                additions: 1,
+                deletions: 0,
+              })),
+            ],
           },
         ],
+        routeThreadKey: scopedThreadKey(threadRef),
       },
     );
-    const row = page.getByRole("listitem").filter({ hasText: "src/index.ts" });
-    await expect.element(row).toBeVisible();
-    expect(row.element().textContent).toContain("+3");
-    expect(row.element().textContent).toContain("−1");
-    expect(row.element().querySelector("a, button")).toBeNull();
+    const card = page.getByRole("region", { name: "Changed files" });
+    await expect.element(card.getByRole("listitem").nth(4)).toBeVisible();
+    expect(card.getByRole("listitem").elements()).toHaveLength(5);
+    const row = card.getByRole("button", { name: /^index\.ts src/ });
+    expect(row.element().textContent).toBe("index.ts src+3");
+    await row.click();
+    expect(
+      selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+    ).toMatchObject({ kind: "file", relativePath: "src/index.ts" });
+    await card.getByRole("button", { name: "2 more" }).click();
+    expect(card.getByRole("listitem").elements()).toHaveLength(7);
+    await expect.element(card.getByRole("button", { name: "Show fewer" })).toBeVisible();
   });
 
   it("shows the quoted lines of a file comment on a .diff file", async () => {
