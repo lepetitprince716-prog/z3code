@@ -103,7 +103,7 @@ export function BranchPicker({
       {children}
       <ComboboxPopup {...popupProps}>
         <ComboboxSearchInput
-          placeholder={gt`Search refs...`}
+          placeholder={gt`Search branches…`}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
@@ -126,7 +126,7 @@ export function BranchPicker({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {!isLoadingRefs ? (
             <ComboboxEmpty>
-              <T>No refs found.</T>
+              <T>No branches found.</T>
             </ComboboxEmpty>
           ) : null}
           <div className="relative flex min-h-0 w-full max-h-56 flex-1 flex-col overflow-hidden">

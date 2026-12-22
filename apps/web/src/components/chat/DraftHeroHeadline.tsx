@@ -49,6 +49,7 @@ import {
   ComboboxTrigger,
   useComboboxFilter,
 } from "../ui/combobox";
+import { cn } from "../../lib/utils";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
@@ -327,9 +328,6 @@ export function DraftHeroHeadline({
                     onToggle={() => toggleProjectGroupPin(entry.group)}
                   />
                 ) : null}
-                {item.value === selectedPickerValue ? (
-                  <CheckIcon aria-hidden className="size-3.5 text-foreground" />
-                ) : null}
                 {entry && showProjectEnvironments ? (
                   <ProjectEnvironmentBadge
                     group={entry.group}
@@ -337,6 +335,13 @@ export function DraftHeroHeadline({
                     machineByEnvironmentId={environmentMachineById}
                   />
                 ) : null}
+                <CheckIcon
+                  aria-hidden
+                  className={cn(
+                    "size-3.5 text-foreground",
+                    item.value !== selectedPickerValue && "invisible",
+                  )}
+                />
               </ComboboxItem>
             );
           }}

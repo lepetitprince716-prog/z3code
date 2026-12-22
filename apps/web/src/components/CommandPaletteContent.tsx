@@ -73,14 +73,20 @@ export function CommandPaletteContent({
   return (
     <div className="contents" data-testid={testId}>
       <Command {...commandProps}>
-        <div className="flex shrink-0 items-center px-2 pt-2 max-sm:pe-14">
+        <div className="flex shrink-0 items-center ps-1 pe-2 pt-2 max-sm:pe-14">
           {onBack ? (
-            <Button variant="ghost-muted" size="icon-sm" aria-label={gt`Back`} onClick={onBack}>
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              className="ms-0.5 sm:ms-1"
+              aria-label={gt`Back`}
+              onClick={onBack}
+            >
               <ArrowLeftIcon />
             </Button>
           ) : null}
           {/* The text keeps its place when the search icon becomes a Back button. */}
-          <div className={onBack ? "-ms-2 min-w-0 flex-1" : "min-w-0 flex-1"}>
+          <div className={onBack ? "-ms-3 min-w-0 flex-1 sm:-ms-2.5" : "min-w-0 flex-1"}>
             <CommandInput
               autoFocus={false}
               {...(onBack ? { startAddon: null } : {})}

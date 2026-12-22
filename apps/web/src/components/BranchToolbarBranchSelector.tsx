@@ -344,15 +344,15 @@ export function BranchToolbarBranchSelector({
   const [isBranchActionPending, startBranchActionTransition] = useTransition();
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
   const branchStatusText = branchRefState.isLoadingFirstPage
-    ? gt`Loading refs...`
+    ? gt`Loading branches…`
     : isFetchingNextPage
-      ? gt`Loading more refs...`
+      ? gt`Loading more branches…`
       : hasNextPage
         ? gt`${plural(
             { total: totalBranchCount },
             {
-              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
-              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
+              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
+              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
             },
           )}`
         : null;
@@ -561,7 +561,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to switch ref.`,
+            title: gt`Failed to switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -613,7 +613,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to create and switch ref.`,
+            title: gt`Failed to create and switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
           }),
         );
@@ -727,7 +727,7 @@ export function BranchToolbarBranchSelector({
         >
           <span className="truncate">
             <T>
-              Create new ref &quot;<Var>{newRefName}</Var>&quot;
+              Create new branch &quot;<Var>{newRefName}</Var>&quot;
             </T>
           </span>
         </ComboboxItem>

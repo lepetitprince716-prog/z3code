@@ -116,12 +116,15 @@ export function ThreadStateSlot({
   thread,
   state,
   word = null,
+  short = false,
   timestamp,
 }: {
   thread: StateThread;
   state: ThreadState;
   /** Says more than the state's own word, such as when a snoozed thread wakes. */
   word?: string | null;
+  /** Leaves the state's word to its mark and says how long ago instead. */
+  short?: boolean;
   timestamp: string | null;
 }) {
   const m = useMessages();
@@ -135,14 +138,14 @@ export function ThreadStateSlot({
       )}
     >
       {mark === null ? null : <ThreadStateMark state={state} />}
-      {detail === "time" ? (
-        timestamp === null ? null : (
-          <ShortRelativeTime timestamp={timestamp} />
-        )
-      ) : since === null ? (
-        (word ?? m(label))
-      ) : (
+      {since !== null ? (
         <Elapsed environmentId={thread.environmentId} since={since} />
+      ) : word !== null ? (
+        word
+      ) : detail !== "time" && !short ? (
+        m(label)
+      ) : timestamp === null ? null : (
+        <ShortRelativeTime timestamp={timestamp} />
       )}
     </span>
   );

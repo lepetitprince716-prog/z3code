@@ -3377,12 +3377,12 @@
   "9cf217639b7829ef": "Toggle main sidebar",
   "5a5871ff4f304d82": ["Toggle main sidebar (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Threads",
-  "9ca05b5fe661652d": "Search refs...",
+  "e2d3ac0d1c28515d": "Search branches…",
   "abe09be0859888d6": "current",
   "35305496295eb206": "worktree",
   "741ff4e0a092e805": "remote",
   "1dc0cb0161f8c271": "default",
-  "4a293e5eccd4847d": "No refs found.",
+  "2727f7c7c30bdd3c": "No branches found.",
   "4f6f8b15315d1da7": "An error occurred.",
   "688481c7d3782a33": "New worktree",
   "83a00a8b00f571db": "Current checkout",
@@ -3391,7 +3391,7 @@
   "beb2286a4d9c291d": "Local checkout",
   "b1c1e5a7e24221a9": ["Previous worktree (", ["branch"], ")"],
   "f21a2cf51b1d4f5b": "Previous worktree",
-  "08313078e159e90b": "Select ref",
+  "7faef4c855715439": "Select branch",
   "26219f91e1ed3059": ["From ", ["branch"]],
   "3751256d2cd6d469": "Copy full path",
   "59761d631db4f3bb": "Clipboard API is unavailable while copying workspace path.",
@@ -3407,15 +3407,15 @@
   "7c2184e604649f63": "Stop the current turn to switch worktrees.",
   "780bf019846f3721": "Clipboard API is unavailable while copying branch name.",
   "3dad39d8368e9841": "Failed to copy branch name to the clipboard.",
-  "707019ccc7785f68": "Loading refs...",
-  "8dfc8635a4ea9bc3": "Loading more refs...",
-  "669c523c18fcea29": [
+  "e2735f656cbb57ce": "Loading branches…",
+  "90a2b1dd7fa08803": "Loading more branches…",
+  "905e905b537d016a": [
     [
       "total",
       "plural",
       {
-        "one": ["Showing ", ["shown"], " of ", ["total"], " refs"],
-        "other": ["Showing ", ["shown"], " of ", ["total"], " refs"]
+        "one": ["Showing ", ["shown"], " of ", ["total"], " branches"],
+        "other": ["Showing ", ["shown"], " of ", ["total"], " branches"]
       }
     ]
   ],
@@ -3423,11 +3423,11 @@
   "620720c79310b6cc": "Copy branch name",
   "9cfd588a0efbbefe": "Action unavailable",
   "1a50da7907b4246c": "This connection cannot change the thread's branch.",
-  "b3b403f3da9bdafa": "Failed to switch ref.",
-  "ea8f9e590847b239": "Failed to create and switch ref.",
+  "0e61513449478787": "Failed to switch branch.",
+  "2bd4dc71463c1e2c": "Failed to create and switch branch.",
   "cfda2965d282afc2": ["Branch: ", ["branch"]],
-  "56e37d3423dd9ed7": [
-    "Create new ref \"",
+  "83a636f0a20f7ada": [
+    "Create new branch \"",
     {
       "i": 1,
       "v": "v"
