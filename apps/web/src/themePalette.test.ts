@@ -245,6 +245,13 @@ describe("theme files", () => {
     expect(derived["--app-theme-error-foreground"]).toBe(light.errorForeground);
   });
 
+  it("keeps the tone of a group one quiet step from the page in every light theme", () => {
+    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+      const light = getThemeColorsForMode(theme, "light")!;
+      expect(contrastRatio(light.muted, light.canvas)).toBeLessThan(1.15);
+    }
+  });
+
   it("shows attention, success and info readably on every theme's surfaces", () => {
     for (const colors of sampleThemes()) {
       const signals = themeDerivedVariables(colors);
