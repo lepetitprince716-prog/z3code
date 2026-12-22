@@ -1,12 +1,16 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
-import { POPUP_GROUP_LABEL_CLASS } from "./components/ui/popup-styles";
+import { watchPhoneBack } from "./components/ui/open-popups";
+import { POPUP_GROUP_LABEL_CLASS, POPUP_SHEET_BACKDROP_CLASS } from "./components/ui/popup-styles";
 import { m } from "./i18n/messages";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { cn } from "./lib/utils";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+const MENU_ITEM_CLASS =
+  "flex min-h-11 w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1 text-left text-foreground text-sm outline-none hover:bg-accent focus:bg-accent disabled:pointer-events-none disabled:opacity-64 aria-expanded:bg-accent sm:min-h-7";
 
 const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<string, string> }>> = {
   archive: [
@@ -25,6 +29,7 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "line", attrs: { x1: "12", x2: "15", y1: "14", y2: "11" } },
     { tag: "circle", attrs: { cx: "12", cy: "14", r: "8" } },
   ],
+  "chevron-left": [{ tag: "path", attrs: { d: "m15 19-7-7 7-7" } }],
   "chevron-right": [{ tag: "path", attrs: { d: "m9 19 7-7-7-7" } }],
   "circle-check": [
     { tag: "circle", attrs: { cx: "12", cy: "12", r: "10" } },
@@ -269,6 +274,15 @@ interface SubmenuSafePolygon {
   stop: () => void;
 }
 
+/** Leaves as the other popups do. */
+function removeMenu(element: HTMLElement): void {
+  element.inert = true;
+  element.dataset.endingStyle = "";
+  void Promise.allSettled(element.getAnimations().map((animation) => animation.finished)).then(() =>
+    element.remove(),
+  );
+}
+
 let activeContextMenuDismiss: ((restoreFocus?: boolean) => void) | null = null;
 
 export function isContextMenuOpen(): boolean {
@@ -295,6 +309,12 @@ export function showContextMenuFallback<T extends string>(
     const menuStack: HTMLDivElement[] = [];
     const submenuTriggerStack: Array<HTMLButtonElement | undefined> = [];
     const safePolygonByLevel: Array<SubmenuSafePolygon | undefined> = [];
+    // On a phone the menu is a sheet, as `popup-sheet` lays it out, and a submenu takes its place.
+    const isSheet = window.matchMedia("(width < 40rem)").matches;
+    const backdrop = document.createElement("div");
+    backdrop.className = cn(POPUP_SHEET_BACKDROP_CLASS, "z-[10000]");
+    backdrop.addEventListener("mousedown", (event) => event.preventDefault());
+    backdrop.addEventListener("click", () => cleanup(null));
     let isDisposed = false;
     let canDismissFromPointer = false;
 
@@ -324,11 +344,10 @@ export function showContextMenuFallback<T extends string>(
       document.removeEventListener("contextmenu", onContextMenu, true);
       document.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("blur", onWindowBlur);
+      stopWatchingBack?.();
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(document.activeElement, menuStack);
-      for (const menu of menuStack) {
-        menu.remove();
-      }
+      for (const element of [backdrop, ...menuStack]) removeMenu(element);
       if (shouldRestoreFocus && previouslyFocusedElement?.isConnected) {
         previouslyFocusedElement.focus({ preventScroll: true });
       }
@@ -381,14 +400,9 @@ export function showContextMenuFallback<T extends string>(
         case "ArrowLeft":
           if (level === 0) return;
         // Fall through to cancel this submenu only.
-        case "Escape": {
-          const parent = submenuTriggerStack[level];
-          if (parent) {
-            parent.focus({ preventScroll: true });
-            closeMenusFromLevel(level);
-          } else cleanup(null);
+        case "Escape":
+          leaveMenu(level);
           break;
-        }
         case "Tab":
           // Tab closes the menu and continues from the element that opened it.
           cleanup(null);
@@ -410,7 +424,12 @@ export function showContextMenuFallback<T extends string>(
     const onWindowBlur = () => cleanup(null, false);
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!canDismissFromPointer || isNodeWithinMenuStack(event.target, menuStack)) {
+      if (
+        !canDismissFromPointer ||
+        // Closing on the press would let the tap's click through to the page.
+        event.target === backdrop ||
+        isNodeWithinMenuStack(event.target, menuStack)
+      ) {
         return;
       }
       cleanup(null);
@@ -426,17 +445,28 @@ export function showContextMenuFallback<T extends string>(
 
     const closeMenusFromLevel = (level: number) => {
       stopSafePolygonFromLevel(Math.max(0, level - 1));
-      if (
-        level > 0 &&
-        menuStack.length > level &&
-        isNodeWithinMenuStack(document.activeElement, menuStack.slice(level))
-      ) {
-        menuStack[level - 1]?.focus({ preventScroll: true });
+      const parentMenu = menuStack[level - 1];
+      if (parentMenu && menuStack.length > level) {
+        parentMenu.hidden = false;
+        if (isNodeWithinMenuStack(document.activeElement, menuStack.slice(level))) {
+          parentMenu.focus({ preventScroll: true });
+        }
       }
       while (menuStack.length > level) {
         submenuTriggerStack.pop()?.setAttribute("aria-expanded", "false");
         menuStack.pop()?.remove();
       }
+    };
+
+    /** Goes back to the item a submenu came from, or closes the menu. */
+    const leaveMenu = (level: number) => {
+      const parentTrigger = submenuTriggerStack[level];
+      if (!parentTrigger) {
+        cleanup(null);
+        return;
+      }
+      closeMenusFromLevel(level);
+      parentTrigger.focus({ preventScroll: true });
     };
 
     const openMenu = (
@@ -450,7 +480,7 @@ export function showContextMenuFallback<T extends string>(
 
       const menu = document.createElement("div");
       menu.className =
-        "popup-motion dropdown-glass pointer-events-auto fixed z-[10000] min-w-40 max-w-sm overflow-hidden rounded-xl text-popover-foreground shadow-popup outline-none";
+        "popup-motion popup-sheet-positioner popup-sheet dropdown-glass pointer-events-auto fixed z-[10000] min-w-40 max-w-sm overflow-hidden rounded-xl text-popover-foreground shadow-popup outline-none";
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
@@ -461,7 +491,21 @@ export function showContextMenuFallback<T extends string>(
 
       const inner = document.createElement("div");
       inner.className =
-        "max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
+        "max-h-(--available-height,calc(100vh-0.5rem)) min-w-0 overflow-y-auto overflow-x-hidden p-1 sm:max-w-sm";
+
+      if (isSheet && parentTrigger) {
+        const back = document.createElement("button");
+        back.type = "button";
+        back.tabIndex = -1;
+        back.dataset.contextMenuBack = "true";
+        back.setAttribute("role", "menuitem");
+        back.className = MENU_ITEM_CLASS;
+        const chevron = createIconElement("chevron-left", "neutral");
+        if (chevron) back.appendChild(chevron);
+        back.append(m(msg("Back")));
+        back.addEventListener("click", () => leaveMenu(level));
+        inner.appendChild(back);
+      }
 
       for (const item of entries) {
         if (item.separatorBefore === true && inner.children.length > 0) {
@@ -492,10 +536,9 @@ export function showContextMenuFallback<T extends string>(
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
         button.className = cn(
-          "flex min-h-11 w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1 text-left text-sm outline-none disabled:pointer-events-none disabled:opacity-64 sm:min-h-7",
-          isLeafDestructive
-            ? "text-destructive-foreground hover:bg-error-surface focus:bg-error-surface"
-            : "text-foreground hover:bg-accent focus:bg-accent aria-expanded:bg-accent",
+          MENU_ITEM_CLASS,
+          isLeafDestructive &&
+            "text-destructive-foreground hover:bg-error-surface focus:bg-error-surface",
         );
 
         if (typeof item.iconImage === "string") {
@@ -562,8 +605,8 @@ export function showContextMenuFallback<T extends string>(
               return;
             }
             if (focusFirstItem) {
-              [...childMenu.querySelectorAll<HTMLButtonElement>("button")]
-                .find((childButton) => !childButton.disabled)
+              childMenu
+                .querySelector<HTMLButtonElement>("button:not(:disabled, [data-context-menu-back])")
                 ?.focus();
             }
           };
@@ -576,6 +619,8 @@ export function showContextMenuFallback<T extends string>(
             }
           };
           button.addEventListener("mouseenter", () => {
+            // A tap enters the item first, and the submenu would come up under the finger.
+            if (isSheet) return;
             const guard = safePolygonByLevel[level];
             if (guard) {
               if (guard.trigger === button) {
@@ -589,6 +634,7 @@ export function showContextMenuFallback<T extends string>(
             activateHover();
           });
           button.addEventListener("mouseleave", (event) => {
+            if (isSheet) return;
             const activeGuard = safePolygonByLevel[level];
             if (activeGuard) {
               if (activeGuard.pendingAction === activateHover) {
@@ -651,7 +697,7 @@ export function showContextMenuFallback<T extends string>(
             button.addEventListener("click", (event) => {
               event.preventDefault();
               stopSafePolygonFromLevel(level);
-              openSubmenu(true);
+              openSubmenu(!isSheet || event.detail === 0);
             });
           } else {
             button.addEventListener("click", () => {
@@ -688,6 +734,13 @@ export function showContextMenuFallback<T extends string>(
       document.body.appendChild(menu);
       menuStack[level] = menu;
       submenuTriggerStack[level] = parentTrigger;
+      const parentMenu = menuStack[level - 1];
+      if (isSheet && parentMenu) {
+        menu.dataset.instant = "";
+        menu.focus({ preventScroll: true });
+        parentMenu.dataset.instant = "";
+        parentMenu.hidden = true;
+      }
 
       requestAnimationFrame(() => {
         if (!parentTrigger) {
@@ -708,6 +761,8 @@ export function showContextMenuFallback<T extends string>(
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("contextmenu", onContextMenu, true);
+    const stopWatchingBack = watchPhoneBack(() => leaveMenu(menuStack.length - 1));
+    document.body.appendChild(backdrop);
     openMenu(items, position?.x ?? 0, position?.y ?? 0, 0);
     activeContextMenuDismiss = dismiss;
     // A keyboard-opened menu starts on its first action, a pointer-opened one on the menu itself.

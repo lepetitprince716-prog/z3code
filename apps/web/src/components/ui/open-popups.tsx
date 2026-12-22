@@ -24,24 +24,29 @@ export function usePopupActionsRef<Actions extends { close: () => void }>(
 
 export const PopupActionsProvider = PopupActionsContext;
 
-/** Lets Back on a phone close the popup instead of leaving the page under it. */
+/** Lets Back on a phone close what is on top instead of leaving the page under it. */
+export function watchPhoneBack(close: () => void): (() => void) | undefined {
+  if (!("CloseWatcher" in window)) return;
+  // With a keyboard and mouse the browser's close request is Escape, which popups handle themselves.
+  if (!window.matchMedia("(pointer: coarse)").matches) return;
+  let watcher: CloseWatcher;
+  const watch = () => {
+    watcher = new CloseWatcher();
+    watcher.onclose = () => {
+      // A watcher answers once, and a popup that asks before it closes is still open.
+      watch();
+      close();
+    };
+  };
+  watch();
+  return () => watcher.destroy();
+}
+
 function useCloseOnBack(actionsRef: PopupActionsRef | null): void {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the browser's close request while the popup is mounted
   useEffect(() => {
-    if (!actionsRef || !("CloseWatcher" in window)) return;
-    // With a keyboard and mouse the browser's close request is Escape, which popups handle themselves.
-    if (!window.matchMedia("(pointer: coarse)").matches) return;
-    let watcher: CloseWatcher;
-    const watch = () => {
-      watcher = new CloseWatcher();
-      watcher.onclose = () => {
-        actionsRef.current?.close();
-        // A watcher answers once, and a popup that asks before it closes is still open.
-        watch();
-      };
-    };
-    watch();
-    return () => watcher.destroy();
+    if (!actionsRef) return;
+    return watchPhoneBack(() => actionsRef.current?.close());
   }, [actionsRef]);
 }
 
