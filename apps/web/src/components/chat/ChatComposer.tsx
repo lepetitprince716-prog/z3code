@@ -263,9 +263,7 @@ import { PHONE_LAYOUT_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { usePanelAnimationSettings } from "../../panelAnimations";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { useComposerRestingTransition } from "./useComposerRestingTransition";
 import {
   ComposerCommandMenuLayer,
   DeferredComposerCommandMenuLayer,
@@ -462,7 +460,6 @@ export interface ChatComposerProps {
   terminalOpen: boolean;
   gitCwd: string | null;
   onOpenThread: (threadId: ThreadId, environmentId: EnvironmentId) => void;
-  onComposerOverlayHeightChange: (height: number) => void;
   /** The new-thread strip names the permissions, so the controls row hides its chip. */
   permissionsShownInStrip: boolean;
 
@@ -622,7 +619,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     terminalOpen,
     gitCwd,
     onOpenThread,
-    onComposerOverlayHeightChange,
     promptRef,
     composerRef,
     composerImagesRef,
@@ -1288,7 +1284,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     null,
   );
   const {
-    controlsRef: restingComposerControlsRef,
     attachControls: attachRestingComposerControls,
     hiddenBlockCount: restingControlsHiddenBlockCount,
     iconOnlyBlockCount: restingControlsIconOnlyBlockCount,
@@ -2497,15 +2492,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onShowMore={expandMobileComposer}
       />
     ) : null;
-  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
-    usePanelAnimationSettings();
-  const composerMainSurfaceRef = useComposerRestingTransition(
-    composerControlsCollapsed,
-    restingComposerControlsRef,
-    onComposerOverlayHeightChange,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
-  );
   const restingHiddenBlockCount = showInlineRestingControls
     ? restingControlsHiddenBlockCount
     : composerControlsCollapsed
@@ -3602,11 +3588,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}
-      <ComposerSurface.Card
-        data-chat-composer-main-surface="true"
-        ref={composerMainSurfaceRef}
-        data-inline-resting-controls="true"
-      >
+      <ComposerSurface.Card data-chat-composer-main-surface="true">
         <div
           ref={composerSurfaceRef}
           data-chat-composer-surface="true"
@@ -3624,7 +3606,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             >
               <button
                 type="button"
-                data-chat-composer-transition-prompt="true"
                 className={cn(
                   "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-(length:--font-size-prompt-touch) focus:outline-none",
                   prompt.trim() ? "text-foreground" : "text-placeholder",
@@ -3653,12 +3634,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               </button>
               {collapsedComposerImagePreviews}
-              <div
-                data-chat-composer-transition-actions="true"
-                className="flex shrink-0 items-center gap-2"
-              >
-                {composerPrimaryActions}
-              </div>
+              <div className="flex shrink-0 items-center gap-2">{composerPrimaryActions}</div>
             </div>
           ) : null}
 
@@ -3870,7 +3846,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
               <div
                 data-chat-composer-actions="right"
-                data-chat-composer-transition-actions="true"
                 className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
               >
                 <div

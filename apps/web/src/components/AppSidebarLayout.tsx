@@ -39,11 +39,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { cn } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
-import {
-  PanelAnimationSuppressionProvider,
-  usePanelAnimationSettings,
-  usePanelNavigationSuppression,
-} from "../panelAnimations";
+import { usePanelAnimationSettings, usePanelNavigationSuppression } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import ThreadSidebar from "./Sidebar";
 import { WaitingCount } from "./sidebar/WaitingCount";
@@ -67,7 +63,6 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  useMobileSidebarSheetMounted,
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
@@ -294,7 +289,6 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { toggleSidebar, setOpenMobile } = useSidebar();
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -361,10 +355,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   return (
     <div
       ref={appShellCommandsRef}
-      className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center gap-1",
-        mobileSidebarSheetMounted && "hidden",
-      )}
+      className="pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center gap-1"
       data-sidebar-control=""
     >
       {showSidebar ? (
@@ -442,50 +433,48 @@ export function AppSidebarLayout({
   } as CSSProperties;
 
   return (
-    <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <SidebarProvider
-        className={cn(
-          "h-dvh! min-h-0!",
-          // Room beside the toggle in the header of a page whose sidebar is collapsed.
-          someoneWaits &&
-            "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
-        )}
-        defaultOpenMobile={startsOnThreadList}
-        data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        storageKey="chat_thread_sidebar_open"
-        style={sidebarProviderStyle}
-      >
-        {showSidebar ? (
-          <>
-            <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
-            <Sidebar
-              side="left"
-              collapsible="offcanvas"
-              data-app-sidebar=""
-              {...sidebarArea}
-              role="navigation"
-              aria-label={gt`Threads`}
-              resizable={{
-                collapseOnResize: true,
-                maxWidth: sidebarMaximumWidth,
-                minWidth: sidebarMinimumWidth,
-                shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
-                  nextWidth <= currentWidth ||
-                  wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
-                storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
-                onResize: setSidebarWidth,
-              }}
-            >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
-              <SidebarRail onDoubleClick={resetSidebarWidth} />
-            </Sidebar>
-          </>
-        ) : null}
-        {children}
-        <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar} />
-        <InboxHost />
-      </SidebarProvider>
-    </PanelAnimationSuppressionProvider>
+    <SidebarProvider
+      className={cn(
+        "h-dvh! min-h-0!",
+        // Room beside the toggle in the header of a page whose sidebar is collapsed.
+        someoneWaits &&
+          "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
+      )}
+      defaultOpenMobile={startsOnThreadList}
+      data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
+      storageKey="chat_thread_sidebar_open"
+      style={sidebarProviderStyle}
+    >
+      {showSidebar ? (
+        <>
+          <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
+          <Sidebar
+            side="left"
+            collapsible="offcanvas"
+            data-app-sidebar=""
+            {...sidebarArea}
+            role="navigation"
+            aria-label={gt`Threads`}
+            resizable={{
+              collapseOnResize: true,
+              maxWidth: sidebarMaximumWidth,
+              minWidth: sidebarMinimumWidth,
+              shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
+                nextWidth <= currentWidth ||
+                wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
+              storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
+              onResize: setSidebarWidth,
+            }}
+          >
+            <ThreadSidebar routeReveal={sidebarRouteReveal} />
+            <SidebarRail onDoubleClick={resetSidebarWidth} />
+          </Sidebar>
+        </>
+      ) : null}
+      {children}
+      <BackgroundThreadAnnouncer />
+      <SidebarControl showSidebar={showSidebar} />
+      <InboxHost />
+    </SidebarProvider>
   );
 }

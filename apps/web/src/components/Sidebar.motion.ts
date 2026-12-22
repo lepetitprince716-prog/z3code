@@ -90,7 +90,8 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       pointerEvents: "none",
       backgroundColor: TRAVEL_GROUND,
     });
-    parent.append(clone);
+    // First, so the rows that close the gap cover it instead of showing through it.
+    parent.prepend(clone);
     const entry = entering.get(node);
     const entryProgress = entry ? progress(entry.animation) : 1;
     const animation = clone.animate(

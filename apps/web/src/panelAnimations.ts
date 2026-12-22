@@ -1,16 +1,13 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type PanelAnimationDurationMs } from "@t3tools/contracts/settings";
 
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useClientSettings } from "./hooks/useSettings";
 
-const PanelAnimationSuppressionContext = createContext(false);
-
-export const PanelAnimationSuppressionProvider = PanelAnimationSuppressionContext.Provider;
-
 /**
- * Whether panel animations are held off while `navigationKey`'s route paints. Never while they
- * are off anyway: the flag is a context value, so each flip renders every reader again.
+ * Whether panel transitions are held off while `navigationKey`'s route paints, so a conversation
+ * with a panel open shows it at once. Only the shell reads this and passes it on as an attribute:
+ * a context would render the whole chat twice more on every navigation.
  */
 export function usePanelNavigationSuppression(navigationKey: string, animated: boolean): boolean {
   const [paintedNavigationKey, setPaintedNavigationKey] = useState<string | null>(null);
@@ -38,8 +35,7 @@ export function usePanelAnimationSettings(): {
 } {
   const durationMs = useClientSettings((settings) => settings.panelAnimationDurationMs);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const suppressed = useContext(PanelAnimationSuppressionContext);
-  return { active: durationMs > 0 && !prefersReducedMotion && !suppressed, durationMs };
+  return { active: durationMs > 0 && !prefersReducedMotion, durationMs };
 }
 
 export function usePanelPresence<T>(

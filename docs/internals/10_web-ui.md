@@ -38,6 +38,11 @@ colors, because the theme editor, the previews and the server need them without 
   theme's background, once for the page and once for the sidebar, so a theme can't make "waiting for
   you" unreadable or the same color as its accent. Use `attention` only for what waits for the user.
 - A gray accent leaves actions in ink. A colored accent colors them.
+- A panel gives or takes its room in one commit, so the conversation is laid out once and its text
+  wraps once. [`PanelGlide`](../../apps/web/src/components/chat/PanelGlide.tsx) then moves what the
+  panel pushed from where it was to where it now is, by `translate` alone, and does the same when the
+  first message sends the composer down from the start screen. Never animate the width or height of
+  anything that holds a conversation. A motion turned back midway starts from where things are.
 - Popups, menus and selects share `popup-motion`. On a phone, menus and selects open as a sheet
   through `popup-sheet`; `dropdown-glass` and `dialog-glass` own the surface and the shadow.
 - Keyboard focus is `focus-ring`: two pixels inside the control's edge, where a scroll container

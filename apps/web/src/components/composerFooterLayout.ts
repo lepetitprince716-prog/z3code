@@ -11,14 +11,6 @@ export function getRestingComposerImagePreviewCounts(imageCount: number): {
   };
 }
 
-export function shouldAnimateComposerRestingTransition(input: {
-  hasCompletedInitialLayout: boolean;
-  stateChanged: boolean;
-  hasInterruptedAnimation: boolean;
-}): boolean {
-  return input.hasCompletedInitialLayout && (input.stateChanged || input.hasInterruptedAnimation);
-}
-
 export interface RestingComposerControlsMeasurement {
   gap: number;
   naturalFixedWidth: number;
