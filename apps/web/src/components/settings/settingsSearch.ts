@@ -196,7 +196,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "storage-delete-now",
-    title: msg("Delete now"),
+    title: msg("Delete old files"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [msg("storage cleanup run now results report removed kept failed")],

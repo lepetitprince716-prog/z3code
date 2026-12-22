@@ -180,6 +180,7 @@ export function BackgroundActivitySettingsRow() {
       serverScoped
       settingKeys={["backgroundActivity"]}
       {...searchableSetting("background-activity")}
+      title={gt`Policy`}
       description={backgroundActivityDescription}
       resetAction={
         canResetBackgroundActivity ? (

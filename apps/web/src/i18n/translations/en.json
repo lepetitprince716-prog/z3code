@@ -8948,6 +8948,7 @@
   "6d4bf317db9b7b5d": "These agents stop, with their servers and background commands. A new message starts them again. Jobs keep running.",
   "03e76845ad2f8c51": ["Idle for ", ["minutes"], " min"],
   "0c51420b4f5f4889": " · Has a server or background work",
+  "6c44c8398481268d": "Stops agents idle for 30 minutes and leftover processes. You see the list first.",
   "9a98f93b628e11a3": "Stops an idle agent and the servers it started. Pinned threads and threads waiting for you are left alone.",
   "e51c447fc7c634c6": "Idle minutes",
   "e979100279a71a1d": "min",
@@ -8956,7 +8957,6 @@
   "86b9d280d63a6cc3": "Limit warm agents",
   "f8ac2d6464ebde9b": "The same rule when the workstation runs low on memory.",
   "6e73ad271b3ff976": "Hibernate under memory pressure",
-  "6c44c8398481268d": "Stops agents idle for 30 minutes and leftover processes. You see the list first.",
   "778de50232c408e1": "Free memory…",
   "ab5917dea9b28207": [
     "Free memory on ",
@@ -9907,6 +9907,7 @@
   "c15490a944eb692b": "System",
   "cbc8c349c33c0b8b": "More",
   "02c2801b9dccd002": "any local files uncommitted changes edited tracked files ignored env build output cleanup",
+  "819c1ed3d5d243db": "Delete old files",
   "12c1de79bb31a6e0": "storage cleanup run now results report removed kept failed",
   "97338960aeefa5d8": "Worktree cleanup",
   "28bd74dbcf420b82": "disk storage automatic delete deleted archived threads old inactive merged settled unchanged worktrees retention days project inherit off custom",
