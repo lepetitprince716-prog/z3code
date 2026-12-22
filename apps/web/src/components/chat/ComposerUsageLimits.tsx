@@ -145,13 +145,7 @@ function UsageLimitsBannerBody({ report }: { readonly report: UsageLimitsReport 
               {notice ? (
                 <span className="text-xs text-muted-foreground">{notice}</span>
               ) : (
-                <LimitWindows
-                  compact
-                  driver={account.driver}
-                  accentColor={account.accentColor}
-                  windows={account.limits.windows}
-                  now={now}
-                />
+                <LimitWindows windows={account.limits.windows} now={now} />
               )}
             </div>
           );

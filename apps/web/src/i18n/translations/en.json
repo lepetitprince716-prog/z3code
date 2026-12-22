@@ -3168,6 +3168,11 @@
   "8d4299c18369f2e4": "This account has no subscription limits.",
   "b44af9ec1c794684": "Could not read limits.",
   "7f885e0e9626b3d2": "No limits reported.",
+  "e55b6868eba798d4": "Session",
+  "b3f11f03195b5d6b": "Weekly",
+  "9cdef6d684681d39": "Monthly",
+  "2551c0a8344dd46f": "Monthly credit limit",
+  "f9df71824ca62691": [["hours"], "-hour limit"],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "83f1507db48c66df": "resets now",
   "f7824e97228dad3e": "Resets momentarily",
@@ -4554,7 +4559,7 @@
   "41641060bcd240e1": ["Search is limited to ", ["count"], " characters."],
   "78d84dfb70888176": "The environment request failed.",
   "516ba3b741c07f77": "Invalid terminal launch input",
-  "49413c094f376c9d": "This environment could not report usage.",
+  "e4d5b2d9e011cdb5": "This workstation could not report usage.",
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
   "cbb0ab0547a749c5": "Read only",
   "9240bd2df689ab30": "Read projects and threads. Cannot start, message or change anything.",
@@ -6709,20 +6714,6 @@
   "28b61d66af6934a2": "Cache read",
   "8a51da6d48b38844": "Cache write",
   "4d2f2a8680252882": "Output",
-  "3ef2f41ce067ccec": "Turns by day",
-  "e050f4aa371e7fb9": "Total",
-  "162ad97edfe6df59": "Turns by day",
-  "eacbcc2b9f1b21e8": "Day",
-  "74dadde9f8390c68": "Turns",
-  "ac561114bf02ce2d": "Input",
-  "34b28b39e0c34451": "Output",
-  "9e43f1aa8254b880": "Cache read",
-  "c798642f5b113171": "Cache write",
-  "d816bc7b833146bd": "Cache hit",
-  "6d75a97d74a884b6": "First token",
-  "7a5cf9dc67175233": "Output speed",
-  "ce4469bd4fb00720": "No turns in this window.",
-  "a3dc6d5a9f07e955": "Some environments could not report their turns.",
   "4c55f95d7bf70897": "Could not read settings",
   "a88b5d1676f9a308": "Still connecting",
   "a57764994115b134": "Your saved settings could not be loaded.",
@@ -10682,78 +10673,43 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", step ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", step ", ["number"]],
   "8d802467f2a7f93b": "Show agent usage?",
-  "bd6afe4898b41d88": "z3code reads these from each agent, system-wide. Pick which agents to allow.",
+  "9a9e10ec00af9698": "Cost and exact tokens come from the records each agent keeps on its workstation. They stay there; z3code only counts them.",
   "d0eb90f0a42166b7": "Don't allow",
   "c23c1f8ee3808edb": "Allow",
-  "7c9ec5cf59c9dbda": "Ahead of pace: spending faster than the window elapses",
-  "5c8b7faca2aff2b3": "On pace with the window",
-  "3ea87db0d6b77043": "Under pace: headroom left for the rest of the window",
-  "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
-  "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
-  "c87fc6747c147890": [
-    ["label"],
-    ": ",
-    ["remaining"],
-    "% left, ",
-    ["timeLeft"],
-    "% of the window left, ",
-    ["resetsIn"]
-  ],
-  "d5f8adfb2413e4cc": [
-    ["label"],
-    ": ",
-    ["remaining"],
-    "% left, ",
-    ["timeLeft"],
-    "% of the window left"
-  ],
-  "6977df3fb154ad9c": [["remaining"], "% left · ", ["timeLeft"], "% of the window left"],
+  "e050f4aa371e7fb9": "Total",
+  "ef60411bb8aeada6": "Agents in the chart",
+  "9ccf3289741bbb56": ["Show ", ["provider"]],
+  "2b6a74f42ee063f5": ["Hide ", ["provider"]],
+  "7853bd9e23f25bb6": "Total",
+  "b29e8a539f3e812e": [["seconds"], " s"],
+  "3ef2f41ce067ccec": "Turns by day",
+  "0a5c2d1a03876bbb": "Turns",
+  "263d1689989ed314": "First token, average",
+  "9be2f7b6831b596e": "Tokens by type",
+  "3a736de489f995bd": "Cost by type",
+  "c29302a15d3678f6": "Cost by speed",
+  "812cbd3cccc64af4": "Saved by the cache",
+  "0aa37dcd9bafb7d8": "Usage breakdown by time",
+  "3e680655a88b814a": "Details",
+  "868aebaea50871cf": "These agents did not report tokens.",
+  "f1040e6fe6812d24": ["Show ", ["days"], " days"],
+  "232a75fea29121d5": "No use in this period",
+  "105682e782028eaf": "Start a thread",
   "b7d2b3e87fd73e81": [["remaining"], "% left"],
-  "8916271b7399914a": ["Resets ", ["resetsAt"], " · ", ["resetsIn"]],
-  "655e5ff47f47156c": ["Resets ", ["resetsAt"]],
-  "59e6cdf357f52c19": "The line is where even spending would be.",
-  "41f3328940bf1211": ["Account ", ["initials"]],
+  "446860d4d0a30b14": "Account",
   "21fbd82ecb2862c7": "Plan",
-  "2c5ad3233c3687d6": "Signed in",
-  "542b6cc324265cb6": "Via",
-  "b542cf2e60ab1a0a": "Left",
+  "de4e2650162e7a36": "Signed in on",
   "d842db45f35ec58e": "Resets",
-  "e686e0ac1986b577": "Even pace",
-  "9915572f1f5d2fac": [["timeLeft"], "% left by now"],
-  "b20e84d0f27c9be6": "Restores",
-  "978ddc74c8ebe025": ["+", ["percent"], "% of pool"],
-  "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% left"],
-  "a8a79aa2f38c0d46": "Segment",
-  "a00e74aaa421c524": "left",
-  "79dc57b3b1a40f91": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": [
-        "↻ +",
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "in ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "8bd6f07136317c8f": "No provider on the selected environments reports subscription limits.",
-  "d57eef71f53204b9": "Cost",
+  "b30795cbdd19179c": "Pace",
+  "f2a4915f1ec97118": ["Fast use, ", ["timeLeft"], "% of the time is left"],
+  "bf5820334183a2cc": ["Slow use, ", ["timeLeft"], "% of the time is left"],
+  "ed623618ac863429": ["Even use, ", ["timeLeft"], "% of the time is left"],
+  "ed3d33ec5b19a162": ["+", ["percent"], "% in ", ["duration"]],
+  "0e01074cc43f8d7d": "Estimated cost",
   "794c799ae95f95cd": "Unpriced",
   "ccc3d1ee721610e0": "Per 1M tokens",
   "b8edb943bfbbf168": [["share"], " of cost"],
   "e39273508d696f8d": ["Prices as of ", ["date"]],
-  "3a736de489f995bd": "Cost by type",
-  "9be2f7b6831b596e": "Tokens by type",
-  "c29302a15d3678f6": "Cost by speed",
   "aba7794d3615402e": [
     [
       "n",
@@ -10765,131 +10721,65 @@
     ]
   ],
   "bdd13272e8285146": "Set price",
-  "0d636809b805bdd5": [
-    "Premium",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
-  "8b0f4fd2fc72dc41": [["start"], " to ", ["end"]],
-  "40093c0b46900f0d": "Usage breadcrumb",
-  "5adbe01453656c71": "Usage period",
-  "8751a5e7387b6e20": "Usage metric",
-  "d2da9b34a4ad54f6": "Connect an environment to see limits.",
-  "7c77c69eb7aa0d05": "Connect an environment to see usage.",
-  "748868c96e771b99": "Select an environment to see limits.",
-  "9f69134e21a5865e": "Select an environment to see usage.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
-  "fb8d1b27c581abb5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " session"],
-        "other": [["formatted"], " sessions"]
-      }
-    ]
-  ],
-  "d818fe0e2e529c56": "API estimate",
-  "5966626a3cd05f14": "Unpriced usage details",
-  "a9f93d88f46da966": [
-    ["share"],
-    " of cost · ",
-    ["tokens"],
-    " ",
-    [
-      "n",
-      "plural",
-      {
-        "one": "token",
-        "other": "tokens"
-      }
-    ]
-  ],
-  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
-  "68fe54fc4a6d82fb": "Hourly processed tokens",
-  "f1c45cccbcfd7a51": "Hourly cost",
-  "0c581a229e4b9f18": "Daily processed tokens",
-  "49d64133cd934a93": "Daily cost",
-  "1970dd579f8318a4": "Processed tokens",
-  "30337227be32fc13": "Cached input",
-  "75c9bfc379dc7215": "Uncached input",
-  "3871b65032981a52": "Cache savings",
-  "d31a081b889a9bd7": "Usage breakdown",
+  "5d5ba2fc21f9f926": [["environment"], " is not connected, so its use is missing here."],
+  "219f5ca1342d84c2": [["environment"], " could not report its turns, so they are missing here."],
+  "ab25bdbc99dbaa68": "No known price",
+  "be42c99597e89446": "Needs your permission",
+  "81c0015028c3f3ab": "Other agents",
   "867635f7b1a0258b": "Hour",
   "1a0bf0162853daed": "Day",
-  "0aa37dcd9bafb7d8": "Usage breakdown by time",
-  "59e2cb8caa77614c": [
-    "Counted once across environments sharing a transcript directory: ",
-    ["sources"]
-  ],
-  "5758f87ffa26c1a3": [
+  "8751a5e7387b6e20": "Usage metric",
+  "6c9aa89730dc32f3": "By model",
+  "332e9d791482e439": "By project",
+  "3c02e930cddf5faa": "Tokens in z3code",
+  "d6692894399a0f92": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " environments"],
-        "other": [["count"], " environments"]
+        "one": ["From ", ["formatted"], " conversation record, use outside z3code included."],
+        "other": ["From ", ["formatted"], " conversation records, use outside z3code included."]
       }
     ]
   ],
-  "05df841368f3c7ec": "Some environments could not report usage",
-  "4a5322248e3eb6a1": "Update required",
-  "d66fb5526257009b": "Scanning…",
-  "56d3f4a265db57b9": "Refreshing…",
-  "9e0cde6ba449c59f": "Ready",
-  "cd31d4062208981f": "All providers",
-  "8a34e6f68c332c58": "No providers",
-  "ad11c55af6f82c01": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " providers"],
-        "other": [["count"], " providers"]
-      }
-    ]
-  ],
-  "19ace67a44293eba": "Usage",
-  "735721dc1728e03f": [
-    "API estimate excludes ",
+  "5c76e7c5ed1a9d04": "Estimated at API prices, not your subscription bill.",
+  "59d3c65701fcf352": ["Estimated at API prices of ", ["date"], ", not your subscription bill."],
+  "5fdf19b4bd513d74": "Reading conversation records…",
+  "65129fcbbe73427b": [
     {
       "i": 1,
       "v": "v"
     },
-    " unpriced records."
+    " of the records have no known price."
   ],
-  "b3481abb98960bd9": "Totals",
-  "8a86175b5560c0b4": "Breakdown",
-  "f144193ca84271f5": "Cost",
-  "fc41173bcd7495a4": "Share",
-  "b4ae29a86f8a6ade": "Tokens",
-  "49c4cd88ca4d260a": "No activity in this window.",
-  "0a492183a4c7bb3d": "Unpriced",
-  "7853bd9e23f25bb6": "Total",
-  "873ae13250e5bc5c": "All environments",
-  "e051bdc6c63a0b4b": "No environments connected.",
-  "b11af3f3da3d494e": "Totals are partial while selected environments scan.",
   "8062808b87ce6032": "Model prices",
-  "cf5409d12fc3f53b": "All providers",
+  "763698433a28fa15": "Include more agents",
+  "5adbe01453656c71": "Usage period",
+  "0157a7710faa85f6": "Add a workstation to see its use.",
+  "e108e57a2b4c0648": "Choose a workstation to see its use.",
+  "19ace67a44293eba": "Usage",
   "624edfb10567d447": "Prices not loaded",
   "2614b8d802282577": "Read-only access",
   "2ffd304d8c1d42b1": "Enter a model ID.",
   "851047236f2ca6d3": "This model already has a row. Edit its prices there.",
-  "7473d7e64ef5e2f7": "Environment removed",
-  "8a0556dd1ca859bf": "Connect an environment to set model prices.",
-  "23bfb0517f7561f2": "Select an environment to see and change its model prices.",
+  "569e8bee2d65ba8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " workstation"],
+        "other": [["count"], " workstations"]
+      }
+    ]
+  ],
+  "b6f1e55be9def262": "All workstations",
+  "a0f027f0a10528eb": "Workstation removed",
+  "b82112a229f4377e": "Add a workstation to set model prices.",
+  "935b7da206ce591d": "Choose a workstation to see and change its model prices.",
+  "3d0ff442431d0452": "Some workstations did not send their prices.",
+  "f4a632f0f2d6dce3": "Every model uses its built-in price.",
   "e860119a20aefc33": "Custom model prices",
-  "88097ee30c3ceb3b": "Add model price",
-  "74860643820a198d": "Some environment prices are unavailable.",
-  "15ff0de995d2f414": "No custom prices or mappings. Add a row to set one.",
   "abad34cbe8236a3d": "New model ID",
   "54d2358efdae8e57": "Model ID",
   "edbb6302eec8dfd6": ["Map ", ["model"], " to model"],
@@ -10904,7 +10794,7 @@
   "b7aabade6ad73139": "Remove row",
   "c5eeb70175e6c20a": "Reset to automatic",
   "8f20500901849848": "Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.",
-  "e3b21669ee91d865": "Mixed cells keep each environment’s rate until you edit them.",
+  "51519b16e4acade6": "Mixed cells keep each workstation’s rate until you edit them.",
   "c85fc464592e4a64": ["Not saved · ", ["error"]],
   "a88a5f313dac798f": "Saved",
   "842d1da3568f931c": ["Changes apply to ", ["destination"]],
@@ -10912,8 +10802,9 @@
   "a96c8598ac960564": "Discard changes",
   "94bad292dda970dc": "Retry failed saves",
   "444207c5e39fb191": "Custom model prices",
-  "551ebfb727b3c9a4": "Prices and mappings apply to all past and future usage on the environments you select.",
+  "bcf22bbf526623f4": "These replace the built-in prices for all past and future use.",
   "61387b1a11ef4210": "Apply to",
+  "5bb98e4c33a99e4c": "All workstations",
   "04dbd50dba035a4c": "USD / million tokens",
   "d35fe55664fb3c2c": "Model ID",
   "3ace8fd09305b601": "Map to",
@@ -10925,10 +10816,17 @@
       "v": "v"
     }
   ],
-  "5ea59c69eab27009": "Hourly processed tokens by provider",
-  "c11edf3b18611877": "Hourly cost by provider",
-  "b29c533ced7a7884": "Daily processed tokens by provider",
-  "5785fd3d7b2b3e8d": "Daily cost by provider",
+  "f33714fbaca9cc63": "Add model price",
+  "e909c64b4d2df90c": [
+    "Fast modes added ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "4a5322248e3eb6a1": "Update required",
+  "d66fb5526257009b": "Scanning…",
+  "56d3f4a265db57b9": "Refreshing…",
   "0d0ebe731397aaf5": "Output",
   "1ba73c78066f8f9d": "Other",
   "d1d1a52cef61e4ec": "Standard",
@@ -10944,9 +10842,7 @@
   "ffcc98184d347eb2": ["Model mappings cannot form a cycle on ", ["target"], "."],
   "bb73dd0d9c91a45a": "Update server to map models",
   "00933e00ea3ba26b": "Could not save. Try again.",
-  "0a5c2d1a03876bbb": "Turns",
-  "99a4c3e88fad5453": "Limits",
-  "d62deebbf56a21aa": "Past 24h",
+  "c02262bdf4551355": "24 hours",
   "31d67745f32ff01e": "7 days",
   "034099202926ab1d": "30 days",
   "c641e18bae73f231": "90 days",
