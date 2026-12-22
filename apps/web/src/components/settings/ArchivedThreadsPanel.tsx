@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m as resolveMessage } from "~/i18n/messages";
-import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { ArchiveX, Trash2Icon } from "lucide-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -20,7 +20,6 @@ import { RelativeTime } from "../RelativeTime";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsEmpty } from "./SettingsEmpty";
-import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsListRow } from "./SettingsListRow";
 import { useSearchableSetting } from "./settingsSearch";
@@ -95,10 +94,20 @@ export function ArchivedThreadsPanel() {
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const {
     snapshots: archivedSnapshots,
-    error: archiveError,
-    isLoading: isLoadingArchive,
+    isLoading: isWaitingForArchive,
     refresh: refreshArchivedThreads,
   } = useArchivedThreadSnapshots(scope.environmentIds);
+
+  const loadedIds = new Set(archivedSnapshots.map(({ environmentId }) => environmentId));
+  const missing = environments.filter(
+    ({ environmentId }) =>
+      scope.environmentIds.includes(environmentId) && !loadedIds.has(environmentId),
+  );
+  const offline = missing.filter(({ connection }) => connection.phase !== "connected");
+  const unloaded = missing.filter(({ connection }) => connection.phase === "connected");
+  const isLoadingArchive = isWaitingForArchive && unloaded.length > 0;
+  const environmentNames = (list: typeof missing) =>
+    list.map((environment) => settingsScopeEnvironmentLabel(environment, environments)).join(", ");
 
   const { groups: archivedGroups, hasMultipleEnvironments } = (() => {
     const selectedProjectKeys =
@@ -317,10 +326,10 @@ export function ArchivedThreadsPanel() {
         >
           {isLoadingArchive ? (
             <SettingsEmpty role="status" title={gt`Loading archived threads`} />
-          ) : archiveError ? (
-            <SettingsEmpty title={gt`Could not load archived threads`}>
-              <SettingsFoldedText summary={gt`Details`}>{archiveError}</SettingsFoldedText>
-            </SettingsEmpty>
+          ) : loadedIds.size === 0 && unloaded.length > 0 ? (
+            <SettingsEmpty title={gt`Could not load archived threads`} />
+          ) : loadedIds.size === 0 && offline.length > 0 ? (
+            <SettingsEmpty title={gt`No workstation is connected`} />
           ) : (
             <SettingsEmpty
               title={gt`No archived threads`}
@@ -354,6 +363,16 @@ export function ArchivedThreadsPanel() {
           </SettingsSection>
         ))
       )}
+      {loadedIds.size > 0 && !isLoadingArchive && missing.length > 0 ? (
+        <div role="status" className="grid gap-1 px-4 text-xs text-muted-foreground">
+          {offline.length > 0 ? (
+            <p>{gt`Not connected: ${{ environments: environmentNames(offline) }}`}</p>
+          ) : null}
+          {unloaded.length > 0 ? (
+            <p>{gt`Could not load archived threads: ${{ environments: environmentNames(unloaded) }}`}</p>
+          ) : null}
+        </div>
+      ) : null}
     </SettingsPageContainer>
   );
 }

@@ -18,6 +18,7 @@ import { useNowSecond } from "../../hooks/useNowSecond";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { SettingsFoldedText } from "./SettingsFold";
 
 /**
  * What failed on the way to an environment, or null while it is connected, off,
@@ -152,14 +153,16 @@ export function ConnectionDiagnosisPanel({
           ))}
         </ol>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-muted-foreground">
-        {diagnosis.facts.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt>{label}</dt>
-            <dd className="break-all text-foreground select-text">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <SettingsFoldedText summary={gt`Details`}>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-muted-foreground">
+          {diagnosis.facts.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt>{label}</dt>
+              <dd className="break-all text-foreground select-text">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </SettingsFoldedText>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" onClick={onRetry}>
           <T>Retry now</T>

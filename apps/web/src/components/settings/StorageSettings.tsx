@@ -717,7 +717,6 @@ export function WorktreeCleanupSection() {
             />
             <SettingsRow
               title={gt`Delete inactive worktrees`}
-              wide
               status={ruleStatus("worktreeAfterDays")}
               description={gt`When their threads have been inactive for a while. Branches and conversations stay.`}
               serverScoped={!isProjectScope}
@@ -743,7 +742,6 @@ export function WorktreeCleanupSection() {
                 ) && (
                   <SettingsRow
                     title={gt`Delete settled worktrees`}
-                    wide
                     status={[
                       ruleStatus("worktreeSettledAfterDays"),
                       environments.length > connectedEnvironments.length
@@ -862,7 +860,6 @@ export function StorageCleanupSections() {
         <AnimatedHeight>
           <SettingsRow
             title={gt`Delete old rotated logs`}
-            wide
             status={logsStatus}
             description={gt`When they have not been written for a while. Current logs stay.`}
             serverScoped

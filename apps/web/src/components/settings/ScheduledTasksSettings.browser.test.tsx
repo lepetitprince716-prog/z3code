@@ -304,6 +304,33 @@ describe("ScheduledTasksSettings", () => {
     },
   );
 
+  it("says what holds a task back and folds an error it does not know", async () => {
+    setup();
+    const held =
+      "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
+    state.tasks = [
+      { ...task, lastRunStatus: "failed", lastRunError: held },
+      {
+        ...task,
+        id: ScheduledTaskId.make("weekly"),
+        title: "Weekly report",
+        lastRunStatus: "failed",
+        lastRunError: "spawn ENOENT",
+      },
+    ];
+    taskLists.set(
+      environmentId,
+      Atom.make<AsyncResult.AsyncResult<TaskList>>(
+        AsyncResult.success({ tasks: state.tasks, timeZone: "UTC" }),
+      ),
+    );
+    await using _screen = await render(<ScheduledTasksSettings />);
+    await expect.element(page.getByText(held)).toBeVisible();
+    await expect.element(page.getByText("spawn ENOENT")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "The last run failed" }).click();
+    await expect.element(page.getByText("spawn ENOENT")).toBeVisible();
+  });
+
   it("marks the fields that are missing and clears each mark once it is filled in", async () => {
     setupEffortTask();
     await using screen = await render(<ScheduledTasksSettings />);
