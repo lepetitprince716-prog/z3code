@@ -94,10 +94,9 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
       value={selection}
       options={GROUPING_CHOICES.map((value) => ({
         value,
-        label:
-          value === "inherit"
-            ? gt`Default (${{ mode: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }})`
-            : m(PROJECT_GROUPING_MODE_LABELS[value]),
+        ...(value === "inherit"
+          ? { label: gt`Default`, description: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }
+          : { label: m(PROJECT_GROUPING_MODE_LABELS[value]) }),
       }))}
       onChange={(value) => {
         persistClientSettingsUpdate((current) => ({
