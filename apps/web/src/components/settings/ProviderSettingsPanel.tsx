@@ -65,6 +65,7 @@ import { CompactIdleThreadsRow } from "./SettingsPanels";
 import { buildProviderInstanceUpdatePatch } from "./SettingsPanels.logic";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
+import { requestListRowFocus } from "./SettingsListRow";
 import { SettingsFoldedText } from "./SettingsFold";
 import { useLeaveSettingsDetail } from "./SettingsPageHeader";
 import {
@@ -470,6 +471,9 @@ export function EnvironmentProviderSettings({
         return;
       }
       leaveInstance();
+      const index = rows.findIndex((row) => row.instanceId === instanceId);
+      const neighbor = rows[index + 1] ?? rows[index - 1];
+      if (neighbor) requestListRowFocus(neighbor.instanceId);
     },
   );
 
