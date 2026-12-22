@@ -349,7 +349,7 @@ function Verdict({
           <div className="min-w-0 space-y-1">
             <h2 className="text-xl font-semibold text-foreground">
               {healthy
-                ? gt`Everything is working`
+                ? gt`Nothing needs you`
                 : gt`${plural(
                     { count: problems.length },
                     {
