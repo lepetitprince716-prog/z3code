@@ -1174,7 +1174,8 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
     row.isUnassigned && !editor.isDirty ? "" : editor.keyDraft,
     editor.conflictLabels,
   );
-  // The defaults apply where they make sense, so only a changed row spells its condition out.
+  // A default applies where it makes sense, so its row spells the condition out only when nothing
+  // else tells it from another row.
   const [isEditingWhen, setIsEditingWhen] = useState(false);
   const showsWhen =
     isEditingWhen || editor.isDirty || (row.source !== "Default" && !row.isUnassigned);

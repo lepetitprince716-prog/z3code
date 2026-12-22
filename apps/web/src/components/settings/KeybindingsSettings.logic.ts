@@ -64,6 +64,8 @@ export interface KeybindingRow {
   readonly defaultWhen: string;
   /** No other row carries this command's default, so resetting this one brings it back. */
   readonly replacesDefault: boolean;
+  /** A row beside it has the same command or key, and only the condition says when each applies. */
+  readonly differsByCondition: boolean;
   readonly binding: ResolvedKeybindingRule;
   readonly conflicts: ReadonlyArray<string>;
   readonly previewLabels: ReadonlyArray<string>;
@@ -330,6 +332,11 @@ export function groupKeybindingRows(
   });
 }
 
+// Two areas may share a key: "Terminal: Close" and "Right panel: Close" say where each applies.
+function keyWithinArea(binding: ResolvedKeybindingRule, platform: string): string {
+  return `${binding.command.split(".")[0]} ${shortcutConflictKey(binding.shortcut, platform)}`;
+}
+
 export function buildKeybindingRows(
   keybindings: ResolvedKeybindingsConfig,
   platform = navigator.platform,
@@ -356,6 +363,14 @@ export function buildKeybindingRows(
       laterBindings.add(conditionKey);
     }
   }
+  const conditions = new Map<string, Set<string>>();
+  for (const binding of keybindings) {
+    const when = whenAstToExpression(binding.whenAst);
+    if (when === "false") continue;
+    for (const shared of [binding.command, keyWithinArea(binding, platform)]) {
+      conditions.set(shared, (conditions.get(shared) ?? new Set()).add(when));
+    }
+  }
   const rowsById = new Map<string, KeybindingRow>();
   for (const [index, binding] of keybindings.entries()) {
     const defaultBinding = defaultBindingForBinding(binding, keybindings);
@@ -379,6 +394,11 @@ export function buildKeybindingRows(
         !isDefaultBound(
           defaultBinding,
           keybindings.filter((other) => other !== binding),
+        ),
+      differsByCondition:
+        when !== "false" &&
+        [binding.command, keyWithinArea(binding, platform)].some(
+          (shared) => conditions.get(shared)!.size > 1,
         ),
       binding,
       conflicts: [],
