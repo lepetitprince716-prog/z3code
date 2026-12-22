@@ -153,6 +153,12 @@ import {
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold, SettingsFoldedText } from "./SettingsFold";
 import { SettingsListRow } from "./SettingsListRow";
+import {
+  focusAfterRemoving,
+  focusSettingsItem,
+  SETTINGS_ADD_PROPS,
+  settingsItemProps,
+} from "./settingsItemFocus";
 
 const isSigningKeyName = Schema.is(ProviderInstanceEnvironmentVariableName);
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -404,6 +410,8 @@ export function ScheduledTasksSettings(target: {
   const closeEditor = () => {
     setEditor(null);
     if (target.taskId === undefined) return;
+    // A link opened the editor, so no control here is waiting to take focus back.
+    focusSettingsItem(target.taskId);
     void navigate({
       to: "/settings/scheduled-tasks",
       search: ({ taskId: _closed, ...rest }) => rest,
@@ -430,6 +438,7 @@ export function ScheduledTasksSettings(target: {
       size="sm"
       variant="outline"
       aria-label={gt`New task`}
+      {...SETTINGS_ADD_PROPS}
       disabled={!creationEnvironment}
       onClick={createTask}
     >
@@ -817,11 +826,13 @@ function ScheduledTaskRow({
       if (!confirmed) return;
     }
     setBusy(true);
+    const moveFocus = focusAfterRemoving(task.id);
     const result =
       action === "toggle"
         ? await toggle({ environmentId, input: { id: task.id, enabled: !task.enabled } })
         : await remove({ environmentId, input: { id: task.id } });
     setBusy(false);
+    if (action === "delete" && result._tag === "Success") moveFocus();
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add(
         stackedThreadToast({
@@ -853,6 +864,7 @@ function ScheduledTaskRow({
   );
   return (
     <SettingsListRow
+      {...settingsItemProps(task.id)}
       title={task.title}
       dimmed={!task.enabled}
       onOpen={onEdit}

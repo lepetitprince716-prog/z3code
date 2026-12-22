@@ -21,6 +21,7 @@ import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-ti
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
+import { startWorkspaceFocus } from "../../lib/workspaceFocus";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { toastManager } from "../ui/toast";
 
@@ -285,6 +286,35 @@ describe("ScheduledTasksSettings", () => {
         input: { id: task.id },
       }),
     );
+  });
+
+  it("moves focus to the next task after a delete, then to New task", async () => {
+    setup();
+    const weekly = { ...task, id: ScheduledTaskId.make("weekly"), title: "Weekly report" };
+    state.tasks = [task, weekly];
+    const stopFocus = startWorkspaceFocus();
+    using _focus = { [Symbol.dispose]: stopFocus };
+    const screenOf = () => (
+      <div data-workspace-area="settings">
+        <ScheduledTasksSettings />
+        <ConfirmDialogHost />
+      </div>
+    );
+    await using screen = await render(screenOf());
+    const remove = async (title: string, left: ScheduledTask[]) => {
+      state.remove.mockImplementationOnce(() => {
+        state.tasks = left;
+        return Effect.succeed({ id: task.id });
+      });
+      await userEvent.click(screen.getByRole("button", { name: `Actions for ${title}` }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Delete", exact: true }));
+      await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
+    };
+    await remove("Review issues", [weekly]);
+    await expect.element(screen.getByRole("button", { name: "Weekly report" })).toHaveFocus();
+    await screen.rerender(screenOf());
+    await remove("Weekly report", []);
+    await expect.element(screen.getByRole("button", { name: "New task" })).toHaveFocus();
   });
 
   it("says that a run started and leads to its thread, then when it last succeeded", async () => {
