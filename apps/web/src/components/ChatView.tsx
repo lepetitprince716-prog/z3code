@@ -2,6 +2,7 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { YourTurnCard, type ApprovalAnswerHandle } from "./chat/YourTurnCard";
+import { approvalKeyHints } from "./chat/approvalRequest";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -2874,11 +2875,14 @@ export default function ChatView(props: ChatViewProps) {
         routeKind !== "draft" &&
         composerRef.current?.isCaretAtStart() === true &&
         queuedRunsControlRef.current?.editLatest(event.repeat) === true,
-      // A repeat of the key that answered must not reach whatever takes the request's place.
-      "approval.accept": ({ event }) =>
-        event.repeat || approvalAnswerRef.current?.answer("accept") === true,
-      "approval.decline": ({ event }) =>
-        event.repeat || approvalAnswerRef.current?.answer("decline") === true,
+      // The key belongs to the request even when it does not answer now, and a repeat of it must
+      // not reach whatever takes the request's place.
+      "approval.accept": ({ event }) => {
+        if (!event.repeat) approvalAnswerRef.current?.answer("accept");
+      },
+      "approval.decline": ({ event }) => {
+        if (!event.repeat) approvalAnswerRef.current?.answer("decline");
+      },
       "thread.stop": ({ event }) => {
         if (!canInterruptRunningThread) return false;
         if (!event.repeat) void onInterruptStable();
@@ -3750,7 +3754,8 @@ export default function ChatView(props: ChatViewProps) {
                                 requestErrors={requestErrors}
                                 canOperateThread={canOperateThread}
                                 draftDeclines={false}
-                                keyHints={null}
+                                keyHints={approvalKeyHints(keybindings)}
+                                keysApply
                                 answerRef={approvalAnswerRef}
                                 onRespondToApproval={onRespondToApprovalStable}
                                 onOpenThread={onOpenRelatedThreadStable}

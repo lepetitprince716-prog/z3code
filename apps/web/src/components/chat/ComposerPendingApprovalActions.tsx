@@ -37,14 +37,41 @@ export function approvalOptions(
   );
 }
 
-function KeyHint({ label }: { label: string | null }) {
-  return label === null ? null : (
-    <span
-      aria-hidden
-      data-key-hint
-      className="font-normal text-2xs tabular-nums pointer-coarse:hidden"
-    >
-      {label}
+function AnswerLabel({
+  label,
+  keyHint,
+  keysApply,
+}: {
+  label: string;
+  keyHint: string | null;
+  keysApply: boolean;
+}) {
+  const hint =
+    keyHint === null ? null : (
+      <span aria-hidden className="font-normal text-2xs tabular-nums">
+        {keyHint}
+      </span>
+    );
+  return (
+    <span className="grid min-w-0 justify-items-center">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0">{label}</span>
+        {keysApply && hint ? (
+          <span data-key-hint className="flex pointer-coarse:hidden">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      {/* Keeps the hint's room, so typing never moves one answer to where another was. */}
+      {hint && !keysApply ? (
+        <span
+          aria-hidden
+          data-label={label}
+          className="invisible flex h-0 gap-2 before:content-[attr(data-label)] pointer-coarse:hidden"
+        >
+          {hint}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -54,12 +81,15 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   disabled,
   options: providerOptions,
   keyHints,
+  keysApply = true,
   onRespondToApproval,
 }: {
   requestId: RuntimeRequestId;
   disabled: boolean;
   options: ReadonlyArray<ProviderApprovalOption> | undefined;
   keyHints: { readonly accept: string | null; readonly decline: string | null } | null;
+  /** Whether the keys in the hints would answer now. */
+  keysApply?: boolean;
   onRespondToApproval: (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
@@ -88,8 +118,11 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
             onClick={() => respond(option.decision)}
           >
             {option.warning ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : null}
-            <span>{option.label}</span>
-            <KeyHint label={keyHints?.[decision] ?? null} />
+            <AnswerLabel
+              label={option.label}
+              keyHint={keyHints?.[decision] ?? null}
+              keysApply={keysApply}
+            />
           </Button>
         );
         return option.warning ? (

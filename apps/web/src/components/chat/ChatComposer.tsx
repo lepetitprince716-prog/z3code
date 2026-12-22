@@ -288,6 +288,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { YourTurnCard, type ApprovalAnswerHandle } from "./YourTurnCard";
+import { approvalKeyHints } from "./approvalRequest";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
@@ -3456,17 +3457,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
     },
   );
-  const approvalKeyContext = { composerFocus: true, approvalPending: true, composerEmpty: true };
-  const acceptKey = shortcutLabelForCommand(keybindings, "approval.accept", {
-    context: approvalKeyContext,
-  });
-  const declineKey = shortcutLabelForCommand(keybindings, "approval.decline", {
-    context: approvalKeyContext,
-  });
-  const approvalKeyHints =
-    hasMessageToSend || isEditingQueuedMessage || pendingUserInputs.length > 0
-      ? null
-      : { accept: acceptKey, decline: declineKey };
   const yourTurnQuestion = activePendingUserInput
     ? {
         prompt: activePendingUserInput,
@@ -3577,7 +3567,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         requestErrors={requestErrors}
         canOperateThread={canOperateThread}
         draftDeclines={hasMessageToSend && activePendingProgress === null}
-        keyHints={approvalKeyHints}
+        keyHints={pendingUserInputs.length > 0 ? null : approvalKeyHints(keybindings)}
+        keysApply={!hasMessageToSend && !isEditingQueuedMessage && pendingUserInputs.length === 0}
         answerRef={approvalAnswerRef}
         onRespondToApproval={onRespondToApproval}
         onOpenThread={onOpenThread}

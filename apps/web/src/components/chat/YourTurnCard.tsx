@@ -35,8 +35,8 @@ import { ComposerSurface } from "./ComposerSurface";
 import { RequestError, RequestGone, WhyAsked, YourTurnActions, YourTurnItem } from "./YourTurnItem";
 
 export interface ApprovalAnswerHandle {
-  /** False when the open request does not take this answer now. */
-  readonly answer: (decision: "accept" | "decline") => boolean;
+  /** Does nothing while the open request does not take this answer. */
+  readonly answer: (decision: "accept" | "decline") => void;
 }
 
 export interface ApprovalKeyHints {
@@ -56,8 +56,10 @@ interface ApprovalRequestProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly answerRef: Ref<ApprovalAnswerHandle>;
-  /** Null while the keys would not answer, such as with text in the message box. */
+  /** Null when another request has the keys. */
   readonly keyHints: ApprovalKeyHints | null;
+  /** False for as long as the message box needs the keys itself. */
+  readonly keysApply: boolean;
 }
 
 function ApprovalRequest({
@@ -72,6 +74,7 @@ function ApprovalRequest({
   note,
   answerRef,
   keyHints,
+  keysApply,
   onRespond,
 }: ApprovalRequestProps & {
   /** The child conversation that asks; null for this one. */
@@ -94,17 +97,24 @@ function ApprovalRequest({
   const canAnswer = live && canOperate && !responding;
   const detail = approvalDetail(approval, cwd, m);
   const openedAt = useRef(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times the key guard from the frame the request opened in
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times the guard from the frame the request opened in
   useLayoutEffect(() => {
     if (open) openedAt.current = performance.now();
   }, [open]);
+  const keysSince = useRef(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times the keys from the frame they began to answer in, such as after the message box was cleared
+  useLayoutEffect(() => {
+    if (open && keysApply) keysSince.current = performance.now();
+  }, [open, keysApply]);
+  const respond = async (requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => {
+    if (performance.now() - openedAt.current < APPROVAL_KEY_GUARD_MS) return;
+    await onRespond(requestId, decision);
+  };
   useImperativeHandle(open ? answerRef : undefined, () => ({
     answer: (decision) => {
-      if (!canAnswer || performance.now() - openedAt.current < APPROVAL_KEY_GUARD_MS) return false;
-      if (!approvalOptions(approval.options, m).some((option) => option.decision === decision))
-        return false;
-      void onRespond(approval.requestId, decision);
-      return true;
+      if (!canAnswer || performance.now() - keysSince.current < APPROVAL_KEY_GUARD_MS) return;
+      if (approvalOptions(approval.options, m).some((option) => option.decision === decision))
+        void respond(approval.requestId, decision);
     },
   }));
   return (
@@ -135,7 +145,8 @@ function ApprovalRequest({
               disabled={!canAnswer}
               options={approval.options}
               keyHints={keyHints}
-              onRespondToApproval={onRespond}
+              keysApply={keysApply}
+              onRespondToApproval={respond}
             />
           </YourTurnActions>
         ) : (
@@ -229,6 +240,7 @@ export function YourTurnCard({
   canOperateThread,
   draftDeclines,
   keyHints,
+  keysApply,
   answerRef,
   onRespondToApproval,
   onOpenThread,
@@ -246,6 +258,7 @@ export function YourTurnCard({
   /** The message box holds a draft, and sending it declines this conversation's approvals. */
   draftDeclines: boolean;
   keyHints: ApprovalKeyHints | null;
+  keysApply: boolean;
   answerRef: Ref<ApprovalAnswerHandle>;
   onRespondToApproval: ComponentProps<typeof ComposerPendingApprovalActions>["onRespondToApproval"];
   onOpenThread: (threadId: ThreadId, environmentId: EnvironmentId) => void;
@@ -306,6 +319,7 @@ export function YourTurnCard({
             note={draftDeclines ? <T>Sending your message declines this request.</T> : null}
             answerRef={answerRef}
             keyHints={keyHints}
+            keysApply={keysApply}
             onRespond={onRespondToApproval}
           />
         ))}
@@ -317,6 +331,7 @@ export function YourTurnCard({
             {...itemState(childApprovalKey(entry))}
             answerRef={answerRef}
             keyHints={keyHints}
+            keysApply={keysApply}
           />
         ))}
       </div>

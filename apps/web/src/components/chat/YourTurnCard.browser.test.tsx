@@ -8,10 +8,14 @@ import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import { heldClock } from "../../../test/heldClock";
 import { render } from "../../../test/render";
 import type { PendingApproval } from "../../session-logic";
 
-const state = vi.hoisted(() => ({ respond: vi.fn(), approvalsAtom: null as unknown }));
+const state = vi.hoisted(() => ({
+  respond: vi.fn(),
+  approvalsAtom: null as unknown,
+}));
 
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.respond }));
@@ -22,6 +26,7 @@ vi.mock("../../state/threads", () => ({
 // Its Markdown reaches for the app's whole state; questions have their own tests.
 vi.mock("./ComposerPendingUserInputPanel", () => ({ ComposerPendingUserInputPanel: () => null }));
 
+import { APPROVAL_KEY_GUARD_MS } from "./approvalRequest";
 import { YourTurnCard } from "./YourTurnCard";
 
 type CardProps = ComponentProps<typeof YourTurnCard>;
@@ -55,6 +60,7 @@ function setup(children: ReadonlyArray<ChildThreadApproval> = []) {
       canOperateThread
       draftDeclines={false}
       keyHints={null}
+      keysApply={false}
       answerRef={null}
       onRespondToApproval={onRespondToApproval}
       onOpenThread={onOpenThread}
@@ -67,6 +73,7 @@ function setup(children: ReadonlyArray<ChildThreadApproval> = []) {
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 it("answers a child conversation's approval, shows a failed decision and clears it on retry", async () => {
+  using clock = heldClock();
   const { card, onOpenThread } = setup([
     { thread: child, title: "Compile task", approval: approval("approval", "Run compiler") },
   ]);
@@ -79,6 +86,7 @@ it("answers a child conversation's approval, shows a failed decision and clears 
     .toHaveTextContent("Approval needed from Compile task");
   await button("Compile task").click();
   expect(onOpenThread).toHaveBeenCalledWith(child.threadId, child.environmentId);
+  clock.skip(APPROVAL_KEY_GUARD_MS);
   await button("Approve").click();
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Child environment offline");
   await button("Approve").click();
@@ -140,6 +148,7 @@ it("shows an approval's characters that a screen would not draw, and the beginni
 });
 
 it("opens one request at a time and answers each with its own options", async () => {
+  using clock = heldClock();
   const { card, onRespondToApproval } = setup();
   const command = approval("command-approval", `printf '${"long-command ".repeat(80)}'`, {
     reason: "Needs permission to run the command",
@@ -173,6 +182,7 @@ it("opens one request at a time and answers each with its own options", async ()
   await expect.element(page.getByText(/an ask rule in the agent's own settings/)).toBeVisible();
   await button("Why am I being asked this?").click();
 
+  clock.skip(APPROVAL_KEY_GUARD_MS);
   await button("More approval options").click();
   await expect
     .element(page.getByRole("menuitem", { name: "Decline and stop", exact: true }))
@@ -186,7 +196,10 @@ it("opens one request at a time and answers each with its own options", async ()
 
   await appGroup.getByRole("button", { expanded: false }).click();
   await expect.element(page.getByText("Safari", { exact: true })).toBeVisible();
+  // The row that was pressed is gone, so the request it opened has the keyboard.
+  expect(appGroup.element().contains(document.activeElement)).toBe(true);
   await expect.element(button("Approve")).not.toBeInTheDocument();
+  clock.skip(APPROVAL_KEY_GUARD_MS);
   await button("More approval options").click();
   await page.getByRole("menuitem", { name: "Always allow Safari" }).click();
   expect(onRespondToApproval).toHaveBeenLastCalledWith(app.requestId, "acceptAlways");
@@ -198,6 +211,39 @@ it("opens one request at a time and answers each with its own options", async ()
   // The open one is settled elsewhere: the next takes its place.
   await screen.rerender(card({ approvals: [command] }));
   await expect.element(button("Approve")).toBeVisible();
+});
+
+it("takes a second click for the request that was there, not for the one that took its place", async () => {
+  using clock = heldClock();
+  const { card, onRespondToApproval } = setup();
+  const [first, second] = [approval("first", "vp test"), approval("second", "git push")];
+  await using screen = await render(card({ approvals: [first, second] }));
+  clock.skip(APPROVAL_KEY_GUARD_MS);
+  await button("Approve").click();
+  clock.hold();
+  await screen.rerender(card({ approvals: [second] }));
+  await button("Approve").click();
+  expect(onRespondToApproval.mock.calls).toEqual([[first.requestId, "accept"]]);
+
+  clock.skip(APPROVAL_KEY_GUARD_MS);
+  await button("Approve").click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(second.requestId, "accept");
+});
+
+it("keeps an answer where it was when its key no longer applies", async () => {
+  const { card } = setup();
+  const keyHints = { accept: "Ctrl+Enter", decline: "Ctrl+Backspace" };
+  const approvals = [approval("command", "vp test")];
+  await using screen = await render(card({ approvals, keyHints, keysApply: true }));
+  const place = (name: string) => {
+    const { left, right } = button(name).element().getBoundingClientRect();
+    return { left, right };
+  };
+  await expect.element(page.getByText("Ctrl+Enter")).toBeVisible();
+  const before = [place("Decline"), place("Approve")];
+  await screen.rerender(card({ approvals, keyHints, keysApply: false }));
+  await expect.element(page.getByText("Ctrl+Enter")).not.toBeVisible();
+  expect([place("Decline"), place("Approve")]).toEqual(before);
 });
 
 it("disables the answers it cannot send and says why", async () => {

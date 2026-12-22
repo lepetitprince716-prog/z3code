@@ -30,6 +30,7 @@ import {
   type FakeDriver,
   type FakeThread,
 } from "../../../test/fakeEnvironment";
+import { heldClock } from "../../../test/heldClock";
 import { act, render } from "../../../test/render";
 
 const composer = vi.hoisted(() => ({ renders: 0 }));
@@ -212,9 +213,7 @@ it("approves and declines from the keyboard while the message box is empty", asy
     "git push origin main",
   ]);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  const now = performance.now.bind(performance);
-  let skipped = 0;
-  using _clock = vi.spyOn(performance, "now").mockImplementation(() => now() + skipped);
+  using clock = heldClock();
   await using _app = await openThread(thread);
   await act(() => pushThreadShell(thread, { status: "running", activeRunId: live.id }));
   await expect.element(page.getByText("Run this command?").first()).toBeVisible();
@@ -222,21 +221,29 @@ it("approves and declines from the keyboard while the message box is empty", asy
   await userEvent.click(page.getByTestId("composer-editor"));
 
   // A key pressed as the request opens was meant for something else.
-  skipped += 600;
+  clock.skip(600);
   await userEvent.keyboard("wait");
   await expect.element(page.getByText("Sending your message declines this request.")).toBeVisible();
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  clock.hold();
   await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
+  // The press after the one that emptied the box was meant for the box as well. It belongs to
+  // the request all the same, so it does not start a new line in there.
+  await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
   expect(decisions()).toEqual([]);
+  expect(page.getByTestId("composer-editor").element().querySelectorAll("p")).toHaveLength(1);
 
+  clock.skip(600);
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   await vi.waitFor(() => expect(decisions()).toEqual([[requests[0], "accept"]]));
 
+  clock.hold();
   await page.getByRole("button", { expanded: false, name: /git push/ }).click();
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   expect(decisions()).toHaveLength(1);
-  skipped += 600;
+  clock.skip(600);
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   await vi.waitFor(() =>
     expect(decisions()).toEqual([
