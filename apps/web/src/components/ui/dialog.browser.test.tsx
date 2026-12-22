@@ -5,6 +5,25 @@ import { requestConfirmDialog, resetConfirmDialogForTests } from "~/confirmDialo
 import { act, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
+it("names the action on the button that confirms", async () => {
+  resetConfirmDialogForTests();
+  await using _screen = await render(<ConfirmDialogHost />);
+  let confirmation: Promise<boolean> | undefined;
+  await act(() => {
+    confirmation = requestConfirmDialog("Delete the project?", {
+      variant: "destructive",
+      confirmLabel: "Delete",
+    });
+  });
+  await expect
+    .element(page.getByRole("button", { name: "Confirm", exact: true }))
+    .not.toBeInTheDocument();
+  await userEvent.keyboard("{Tab}");
+  await expect.element(page.getByRole("button", { name: "Delete", exact: true })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect(confirmation).resolves.toBe(true);
+});
+
 describe("dialog initial focus", () => {
   it.each([
     {

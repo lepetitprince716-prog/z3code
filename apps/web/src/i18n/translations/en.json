@@ -3711,8 +3711,8 @@
   "6443f220f6574402": ["Preview ", ["path"]],
   "32fc3d65c651252d": "Confirm action",
   "ba27d9c3929e12cb": "This action requires your confirmation.",
-  "d15d4ce9981708e9": "Cancel",
   "e74139c17fab1fa1": "Confirm",
+  "d15d4ce9981708e9": "Cancel",
   "e1406cb6c1428090": "Choose a valid date and time in the future.",
   "578d93cf12c118e9": "Enter a positive duration.",
   "a7e9f255bcf28417": "Schedule type",
@@ -4433,6 +4433,8 @@
   "81d9bc25046a1645": "Setting saved on some workstations",
   "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Open in side panel",
+  "d321bbad47197523": "Archive",
+  "d63271c7d563fbea": "Delete",
   "73a5d7d37a9886ae": "Thread actions unavailable",
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "041b972fa4bc5ad7": "Can't archive while the agent is working.",
@@ -4447,6 +4449,7 @@
   "4f7701eb7ef07792": "Couldn't undo archive",
   "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
   "82c8341b89d7abbf": "Delete the worktree too?",
+  "0eba8eab6c85aa02": "Delete worktree",
   "0ee960d023f87dd9": "This connection can no longer remove worktrees.",
   "6f944364b7c13eb5": "Couldn't delete worktree",
   "3599d3336a5a308f": "Worktree deleted, but Git status refresh failed",
@@ -4454,6 +4457,7 @@
   "397b79de870fa784": "Pinned 1 thread",
   "217a1f13325833fa": "Couldn't undo unpin",
   "80a947abf9d313f5": "Couldn't undo settle",
+  "9c80850758255257": "Unpin",
   "54604e3f4e62f601": ["Unpin group \"", ["name"], "\"?"],
   "a7c968e6e1d16e87": "This will move the group's threads out of your pinned section.",
   "5cb7aa19191dca27": "Unpin this thread?",
@@ -4533,6 +4537,7 @@
     ["labels"],
     "."
   ],
+  "31c38e1a1178be2c": "Close",
   "aab8bd5f084d7e7c": [["terminalLabel"], " line ", ["lineStart"]],
   "962483046611ce1f": [["terminalLabel"], " lines ", ["lineStart"], "-", ["lineEnd"]],
   "d3d4906c67de01ee": "File Explorer",
@@ -6226,6 +6231,7 @@
     " from the message?\nIt is referenced in your text; removing it also removes every reference."
   ],
   "4d88bf4222a02fd6": "Remove this image from the message?\nIt is referenced in your text; removing it also removes every reference.",
+  "4b9667152cc9392b": "Remove",
   "7761fa9716fb211b": "Pasted text is too large for this message",
   "9b670a4e1fb62e4a": "Remove some text or an attachment, then paste again.",
   "76818662686601b1": "Pasted text is too large to attach",
@@ -6927,6 +6933,7 @@
   "0b19e2c6b3bf3879": "ACP session already imported",
   "8b907a8dee6e5650": "Couldn't import ACP session",
   "3b5a98c310e98fb9": ["Permanently delete ACP session \"", ["session"], "\"?"],
+  "c6ab5df45811c818": "Delete",
   "c433a5ac190f9f91": "Couldn't delete ACP session",
   "a204ec8ce618c970": "Conversations in this agent",
   "482235185437e9c5": "Import one to go on with it as a z3code thread.",
@@ -6937,7 +6944,6 @@
   "d76b0cdb99764c73": "Importing",
   "d732f806391636c1": "Import",
   "fb985d2dcf1206af": "Deleting",
-  "c6ab5df45811c818": "Delete",
   "d39f4427827563b3": "Load more",
   "43211ae191e28626": "Couldn't allow this address on the workstation serving this page.",
   "cefac9cde6cb82dd": "Couldn't add the workstation.",
@@ -7054,7 +7060,6 @@
   "23b9335e655cc1be": "Unarchive",
   "da15b6249d6f5e8c": ["Unarchive ", ["title"]],
   "017d9ce438b96ce0": "Couldn't unarchive the thread",
-  "d63271c7d563fbea": "Delete",
   "a71dbfe78544267d": ["Delete ", ["title"]],
   "451887a2feeadd70": "Couldn't delete the thread",
   "f57123e2731cfb3e": ["Archived ", ["time"]],
@@ -7207,15 +7212,16 @@
     ["environment"],
     "? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved."
   ],
-  "bba71decef3089b7": [
-    "Forget ",
+  "c0aa1afe30eb2e4c": [
+    "Remove ",
     ["environment"],
-    " and its cached threads on this device? It is offline, so you'll need to revoke this device's sign-in on that workstation."
+    " and its cached threads from this device? It is offline, so you'll need to revoke this device's sign-in on that workstation."
   ],
-  "e3f22578d47a3236": [
+  "126c8aaf4907fbdd": "Remove",
+  "3bf9c1149a3a4b9a": [
     "Couldn't confirm that the sign-in ended on ",
     ["environment"],
-    ". Forget it here anyway? You can revoke it on that workstation."
+    ". Remove it here anyway? You can revoke it on that workstation."
   ],
   "9556cab140e3027b": "Other devices can connect to this workstation.",
   "1f0d7a65bea3554f": "Not known.",
@@ -7407,7 +7413,9 @@
     ["title"],
     "”? Work in progress ends. The conversation stays, and your next message starts the agent again."
   ],
+  "dda8483396df8afc": "Stop",
   "01867221ee3f2b15": ["Force stop ", ["name"], "? It ends at once and cannot save its work."],
+  "59e5d2811cc6d5c8": "Force stop",
   "260cc9266b0ca438": "The process already ended",
   "311da8a79477a8cf": [
     [
@@ -7450,6 +7458,7 @@
   "9eb4c2de6252d332": "Icon",
   "95634e58e3d06733": ["Remove ", ["route"], " route?"],
   "3403172ce10beda5": ["Remove ", ["route"], " route?\n", ["address"]],
+  "f3350a69cb77b731": "Remove",
   "f6ca7519bcf03787": [["route"], ", position ", ["position"], " of ", ["count"]],
   "e1ce43ab28e3573a": "Press Space to pick up a route, the arrow keys to move it, and Space to drop it. Escape cancels.",
   "2f45714dd2e114a0": ["Routes to ", ["environment"], ", preferred first"],
@@ -8374,6 +8383,7 @@
   "cd9fdea9718f5748": "Couldn't rename project",
   "89c7af064d3d9e3e": "Couldn't update project icon",
   "4bd0300acbb1841c": "Couldn't remove project",
+  "0325cfcb0fe86647": "Remove",
   "37b2a03492ad1f99": ["Couldn't remove \"", ["title"], "\""],
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
   "4e7cdd98c9610cee": "Remove",
@@ -8618,8 +8628,10 @@
   "c8780da3c10a8700": "Couldn't update provider instance",
   "7355d496dbd240a2": "This workstation does not support this setting. Update z3code on it.",
   "169deb753849aaea": ["Remove the ", ["provider"], " provider instance?"],
+  "81641ed0b859c69a": "Remove",
   "ad2be59c427d9368": "Couldn't delete provider instance",
   "589d377cc1945adc": ["Reset the ", ["provider"], " provider to its defaults?"],
+  "ca609cfd1d8252aa": "Reset",
   "a8c47158ab868bc5": "It will also be turned off.",
   "2d18a407d27a6d71": "Couldn't reset provider instance",
   "7e711a0ac38e9d8c": "Refresh provider status",
@@ -8786,6 +8798,7 @@
   "cb7082b43eca91e3": "Loading scheduled tasks…",
   "5c31830a0107114a": ["Delete \"", ["title"], "\"?"],
   "916cac37cfe13e64": "This cannot be undone.",
+  "09de686bc7327f51": "Delete",
   "cc04c6d861dbdbda": "Couldn't update scheduled task",
   "93efe2d31392f93f": "Paused",
   "1c4e8f979f5fe1f0": "Listening",
@@ -8813,6 +8826,7 @@
   ],
   "409dd3970272fe1c": "Rotate this webhook URL?",
   "253f6d9237b130af": "The current URL stops working.",
+  "0e518931a3263996": "Rotate",
   "b8e05df72428d5ee": "Rotate this webhook URL? The current URL stops working.",
   "01433749b1d2068c": "Couldn't rotate webhook URL",
   "983199e7de9c8875": "Webhook URL",
@@ -9112,6 +9126,7 @@
   "80689a0dc7d82e6c": "Thread title instructions",
   "3536e53c8aeccfaa": "Restore default settings?",
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
+  "abeb11d6e3ff16ba": "Restore",
   "693e25febbc90fad": "Couldn't restore theme settings",
   "6fe6f36c8f891637": "Days of inactivity before auto-settle",
   "b35f3e01cce70c76": "Reset",

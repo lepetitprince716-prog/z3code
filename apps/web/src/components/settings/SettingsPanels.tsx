@@ -291,7 +291,10 @@ export function useSettingsRestore(onRestored?: () => void) {
         gt`Restore default settings?`,
         gt`This will reset: ${{ settings: changedSettingLabels.join(", ") }}.`,
       ].join("\n"),
-      { variant: "destructive" },
+      {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, restores the default settings" })`Restore`,
+      },
     );
     if (!confirmed) return;
 

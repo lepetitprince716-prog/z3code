@@ -353,7 +353,10 @@ function ProjectDetail({
       resolveMessage,
     );
     const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+      api.dialogs.confirm(confirmationMessage, {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, removes a project" })`Remove`,
+      }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;
     if (checkProjectAccess(members, gt`Couldn't remove project`)) return;

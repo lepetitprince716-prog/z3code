@@ -415,8 +415,11 @@ function ConnectionsSettingsContent({
     const confirmed = await requestConfirmDialog(
       connected
         ? gt`Remove ${{ environment: environment.label }}? This ends the pairing and clears cached threads on this device. Switch it off instead to keep it saved.`
-        : gt`Forget ${{ environment: environment.label }} and its cached threads on this device? It is offline, so you'll need to revoke this device's sign-in on that workstation.`,
-      { variant: "destructive" },
+        : gt`Remove ${{ environment: environment.label }} and its cached threads from this device? It is offline, so you'll need to revoke this device's sign-in on that workstation.`,
+      {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, removes a workstation" })`Remove`,
+      },
     );
     if (!confirmed) return;
     if (connected) {
@@ -424,8 +427,11 @@ function ConnectionsSettingsContent({
       if (ended._tag === "Failure") {
         if (isAtomCommandInterrupted(ended)) return;
         const forget = await requestConfirmDialog(
-          gt`Couldn't confirm that the sign-in ended on ${{ environment: environment.label }}. Forget it here anyway? You can revoke it on that workstation.`,
-          { variant: "destructive" },
+          gt`Couldn't confirm that the sign-in ended on ${{ environment: environment.label }}. Remove it here anyway? You can revoke it on that workstation.`,
+          {
+            variant: "destructive",
+            confirmLabel: gt({ context: "verb, removes a workstation" })`Remove`,
+          },
         );
         if (!forget) return;
       }
