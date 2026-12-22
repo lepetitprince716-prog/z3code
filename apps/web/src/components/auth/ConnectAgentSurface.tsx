@@ -204,12 +204,11 @@ export function ConnectAgentSurface() {
       <StandalonePage>
         <StandalonePageHeader
           title={gt`This sign-in cannot continue`}
-          description={
-            <>
-              {loaded.message} <T>Close this page and start the sign-in again from your agent.</T>
-            </>
-          }
+          description={gt`Close this page and start the sign-in again from your agent.`}
         />
+        <p className="mt-3 text-xs [overflow-wrap:anywhere] text-secondary-label">
+          {loaded.message}
+        </p>
       </StandalonePage>
     );
   }

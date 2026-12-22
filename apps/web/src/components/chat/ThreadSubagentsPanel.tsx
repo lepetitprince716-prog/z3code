@@ -733,7 +733,7 @@ function SubagentRowItem(props: {
                   {ctx.stoppingId === stopKey ? (
                     <Spinner size="xs" />
                   ) : (
-                    <SquareIcon aria-hidden className="size-3 fill-current text-destructive" />
+                    <SquareIcon aria-hidden className="size-3 fill-current" />
                   )}
                 </RowActionButton>
               ) : null}

@@ -257,7 +257,11 @@ export function WelcomePage({
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+        <div
+          data-workspace-focus-default
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both outline-none!"
+        >
           <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6 sm:pt-16">
             <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} />
             <AgentsSection
@@ -1423,9 +1427,10 @@ function useImportSourcesLabel(environmentId: EnvironmentId) {
   );
   return {
     count: sources.length,
-    label: new Intl.ListFormat(useLocale(), { type: "conjunction" }).format(
-      sources.map((source) => IMPORT_SOURCE_NAMES[source]),
-    ),
+    // Chinese joins the names without the spaces its text has around Latin words.
+    label: new Intl.ListFormat(useLocale(), { type: "conjunction" })
+      .format(sources.map((source) => IMPORT_SOURCE_NAMES[source]))
+      .replace(/([A-Za-z])和(?=[A-Za-z])/g, "$1 和 "),
   };
 }
 

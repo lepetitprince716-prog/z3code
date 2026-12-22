@@ -4548,6 +4548,7 @@
   "3a3b74e78a9cdfbb": "Checking the sign-in request",
   "76496a1871d1e0ca": "This takes a moment.",
   "9b8d730a3582217a": "This sign-in cannot continue",
+  "f3232d0fa98c4014": "Close this page and start the sign-in again from your agent.",
   "3f4fbbcf677e2848": ["Connect ", ["app"]],
   "ed82e4ef49cd7cef": [["host"], ", on the computer that opened this page"],
   "b814523761182a8c": [["host"], ". Whoever runs it gets this access."],
@@ -4556,7 +4557,6 @@
   "64a47e3d433dc74c": "Denying…",
   "1b724aa461039271": "Deny",
   "fc05a3512bf05489": "Checking…",
-  "1017e5f07acb58b8": "Close this page and start the sign-in again from your agent.",
   "53da142d3f26d215": [
     "An app that calls itself ",
     {
