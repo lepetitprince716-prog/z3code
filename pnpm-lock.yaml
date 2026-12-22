@@ -318,7 +318,7 @@ patchedDependencies:
   micromark-extension-gfm-table@2.1.1: 9ad23a530e45d9f83cba1da8654fe16d5af8b59d5c73d5c7a7c91fd25b9be1d8
   micromark-extension-llm-math@3.1.0: bd1903a22f742aad86fdf789b3eeb54e95af74c382dec168a47bbb460c512a6b
   micromark@4.0.2: cb79edde7eca83bbcaaafb6ceb7b044b81b987314cde4910823b15257ecada67
-  node-pty@1.2.0-beta.15: ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30
+  node-pty@1.2.0-beta.15: c1117707f0ad4623f18edcb575e54a9fc749402201627316ee5f3dacf2afe2f3
 
 importers:
 
@@ -395,7 +395,7 @@ importers:
         version: 3.3.1
       node-pty:
         specifier: 1.2.0-beta.15
-        version: 1.2.0-beta.15(patch_hash=ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30)
+        version: 1.2.0-beta.15(patch_hash=c1117707f0ad4623f18edcb575e54a9fc749402201627316ee5f3dacf2afe2f3)
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
@@ -9656,7 +9656,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-pty@1.2.0-beta.15(patch_hash=ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30):
+  node-pty@1.2.0-beta.15(patch_hash=c1117707f0ad4623f18edcb575e54a9fc749402201627316ee5f3dacf2afe2f3):
     dependencies:
       node-addon-api: 7.1.1
 

@@ -38,11 +38,12 @@ Build on the machine type that will run the archive: macOS arm64, glibc Linux x6
 pnpm install --frozen-lockfile
 cargo fetch --locked --manifest-path native/resource-monitor/Cargo.toml
 node scripts/package-portable.ts
+node scripts/check-portable.ts
 ```
 
 The [packager](../../scripts/package-portable.ts) builds the client and server, compiles the monitor with Cargo in frozen mode, and checks the staged runtime, native modules, monitor and CLI version. It writes a `.tar.gz` and a matching `.sha256` to `build/portable/` or the directory passed to `--output`. The archive includes Node, not Git or agent CLIs.
 
-Before distributing a build, verify the checksum, extract it outside the checkout and run the launcher with `--version`. Start it with a fresh `--base-dir` and pair a browser. Try a turn, stop with Ctrl+C and check that the thread reopens after a restart. Only distribute archives checked on their target platform.
+[check-portable.ts](../../scripts/check-portable.ts) verifies the checksum, extracts the archive outside the checkout and uses it with an empty home: file search, a terminal, pairing, a turn with the replay provider, and the same thread after a restart. The [Package workflow](../../.github/workflows/package.yml) runs both scripts for Linux x64 and Windows x64 on version tags and on request. Before distributing a build, also open it in a browser. Only distribute archives checked on their target platform.
 
 ## Checks
 
