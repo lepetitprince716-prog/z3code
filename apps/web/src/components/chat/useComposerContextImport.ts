@@ -89,7 +89,6 @@ async function downloadAttachmentBlob(url: string): Promise<Blob | null> {
 export function useComposerContextImport(input: {
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
-  readonly activeThread: ChatComposerProps["activeThread"];
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
   readonly composerDraftTarget: ChatComposerProps["composerDraftTarget"];
   readonly attachmentDraftTarget: ChatComposerProps["composerDraftTarget"];
@@ -108,7 +107,6 @@ export function useComposerContextImport(input: {
   const {
     environmentId,
     linkedEnvironments,
-    activeThread,
     activeThreadId,
     composerDraftTarget,
     attachmentDraftTarget,
@@ -382,7 +380,7 @@ export function useComposerContextImport(input: {
       const conflicts = existing !== undefined;
       switch (record.kind) {
         case "terminal": {
-          const threadId = activeThread?.id ?? activeThreadId;
+          const threadId = activeThreadId;
           if (!threadId) break;
           const imported = terminalContextDraftFromRecord(record, threadId);
           const draft = conflicts ? { ...imported, id: randomUUID() } : imported;

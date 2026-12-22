@@ -1,0 +1,152 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { EventId, NodeId, type OrchestrationV2TurnItem, TurnItemId } from "@t3tools/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import { memo, Profiler } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { AppRoot } from "~/AppRoot";
+// The first transform of the lazily loaded chat view is slow; here it stays out of the timeouts.
+import "~/components/ChatView";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { getRouter } from "~/router";
+import {
+  ENVIRONMENT_ID,
+  installFakeEnvironment,
+  pushThreadItem,
+  pushThreadShell,
+  threadWithHistory,
+  type FakeDriver,
+  type FakeThread,
+} from "../../../test/fakeEnvironment";
+import { act, render } from "../../../test/render";
+
+const composer = vi.hoisted(() => ({ renders: 0 }));
+
+// Counts commits inside the composer. The wrapper compares props as the composer's own memo
+// does, so a changed prop counts and a render of the chat view around it does not.
+vi.mock(import("./ChatComposer"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const ChatComposer = memo(function CountedComposer(props) {
+    return (
+      <Profiler id="composer" onRender={() => (composer.renders += 1)}>
+        <actual.ChatComposer {...props} />
+      </Profiler>
+    );
+  }) as typeof actual.ChatComposer;
+  return { ...actual, ChatComposer };
+});
+
+// The socket is the only fake layer.
+vi.mock(
+  "../../../../../packages/client-runtime/src/connection/driver.ts",
+  async (importOriginal) => {
+    const [actual, { fakeDriver }, Layer] = await Promise.all([
+      importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+      import("../../../test/fakeEnvironment"),
+      import("effect/Layer"),
+    ]);
+    return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+  },
+);
+
+const at = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 2, 17, 19, 13, second));
+
+/** A thread whose second turn is running and has started to answer. */
+function runningThread(name: string) {
+  const history = threadWithHistory(name, 2);
+  const live = history.runs[1]!;
+  const reply = history.items.at(-1)!;
+  if (reply.type !== "assistant_message") throw new Error("The fixture ends with a reply");
+  const thread: FakeThread = {
+    ...history,
+    runs: [history.runs[0]!, { ...live, status: "running", completedAt: null }],
+    items: [
+      ...history.items.slice(0, -1),
+      { ...reply, text: "Reading", streaming: true, status: "running", completedAt: null },
+    ],
+  };
+  return { thread, live, reply };
+}
+
+async function openThread(thread: FakeThread) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  // AppRoot brings its own router.
+  return render(<AppRoot router={router} />, { router: false });
+}
+
+it("does not re-render while a turn streams its reply and its steps", async () => {
+  const { thread, live, reply } = runningThread("streaming-composer");
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openThread(thread);
+  const shell = { status: "running", activeRunId: live.id } as const;
+  await act(() => pushThreadShell(thread, shell));
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("a follow-up");
+  await expect.element(page.getByRole("button", { name: "Steer message" })).toBeVisible();
+  const settled = composer.renders;
+
+  let text = "Reading";
+  const append = (chunk: string) => {
+    pushThreadItem(thread.id, (sequence) => ({
+      kind: "text-delta",
+      sequence,
+      target: "turn-item",
+      id: reply.id,
+      offset: text.length,
+      chunk,
+      occurredAt: at(1),
+      updatedAt: at(1),
+    }));
+    text += chunk;
+  };
+  await act(() => append(" the exporter"));
+  await expect.element(page.getByText("Reading the exporter")).toBeVisible();
+  await act(() => append(" and its test"));
+  await expect.element(page.getByText("Reading the exporter and its test")).toBeVisible();
+
+  const command = {
+    ...reply,
+    id: TurnItemId.make("streaming-composer-command"),
+    ordinal: 9,
+    startedAt: at(2),
+    updatedAt: at(2),
+    type: "command_execution",
+    status: "running",
+    completedAt: null,
+    input: "vp test export",
+  } satisfies OrchestrationV2TurnItem;
+  const step = (payload: OrchestrationV2TurnItem) =>
+    pushThreadItem(thread.id, (sequence) => ({
+      kind: "event",
+      sequence,
+      event: {
+        id: EventId.make(`event-${sequence}`),
+        threadId: thread.id,
+        runId: live.id,
+        nodeId: NodeId.make("node-streaming-composer"),
+        occurredAt: at(2),
+        type: "turn-item.updated",
+        payload,
+      },
+    }));
+  await act(() => step(command));
+  await act(() => step({ ...command, status: "completed", completedAt: at(3), updatedAt: at(3) }));
+  await act(() =>
+    pushThreadShell(thread, {
+      ...shell,
+      itemCount: thread.items.length + 1,
+      updatedAt: at(3),
+    }),
+  );
+  expect(composer.renders).toBe(settled);
+});

@@ -21,6 +21,7 @@ import {
   deriveThreadPendingBackgroundTasks,
   presentThreadShellFromProjection,
 } from "./ChatView.logic";
+import { promptSuggestionRunId } from "./chat/usePromptSuggestion";
 import { useComposerSelection } from "./chat/useComposerSelection";
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
@@ -1684,6 +1685,7 @@ export default function ChatView(props: ChatViewProps) {
     entries: timelineEntries,
     renderedRows: serverVisibleTurnItems,
   });
+  const readPromptHistoryStable = useStableCallback(readPromptHistory);
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
@@ -3768,9 +3770,17 @@ export default function ChatView(props: ChatViewProps) {
                                 routeThreadRef={routeThreadRef}
                                 draftId={draftId}
                                 activeThreadId={activeThreadId}
-                                activeThread={activeThread}
-                                activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
-                                readPromptHistory={readPromptHistory}
+                                activeThreadTitle={activeThread?.title ?? null}
+                                activeThreadStarted={threadHasStarted(activeThread)}
+                                activeThreadProviderInstanceId={
+                                  activeThread?.runtime?.providerInstanceId
+                                }
+                                activeRunId={activeThread?.runtime?.activeRunId ?? null}
+                                promptSuggestionRunId={promptSuggestionRunId(
+                                  activeThread?.latestRun,
+                                  serverProjection?.runs ?? EMPTY_RUNS,
+                                )}
+                                readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
                                 }

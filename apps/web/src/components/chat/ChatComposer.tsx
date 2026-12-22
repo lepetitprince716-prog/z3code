@@ -33,6 +33,7 @@ import type {
   ThreadContextRecord,
   EnvironmentContextRecord,
   ResolvedKeybindingsConfig,
+  RunId,
   RuntimeMode,
   RuntimeRequestId,
   ScopedThreadRef,
@@ -75,6 +76,7 @@ import {
 } from "react";
 import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { flushSync } from "react-dom";
+import { useShallow } from "zustand/react/shallow";
 import {
   clampCollapsedComposerCursor,
   type ComposerTrigger,
@@ -91,7 +93,6 @@ import {
 } from "../../composer-logic";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
-import { threadHasStarted } from "../../lib/chatThreadActions";
 import { serializeComposerImages } from "./composerImagePersistence";
 import {
   isInsideCollapsedComposerControls,
@@ -195,7 +196,7 @@ import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
-import type { ComposerContextRecord, OrchestrationV2Run } from "@t3tools/contracts";
+import type { ComposerContextRecord } from "@t3tools/contracts";
 import { threadContextAttachment } from "~/lib/threadContextAttachment";
 import {
   type ComposerCommandItem,
@@ -248,7 +249,7 @@ import { Spinner } from "../ui/spinner";
 import { hasProviderSetup } from "./ProviderStatusBanner";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
-import { isVideoAttachment, type SessionPhase, type Thread } from "../../types";
+import { isVideoAttachment, type SessionPhase } from "../../types";
 import {
   type ComposerPromptHistory,
   type ComposerPromptHistoryPosition,
@@ -398,8 +399,14 @@ export interface ChatComposerProps {
   >;
 
   activeThreadId: ThreadId | null;
-  activeThread: Thread | undefined;
-  activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
+  // The thread's own object changes with every step of a turn, so the composer takes the few
+  // values it reads from it.
+  activeThreadTitle: string | null;
+  activeThreadStarted: boolean;
+  activeThreadProviderInstanceId: ProviderInstanceId | undefined;
+  activeRunId: RunId | null;
+  /** The completed run a suggested prompt may follow; null while there is none. */
+  promptSuggestionRunId: RunId | null;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
@@ -569,8 +576,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsMultipleModels,
     onMultipleModelSelectionsChange: setMultipleModelSelections,
     activeThreadId,
-    activeThread,
-    activeThreadRuns,
+    activeThreadTitle,
+    activeThreadStarted,
+    activeThreadProviderInstanceId,
+    activeRunId,
+    promptSuggestionRunId,
     readPromptHistory,
     forceExpandedOnMobile,
     projectSelectionRequired,
@@ -766,7 +776,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   );
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
-  const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
+  // Uploads of other drafts report progress into the same store.
+  const uploadsByImageId = useAttachmentUploadStore(
+    useShallow((state) =>
+      Object.fromEntries(
+        [...composerImages, ...composerFiles].flatMap(({ id }) => {
+          const upload = state.uploadsByImageId[id];
+          return upload ? [[id, upload] as const] : [];
+        }),
+      ),
+    ),
+  );
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
   const composerContextActions = {
@@ -975,15 +995,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadModelSelection: activeThreadModelSelection,
     projectModelSelection: activeProjectDefaultModelSelection,
     promptInjectionState: getComposerPromptInjectionState(prompt),
-    threadStarted: threadHasStarted(activeThread),
+    threadStarted: activeThreadStarted,
     candidateInstanceIds: [
-      activeThread?.runtime?.providerInstanceId,
+      activeThreadProviderInstanceId,
       activeThreadModelSelection?.instanceId,
       activeProjectDefaultModelSelection?.instanceId,
     ],
     lockedProvider,
     lockedInstanceId:
-      activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
+      activeThreadProviderInstanceId ?? activeThreadModelSelection?.instanceId,
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
@@ -1420,7 +1440,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (records.length === 0) return null;
     const fragment = encodeComposerContextFragment({
       version: 1,
-      source: { environmentId, ...(activeThread ? { threadId: activeThread.id } : {}) },
+      source: { environmentId, ...(activeThreadId ? { threadId: activeThreadId } : {}) },
       records,
     });
     if (fragment) rememberCopiedComposerAttachments(environmentId, copiedFiles);
@@ -1467,7 +1487,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = useComposerContextImport({
     environmentId,
     linkedEnvironments,
-    activeThread,
     activeThreadId,
     composerDraftTarget,
     attachmentDraftTarget,
@@ -2367,8 +2386,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Escape dismisses the suggestion so Tab moves focus again.
   const { suggestion: promptSuggestion, dismiss: dismissPromptSuggestion } = usePromptSuggestion(
     environmentId,
-    activeThread,
-    activeThreadRuns,
+    activeThreadId,
+    promptSuggestionRunId,
   );
   // After /clear the next message starts a fresh session that cannot see what the suggestion refers to.
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
@@ -3258,7 +3277,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         );
       },
       addTerminalContext: (selection: TerminalContextSelection) => {
-        if (!activeThread) return;
+        if (!activeThreadId) return;
         // Answers are plain text, so a terminal excerpt cannot ride along with one. Writing it
         // to the thread draft instead would hide it until the question closes.
         if (activePendingProgress) {
@@ -3274,7 +3293,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const snapshot = readComposerSnapshotStable();
         const context = {
           id: randomUUID(),
-          threadId: activeThread.id,
+          threadId: activeThreadId,
           createdAt: new Date().toISOString(),
           ...selection,
         };
@@ -3358,7 +3377,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
     }),
     [
-      activeThread,
       activeThreadId,
       addComposerAttachments,
       stageComposerAttachments,
@@ -3370,7 +3388,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerDraftTarget,
       composerModelOptions,
       isEditingQueuedMessage,
-      composerCursor,
       activePendingProgress,
       pendingApprovals,
       heldRequestIds,
@@ -3613,7 +3630,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   key={`${environmentId}:${activeThreadId ?? "new"}`}
                   canOperateThread={canOperateThread}
                   canInterrupt={canInterrupt}
-                  runId={activeThread?.runtime?.activeRunId ?? null}
+                  runId={activeRunId}
                   hasSendableContent={hasMessageToSend}
                   isEditingQueuedMessage={isEditingQueuedMessage}
                   onInterrupt={handleInterruptPrimaryActionStable}
@@ -3663,7 +3680,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             <div
               ref={(node) => {
                 setComposerMenuAnchor(node);
-                const stopObserving = observeWrappedPrompt(node);
+                const stopObserving = observeWrappedPrompt(isMobileViewport ? node : null);
                 return () => {
                   setComposerMenuAnchor(null);
                   stopObserving?.();
@@ -3753,8 +3770,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     answeringQuestion={activePendingProgress !== null}
                     // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
-                      activeThread
-                        ? gt`Message ${{ title: activeThread.title }}`
+                      activeThreadTitle !== null
+                        ? gt`Message ${{ title: activeThreadTitle }}`
                         : gt({ context: "noun, label of the message input" })`Message`
                     }
                     suggestionListId={composerSuggestionListId}
@@ -3904,7 +3921,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     pendingAction={pendingPrimaryAction}
                     isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
                     canInterrupt={canInterrupt}
-                    runId={activeThread?.runtime?.activeRunId ?? null}
+                    runId={activeRunId}
                     followUpBehavior={followUpBehavior}
                     canSteer={canSteer}
                     alternateShortcutLabel={alternateSendShortcutLabel}
