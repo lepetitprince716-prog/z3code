@@ -77,11 +77,12 @@ export function InboxEntry({ onActivate, ...props }: EntryProps & { onActivate: 
       data-active={active ? "" : undefined}
       data-settled={settled ? "" : undefined}
       className={cn(
-        "group/entry focus-ring relative shrink-0 rounded-xl transition-colors duration-120 data-active:bg-muted not-data-active:[&_[data-key-hint]]:hidden",
+        "group/entry focus-ring relative shrink-0 rounded-xl transition-colors duration-120 data-active:bg-muted not-data-active:[&_[data-answers]_[data-key-hint]]:hidden not-data-active:[&_[data-question-option]_[data-key-hint]]:invisible",
         settled && "min-h-8",
       )}
       onFocusCapture={(event) => {
         // Activating shows the keys on the answers, which must not move one from under a press.
+        // Options keep the room for theirs.
         const pressed =
           event.target.closest("[data-answers]") && !event.target.matches(":focus-visible");
         if (!settled && !pressed) onActivate();

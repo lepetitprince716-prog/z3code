@@ -23,6 +23,9 @@ export const useInboxStore = create<InboxState>(() => ({
   loaded: false,
 }));
 
+/** The list lies over the page, so the thread behind it takes no keys. */
+export const isInboxPanelOpen = () => useInboxStore.getState().view.kind === "panel";
+
 export const importInbox = () => import("./Inbox");
 
 let loading: Promise<void> | null = null;

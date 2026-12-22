@@ -10,6 +10,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -17,7 +18,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import { act, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 const state = vi.hoisted(() => ({
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
   sidebarRenders: 0,
   pageRenders: 0,
   skippedMs: 0,
+  answeredBehind: vi.fn(),
 }));
 const environmentId = EnvironmentId.make("home");
 interface Details {
@@ -108,9 +110,40 @@ vi.mock(import("../Sidebar"), async () => {
 
 import { AppSidebarLayout } from "../AppSidebarLayout";
 import { APPROVAL_KEY_GUARD_MS } from "../chat/approvalRequest";
-import { closeInbox, loadInbox } from "./inboxStore";
+import { useChatShortcuts } from "../chat/useChatShortcuts";
+import { closeInbox, loadInbox, useInboxStore } from "./inboxStore";
 
-type Kind = "approval" | "question" | "plan";
+type Kind = "approval" | "question" | "questions" | "plan";
+
+/** The open thread has a request of its own, which answers to the same keys. */
+function ThreadBehind() {
+  useChatShortcuts({
+    enabled: true,
+    keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    scriptKeybindings: [],
+    getShortcutContext: () => ({
+      approvalPending: true,
+      composerEmpty: true,
+      composerFocus: false,
+      editableFocus: false,
+      terminalFocus: false,
+      terminalOpen: false,
+      previewFocus: false,
+      isWeb: true,
+      modelPickerOpen: false,
+    }),
+    threadFindActive: false,
+    composerRef: { current: null },
+    branchToolbarRef: { current: null },
+    closeThreadFind: () => {},
+    commands: {
+      "approval.accept": () => state.answeredBehind(),
+      "approval.decline": () => state.answeredBehind(),
+    },
+    fallback: () => undefined,
+  });
+  return <textarea aria-label="Message" className="w-full" />;
+}
 
 const ref = (id: string): ScopedThreadRef => ({ environmentId, threadId: ThreadId.make(id) });
 const createdAt = (minute: number) => `2026-06-20T11:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -124,8 +157,8 @@ function item(id: string, minute: number, kind: Kind): WaitingItem {
     ask:
       kind === "plan"
         ? { kind }
-        : kind === "question"
-          ? { kind, requestId }
+        : kind === "question" || kind === "questions"
+          ? { kind: "question", requestId }
           : { kind, requestId, requestKind: "command" },
     since: createdAt(minute),
     worktreePath: null,
@@ -137,6 +170,7 @@ function item(id: string, minute: number, kind: Kind): WaitingItem {
 function workstation(...kinds: ReadonlyArray<readonly [string, Kind]>) {
   const items = kinds.map(([id, kind], index) => item(id, index, kind));
   const load = (id: string) => {
+    const kind = kinds.find(([entry]) => entry === id)![1];
     const waiting = items.find((entry) => entry.thread.threadId === id)!;
     const requestId = RuntimeRequestId.make(`${id}-request`);
     const base = { requestId, createdAt: waiting.since, responseCapability: "live" as const };
@@ -154,19 +188,22 @@ function workstation(...kinds: ReadonlyArray<readonly [string, Kind]>) {
                 {
                   ...base,
                   dismissible: false,
-                  questions: [
-                    {
-                      id: "keep",
-                      header: "Keep",
-                      question: "Keep builds how long?",
+                  questions: ["keep", ...(kind === "questions" ? ["then"] : [])].map(
+                    (questionId) => ({
+                      id: questionId,
+                      header: questionId,
+                      question:
+                        questionId === "keep" ? "Keep builds how long?" : "What happens then?",
+                      // Long enough that the key beside an option decides where it wraps.
                       options: ["A week", "A month", "Forever"].map((label) => ({
                         label,
-                        description: label,
+                        description:
+                          kind === "questions" ? `${label} ${"of builds ".repeat(6)}` : label,
                       })),
                       multiSelect: false,
                       allowCustomAnswer: false,
-                    },
-                  ],
+                    }),
+                  ),
                 },
               ],
             },
@@ -191,6 +228,7 @@ function workstation(...kinds: ReadonlyArray<readonly [string, Kind]>) {
     appAtomRegistry.set(itemsAtom, []);
     state.respond.mockReset();
     state.open.mockReset();
+    state.answeredBehind.mockReset();
     state.phase = "connected";
     state.denied = false;
   });
@@ -210,7 +248,7 @@ async function open() {
     <RegistryContext value={appAtomRegistry}>
       <AppSidebarLayout>
         <Profiler id="page" onRender={() => (state.pageRenders += 1)}>
-          <textarea aria-label="Message" className="w-full" />
+          <ThreadBehind />
         </Profiler>
       </AppSidebarLayout>
     </RegistryContext>,
@@ -367,4 +405,109 @@ it("closes on the count and on a press outside, and renders neither the thread l
   await userEvent.click(page.getByRole("textbox", { name: "Message" }));
   await expect.element(panel()).not.toBeInTheDocument();
   expect([state.sidebarRenders, state.pageRenders]).toEqual(renders);
+});
+
+it("keeps the keys to itself wherever in the panel the focus is", async () => {
+  using _app = workstation(["one", "approval"], ["two", "approval"], ["three", "approval"]);
+  await using _screen = await open();
+  settleKeys();
+  await userEvent.click(page.getByRole("heading", { name: /^Your turn/ }));
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await expect.element(page.getByText("Approved · run one")).toBeVisible();
+  settleKeys();
+  page.getByRole("button", { name: "Pop out" }).element().focus();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await expect.element(page.getByText("Approved · run two")).toBeVisible();
+  settleKeys();
+  await expect.element(entry("three")).toHaveFocus();
+  await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  await expect.element(page.getByText("Declined · run three")).toBeVisible();
+  expect(state.answeredBehind).not.toHaveBeenCalled();
+  await userEvent.hover(page.getByRole("textbox", { name: "Message" }));
+  await expect.element(panel(), { timeout: 4_000 }).not.toBeInTheDocument();
+  // Closed, the keys are the thread's again.
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  expect(state.answeredBehind).toHaveBeenCalledOnce();
+});
+
+it("keeps the keyboard through a request with two questions", async () => {
+  using _app = workstation(["one", "questions"], ["two", "approval"]);
+  await using _screen = await open();
+  await userEvent.keyboard("1{Enter}");
+  await expect.element(entry("one").getByText("What happens then?")).toBeVisible();
+  await expect.element(entry("one")).toHaveFocus();
+  await userEvent.keyboard("3{Enter}");
+  await vi.waitFor(() => expect(answers()).toEqual([["one", { keep: "A week", then: "Forever" }]]));
+  await expect.element(entry("two")).toHaveFocus();
+});
+
+it("gives the keyboard back to the first entry after a press on the last", async () => {
+  using _app = workstation(["one", "approval"], ["two", "approval"], ["three", "approval"]);
+  await using _screen = await open();
+  await userEvent.click(entry("three").getByRole("button", { name: /^Approve/ }));
+  await expect.element(page.getByText("Approved · run three")).toBeVisible();
+  await expect.element(entry("one")).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(entry("two")).toHaveFocus();
+});
+
+it("moves nothing when a press on an option gives its entry the keyboard", async () => {
+  using _app = workstation(["one", "approval"], ["two", "questions"], ["three", "approval"]);
+  await using _screen = await open();
+  const option = entry("two").getByRole("button", { name: /^Forever/ });
+  const places = () => [option.element().getBoundingClientRect().top, top("three")];
+  const before = places();
+  option.element().focus();
+  await expect.element(entry("two")).toHaveAttribute("data-active");
+  expect(places()).toEqual(before);
+  await userEvent.click(option);
+  await expect.element(option).toHaveAttribute("aria-pressed", "true");
+});
+
+it("lets go of a request whose thread was put away elsewhere, and is then done", async () => {
+  using _app = workstation(["one", "approval"], ["two", "approval"]);
+  await using _screen = await open();
+  await act(() =>
+    appAtomRegistry.update(itemsAtom, (current) =>
+      current.filter((waiting) => waiting.thread.threadId !== "one"),
+    ),
+  );
+  await expect.element(page.getByText("No longer waiting · run one")).toBeVisible();
+  await expect.element(entry("two")).toHaveFocus();
+  {
+    using _timers = fakeTimers();
+    await userEvent.click(entry("two").getByRole("button", { name: /^Approve/ }));
+    const title = page.getByRole("heading", { name: "All done" });
+    await expect.element(title).toBeVisible();
+    // It stays while the pointer rests on it, also beside the list.
+    await userEvent.hover(title);
+    await act(() => vi.advanceTimersByTime(10_000));
+    await expect.element(panel()).toBeVisible();
+    expect(useInboxStore.getState().view.kind).toBe("panel");
+  }
+  await userEvent.hover(page.getByRole("textbox", { name: "Message" }));
+  await expect.element(panel(), { timeout: 4_000 }).not.toBeInTheDocument();
+});
+
+it("keeps the keys in a window of its own after a press beside the list", async () => {
+  using _app = workstation(["one", "approval"], ["two", "approval"]);
+  await using _screen = await open();
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  using stack = new DisposableStack();
+  stack.defer(() => frame.remove());
+  const target = frame.contentWindow!;
+  await act(() => useInboxStore.setState({ view: { kind: "window", target } }));
+  const active = () =>
+    target.document.querySelector("[data-active]")?.getAttribute("aria-label") ?? null;
+  await vi.waitFor(() => expect(active()).toBe("Thread one"));
+  const { body } = target.document;
+  (target.document.activeElement as HTMLElement | null)?.blur();
+  const press = (init: KeyboardEventInit) =>
+    act(() => body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init })));
+  await press({ key: "ArrowDown" });
+  await vi.waitFor(() => expect(active()).toBe("Thread two"));
+  settleKeys();
+  await press({ key: "Enter", ctrlKey: true });
+  await vi.waitFor(() => expect(answers()).toEqual([["two", "accept"]]));
 });
