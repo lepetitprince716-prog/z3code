@@ -869,7 +869,7 @@ function ScheduledTaskRow({
       dimmed={!task.enabled}
       onOpen={onEdit}
       subtitle={
-        <>
+        <span className="max-sm:whitespace-normal">
           {schedule}
           {" · "}
           {!task.enabled ? (
@@ -885,7 +885,7 @@ function ScheduledTaskRow({
           ) : (
             gt`Not scheduled`
           )}
-        </>
+        </span>
       }
       detail={
         hasThread || task.lastRunStatus === "failed" || task.lastRunStatus === "succeeded" ? (
