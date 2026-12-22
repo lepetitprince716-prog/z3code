@@ -1,3 +1,4 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -54,4 +55,36 @@ describe("clientPersistenceStorage", () => {
       expect(testWindow.localStorage.getItem("t3code:client-settings:v1")).toBe(value);
     },
   );
+
+  it("replaces the defaults an earlier version stored and keeps what was chosen", async () => {
+    const testWindow = getTestWindow();
+    testWindow.localStorage.setItem(
+      "t3code:client-settings:v1",
+      JSON.stringify({
+        ...DEFAULT_CLIENT_SETTINGS,
+        fontSmoothing: true,
+        glassOpacity: 80,
+        language: "en",
+        panelAnimationDurationMs: 0,
+        sidebarWorkingShelfEnabled: true,
+        wordWrap: !DEFAULT_CLIENT_SETTINGS.wordWrap,
+      }),
+    );
+    const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
+
+    expect(readBrowserClientSettings()).toEqual({
+      ...DEFAULT_CLIENT_SETTINGS,
+      wordWrap: !DEFAULT_CLIENT_SETTINGS.wordWrap,
+    });
+  });
+
+  it("keeps the same values once they are chosen", async () => {
+    getTestWindow();
+    const { readBrowserClientSettings, writeBrowserClientSettings } =
+      await import("./clientPersistenceStorage");
+    const chosen = { ...DEFAULT_CLIENT_SETTINGS, glassOpacity: 80, language: "en" };
+    writeBrowserClientSettings(chosen);
+
+    expect(readBrowserClientSettings()).toEqual(chosen);
+  });
 });
