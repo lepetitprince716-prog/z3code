@@ -1,8 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite-plus";
 
+// The styled element may carry other conditions, such as `:is(.dark *)`, in nested parentheses.
 const GROUP_HOVER =
-  /(?<=(?:^|[{},])\s*)((?:\\.|[^\\\s,{}()>+~])+):is\((:where\(\.group(?:\\\/[\w-]+)?\):hover) \*\)/g;
+  /(?<=(?:^|[{},])\s*)((?:\\.|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|[^\\\s,{}()>+~])+):is\((:where\(\.group(?:\\\/[\w-]+)?\):hover) \*\)/g;
 
 /** `.x:is(:where(.group):hover *)` as `:where(.group):hover .x`: the same elements, equally specific. */
 export function flattenGroupHover(css: string) {

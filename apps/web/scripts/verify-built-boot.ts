@@ -25,7 +25,7 @@ for (const file of NodeFS.readdirSync(NodePath.join(distDir, "assets"))) {
   const [rule] = css.match(/[^{},]*:is\([^{}]*:hover \*\)/) ?? [];
   if (rule) {
     console.error(
-      `${file} restyles everything inside a hovered element. See vite/tailwind.ts: ${rule}`,
+      `${file} restyles everything inside a hovered element: ${rule}\nSee "Start and hover invariants" in docs/internals/16_performance-regressions.md for the forms to use.`,
     );
     process.exit(1);
   }

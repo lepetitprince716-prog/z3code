@@ -24,8 +24,8 @@ function makeScroller(markerIndex: number) {
     range.collapse(true);
     return range.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   };
-  const narrow = () => {
-    frame.style.width = "300px";
+  const narrow = (width = 300) => {
+    frame.style.width = `${width}px`;
   };
   return { scroller, markerTop, narrow };
 }
@@ -74,18 +74,26 @@ describe("preserveReadingPosition", () => {
     expect(markerTop()).toBeLessThan(300);
   });
 
-  it("keeps the line a wheel scroll settled on", async () => {
+  // Keys, a dragged scrollbar and the app's own page keys send nothing but scroll events.
+  it.each([
+    [
+      "wheel",
+      (target: HTMLElement, deltaY: number) =>
+        target.dispatchEvent(new WheelEvent("wheel", { deltaY })),
+    ],
+    ["keyboard or scrollbar", () => {}],
+  ] as const)("keeps the line a %s scroll settled on", async (_input, wheel) => {
     using _timers = fakeTimers();
     const { scroller, markerTop, narrow } = makeScroller(20);
     onTestFinished(preserveReadingPosition(scroller));
     await measured(scroller);
     using caret = vi.spyOn(document, "caretPositionFromPoint");
     for (let step = 0; step < 5; step += 1) {
-      scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 }));
+      wheel(scroller, 40);
       scroller.scrollTop += 40;
       await scrolled(scroller);
     }
-    scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: 400 }));
+    wheel(scroller, 400);
     scroller.scrollTop += markerTop() - 24;
     await scrolled(scroller);
     expect(caret, "looked for the line while still scrolling").not.toHaveBeenCalled();
@@ -96,6 +104,25 @@ describe("preserveReadingPosition", () => {
     narrow();
     await measured(scroller);
     vi.advanceTimersToNextFrame();
+    expect(Math.abs(markerTop() - before)).toBeLessThan(2);
+  });
+
+  it("keeps the line through a width that changes frame by frame", async () => {
+    using _timers = fakeTimers();
+    const { scroller, markerTop, narrow } = makeScroller(20);
+    onTestFinished(preserveReadingPosition(scroller));
+    await measured(scroller);
+    scroller.scrollTop += markerTop() - 24;
+    await scrolled(scroller);
+    vi.runAllTimers();
+    const before = markerTop();
+    for (const width of [540, 480, 420, 360, 300]) {
+      narrow(width);
+      await measured(scroller);
+      vi.advanceTimersToNextFrame();
+      // The scroll events of the correction come with the next real frame.
+      await measured(scroller);
+    }
     expect(Math.abs(markerTop() - before)).toBeLessThan(2);
   });
 });

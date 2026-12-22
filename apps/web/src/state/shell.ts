@@ -70,6 +70,7 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
   if (!catalogIsComplete(catalog)) {
     return false;
   }
+  const before = Option.getOrElse(get.self<boolean>(), () => false);
   for (const environmentId of enabledEnvironmentIds(catalog)) {
     if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
       continue;
@@ -78,6 +79,8 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
       get(environmentCatalog.stateAtom(environmentId)),
       () => AVAILABLE_CONNECTION_STATE,
     );
+    // Retries after failures already counted as an answer do not take it back.
+    if (before && connection.lastFailure !== null) continue;
     // An enabled environment only reads as available until its supervisor publishes.
     if (
       connection.phase === "available" ||

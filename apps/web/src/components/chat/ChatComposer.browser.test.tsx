@@ -147,7 +147,8 @@ it("approves and declines from the keyboard while the message box is empty", asy
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   const now = performance.now.bind(performance);
   let skipped = 0;
-  using _clock = vi.spyOn(performance, "now").mockImplementation(() => now() + skipped);
+  let heldAt: number | null = null;
+  using _clock = vi.spyOn(performance, "now").mockImplementation(() => (heldAt ?? now()) + skipped);
   await using _app = await openThread(thread);
   await act(() => pushThreadShell(thread, { status: "running", activeRunId: live.id }));
   await expect.element(page.getByText("Run this command?").first()).toBeVisible();
@@ -165,10 +166,13 @@ it("approves and declines from the keyboard while the message box is empty", asy
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   await vi.waitFor(() => expect(decisions()).toEqual([[requests[0], "accept"]]));
 
+  // On a busy machine these steps alone can take longer than the request ignores keys.
+  heldAt = now();
   await page.getByRole("button", { expanded: false, name: /git push/ }).click();
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   expect(decisions()).toHaveLength(1);
+  heldAt = null;
   skipped += 600;
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   await vi.waitFor(() =>

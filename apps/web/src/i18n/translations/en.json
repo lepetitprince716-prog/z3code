@@ -20007,5 +20007,3182 @@
       "provider"
     ],
     " is unauthenticated"
-  ]
+  ],
+  "921d084f1108785b": "Machine",
+  "f27eab5f84a1a487": "Workspace preparation cancelled",
+  "e7bb9555dc4e98ef": "Cancelled because the server restarted before the provider work completed.",
+  "c89d03ca6e331752": "Cancelled because the server shut down before the provider work completed.",
+  "efae3b7c2acd13c8": "Preview cancelled.",
+  "3e707505cd7d6d4c": "Streaming file previews are unavailable in this runtime.",
+  "e4e3a0e32860a38a": "Your session there cannot create pairing codes",
+  "82410ee7e0b0a43f": "No address another machine can reach",
+  "84ba1ade86e347d3": [
+    [
+      "target"
+    ],
+    " cannot link back: your session there cannot create links."
+  ],
+  "8568ddd1a91a3dc7": [
+    [
+      "target"
+    ],
+    " cannot link back: your session on ",
+    [
+      "source"
+    ],
+    " cannot create pairing codes."
+  ],
+  "b85b2b5b53c9a874": "Another environment answered",
+  "8e4409d2062d8f3d": "Could not get a pairing code there",
+  "123b603bb41f3798": "Could not link",
+  "778771cda9fabf61": "a machine",
+  "27fa584b3d179633": "Could not answer the request. Try again.",
+  "728106cc0344e6fd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Checked environment preferences ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Checked environment preferences ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "81c1f92a33fcdda4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tried to check environment preferences ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Tried to check environment preferences ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "a6d75673728ca8b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Updated environment preferences ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Updated environment preferences ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "4c021f76b1e2d51b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tried to update environment preferences ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Tried to update environment preferences ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "615176df27d7c853": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Listed linked environments ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Listed linked environments ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "995c7e349939f9f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tried to list linked environments ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Tried to list linked environments ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "44ffe89f0d8b4186": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Checked orchestration capabilities ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Checked orchestration capabilities ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "6bf6b4a1004d24fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tried to check orchestration capabilities ",
+          [
+            "count"
+          ],
+          " time"
+        ],
+        "other": [
+          "Tried to check orchestration capabilities ",
+          [
+            "count"
+          ],
+          " times"
+        ]
+      }
+    ]
+  ],
+  "f8dd92a3549f906f": "Failed to copy thread",
+  "1e3765af1094f924": "Connect to this environment before copying a webhook URL.",
+  "7f0e9cdaa3da0311": "Only this computer can call this address.",
+  "7d8b0f47d798fc56": "Works wherever this environment's address is reachable.",
+  "324e032b346e5dd0": "DPoP URL is invalid.",
+  "bba2220226fed4c1": "Could not load the DPoP proof key.",
+  "84d2e00915e85ac4": "Could not create the environment authorization proof.",
+  "f2364cf2e915fb11": "Could not create the websocket authorization proof.",
+  "4b3c32488aeb6888": [
+    "This device's session on ",
+    [
+      "host"
+    ],
+    " expired"
+  ],
+  "296de0abdaad2844": [
+    "This device's session on ",
+    [
+      "host"
+    ],
+    " expired. Pair it again with a new pairing link from ",
+    [
+      "host"
+    ],
+    "."
+  ],
+  "d6bdeab250199179": "Restart z3code on this device.",
+  "575601234743a0b1": "Host version",
+  "f5ab5f07f6647836": [
+    "Connection profile ",
+    [
+      "connectionId"
+    ],
+    " is unavailable."
+  ],
+  "1b71a62f4551088c": [
+    "Connection credential ",
+    [
+      "connectionId"
+    ],
+    " is unavailable."
+  ],
+  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
+  "6a7eefcdebd51956": "The environment credential is invalid.",
+  "0a923bdf389555ac": "The environment credential does not grant the required access.",
+  "b554ce38015db36b": "The environment rejected the authentication request.",
+  "db50d2b507e02eee": "The environment endpoint could not be found.",
+  "c168c9fffdde7ad8": "The environment could not authorize the connection.",
+  "f0d1a3ad1f6a872f": [
+    "That address reaches ",
+    [
+      "host"
+    ],
+    ", a different machine. Add it as its own environment instead."
+  ],
+  "214e8b2e5c343115": "This workstation does not support key-bound sessions.",
+  "63af1718372c38aa": "Could not sign the pairing request. Open this page over HTTPS or on localhost and allow site storage.",
+  "9e0bfb0117e752dd": "The environment URL is invalid.",
+  "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
+  "3aebd53b885b54da": "The saved bearer credential is unavailable.",
+  "e5178e2feb17b236": "Connecting...",
+  "ad23f0f364e5ddc1": [
+    "Failed to connect. Reconnecting... Reason: ",
+    [
+      "error"
+    ]
+  ],
+  "41fc7348cf720a15": "Reconnecting...",
+  "1519e7e4a83d00bb": "Failed to connect. Reconnecting...",
+  "d1e6755c9ba29266": [
+    "That address claims to be ",
+    [
+      "host"
+    ],
+    ", which is already saved. Add it as a route from that environment's settings instead."
+  ],
+  "35ae3cbd471897be": [
+    "Connection profile ",
+    [
+      "connectionId"
+    ],
+    " is not a bearer connection."
+  ],
+  "0521142bfed308ba": [
+    "Remote environment endpoint ",
+    [
+      "url"
+    ],
+    " returned undeclared status ",
+    [
+      "status"
+    ],
+    "."
+  ],
+  "9457c6afcbccb4fb": [
+    "Remote environment endpoint ",
+    [
+      "url"
+    ],
+    " timed out after ",
+    [
+      "timeoutMs"
+    ],
+    "ms."
+  ],
+  "62111f83eab9de94": [
+    "Remote environment endpoint returned an invalid response from ",
+    [
+      "url"
+    ],
+    "."
+  ],
+  "35348754fe18ee78": [
+    "Failed to fetch remote environment endpoint ",
+    [
+      "url"
+    ],
+    " (",
+    [
+      "cause"
+    ],
+    ")."
+  ],
+  "699cbc0e36dd2d82": [
+    [
+      "host"
+    ],
+    " could not establish a WebSocket connection."
+  ],
+  "eb6ece736b73c30b": "No DPoP signer is available to authorize the environment request.",
+  "1cc3606699b32265": "Could not create the environment request authorization proof.",
+  "80f2e896f90df81a": "The environment is not connected.",
+  "fa461fd0d1c3b73d": "No authorization service is available for the environment request.",
+  "4e2c7d3a46bfc1a4": "Could not authorize the environment request.",
+  "a38602a0ece3f34d": "The environment rejected the renewed session authorization.",
+  "83297c79d5753217": "This environment is not connected.",
+  "16fdda75ed209332": "The environment has no session.",
+  "73697a9ce78c8797": "The source environment is not connected.",
+  "ff56417bdb195448": [
+    "Environment: ",
+    [
+      "environment"
+    ]
+  ],
+  "bc5b3e98befaf0e5": [
+    "Environment ",
+    [
+      "environmentId"
+    ],
+    " is offline."
+  ],
+  "a73d2c3ed489108b": [
+    "Environment ",
+    [
+      "environmentId"
+    ],
+    " is blocked."
+  ],
+  "c1600e511e771dce": [
+    "Environment ",
+    [
+      "environmentId"
+    ],
+    " is not connected."
+  ],
+  "7d58eea9b7b3617b": "Could not synchronize environment data.",
+  "50961c67ff831d25": "Cancelled",
+  "758efd84eae21704": [
+    [
+      "kind",
+      "select",
+      {
+        "other": [
+          [
+            "need",
+            "select",
+            {
+              "approval": "Subagent needs approval",
+              "input": "Subagent needs input",
+              "other": "Subagent needs you"
+            }
+          ]
+        ],
+        "sideChat": [
+          [
+            "need",
+            "select",
+            {
+              "approval": "Side chat needs approval",
+              "input": "Side chat needs input",
+              "other": "Side chat needs you"
+            }
+          ]
+        ]
+      }
+    ]
+  ],
+  "7aeb4495850c05f1": [
+    [
+      "kind",
+      "select",
+      {
+        "other": [
+          [
+            "need",
+            "select",
+            {
+              "approval": [
+                [
+                  "count"
+                ],
+                " threads need approval"
+              ],
+              "input": [
+                [
+                  "count"
+                ],
+                " threads need input"
+              ],
+              "other": [
+                [
+                  "count"
+                ],
+                " threads need you"
+              ]
+            }
+          ]
+        ],
+        "sideChat": [
+          [
+            "need",
+            "select",
+            {
+              "approval": [
+                [
+                  "count"
+                ],
+                " side chats need approval"
+              ],
+              "input": [
+                [
+                  "count"
+                ],
+                " side chats need input"
+              ],
+              "other": [
+                [
+                  "count"
+                ],
+                " side chats need you"
+              ]
+            }
+          ]
+        ],
+        "subagent": [
+          [
+            "need",
+            "select",
+            {
+              "approval": [
+                [
+                  "count"
+                ],
+                " subagents need approval"
+              ],
+              "input": [
+                [
+                  "count"
+                ],
+                " subagents need input"
+              ],
+              "other": [
+                [
+                  "count"
+                ],
+                " subagents need you"
+              ]
+            }
+          ]
+        ]
+      }
+    ]
+  ],
+  "45fefda8ed839d5d": "Could not synchronize the thread.",
+  "da591440b6b0d949": "Could not load earlier activity.",
+  "581c0a331106a4b4": "Could not check this connection's access to diagnostics and usage.",
+  "ea061b332c67dbf5": "Local conversation records",
+  "ecf70861f67aaf40": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Got orchestration capabilities",
+        "declined": "Declined to get orchestration capabilities",
+        "failed": "Failed to get orchestration capabilities",
+        "inProgress": "Getting orchestration capabilities",
+        "other": "Getting orchestration capabilities",
+        "stopped": "Stopped getting orchestration capabilities"
+      }
+    ]
+  ],
+  "9ec7f2bb898d6c24": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Updated z3code thread metadata",
+        "declined": "Declined to update z3code thread metadata",
+        "failed": "Failed to update z3code thread metadata",
+        "inProgress": "Updating z3code thread metadata",
+        "other": "Updating z3code thread metadata",
+        "stopped": "Stopped updating z3code thread metadata"
+      }
+    ]
+  ],
+  "b586099637c674fd": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Read environment preferences",
+        "declined": "Declined to read environment preferences",
+        "failed": "Failed to read environment preferences",
+        "inProgress": "Reading environment preferences",
+        "other": "Reading environment preferences",
+        "stopped": "Stopped reading environment preferences"
+      }
+    ]
+  ],
+  "f235265e67e05d5f": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed linked environments",
+        "declined": "Declined to list linked environments",
+        "failed": "Failed to list linked environments",
+        "inProgress": "Listing linked environments",
+        "other": "Listing linked environments",
+        "stopped": "Stopped listing linked environments"
+      }
+    ]
+  ],
+  "a824388ecd1a8b4d": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Updated environment preferences",
+        "declined": "Declined to update environment preferences",
+        "failed": "Failed to update environment preferences",
+        "inProgress": "Updating environment preferences",
+        "other": "Updating environment preferences",
+        "stopped": "Stopped updating environment preferences"
+      }
+    ]
+  ],
+  "bd4f319919f61b8c": "Run interrupted",
+  "f43267cdde770d6a": "Assistant message",
+  "0bb31efa69b62247": "View environment",
+  "d4d523fadb7d9297": "Operate tasks",
+  "380b52407948a23a": "Start, update, and stop tasks.",
+  "1a1d465c97518165": "Change environment settings",
+  "246548713fddbef9": "Edit environment preferences and keybindings.",
+  "500858aa642a94f8": "Configure, install, sign in to, and update providers and usage sources.",
+  "e2a136edc524cf3a": "Maintain environment",
+  "2f203d694df1d443": "Update the server and control environment processes.",
+  "54c8274338c255ec": "Change source control",
+  "6f2c9fe5c7493686": "Commit, push, and manage branches and repositories.",
+  "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
+  "bff56e91e88129a9": "Inspect pairing links and authorized clients.",
+  "b8133cbddabf812f": "Issue and revoke credentials for other clients.",
+  "b71c623f6b725126": "Connect to this environment to view this session’s permissions.",
+  "e15223b5e89cdd51": "This environment did not accept your session. Reconnect to try again.",
+  "599f8a0035749616": "Could not verify your permissions. Retrying automatically.",
+  "a9fc75232c0c5868": [
+    [
+      "ms"
+    ],
+    "ms"
+  ],
+  "276c164b589875ce": "Environment",
+  "355f11d151598dc4": "Get orchestration capabilities",
+  "b5038276c20efd9d": "Update z3code thread metadata",
+  "71eba0368e8e3de1": "Read environment preferences",
+  "4feb18d51be76d7b": "List linked environments",
+  "4dd1e2dd1d52ded5": "Update environment preferences",
+  "fa3ff3772d3cb1ba": "Thread on another machine",
+  "730cbd27813906fc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " malformed or inconsistent usage record was skipped; usage may be incomplete."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " malformed or inconsistent usage records were skipped; usage may be incomplete."
+        ]
+      }
+    ]
+  ],
+  "b44af9ec1c794684": "Could not read limits.",
+  "5649bccf3f4872ad": [
+    "Cannot open ",
+    [
+      "targetPath"
+    ],
+    " because no environment is selected."
+  ],
+  "1182b54562fdf722": [
+    "No available editor can open ",
+    [
+      "targetPath"
+    ],
+    " in environment ",
+    [
+      "environmentId"
+    ],
+    "."
+  ],
+  "43b5e7f50eda6595": "This connection cannot open an editor on this environment.",
+  "f3ccff9ed3620d1d": [
+    "Could not open in ",
+    [
+      "editor"
+    ]
+  ],
+  "2ecc2a03a970aa21": "Could not open file",
+  "b493dfbf4be54572": "Unable to reveal file",
+  "1526b2291263031f": "Unable to open link.",
+  "e30ed48a0b98a0ca": [
+    "Retrying in ",
+    [
+      "delay"
+    ],
+    "ms."
+  ],
+  "9d13b8d79d337e93": [
+    "Tasks ",
+    [
+      "done"
+    ],
+    "/",
+    [
+      "total"
+    ],
+    " · ",
+    [
+      "current"
+    ]
+  ],
+  "3eea9d71e49b0c3f": [
+    "Tasks ",
+    [
+      "done"
+    ],
+    "/",
+    [
+      "total"
+    ]
+  ],
+  "ec673a27667357eb": [
+    "Failed to read the theme library from ",
+    [
+      "storageKey"
+    ],
+    "."
+  ],
+  "91e4ed7a746704a2": [
+    "Failed to write the theme library to ",
+    [
+      "storageKey"
+    ],
+    "."
+  ],
+  "19b2e495ea84d16a": "Loading messages...",
+  "4998b32b94fbd13b": "Syncing messages...",
+  "b93a0fc300745519": "Could not sync messages",
+  "d8c6ecae71665200": "This project sets up worktrees with its own command, which nobody has approved as it is written now. This connection cannot approve it: approve it from a client that can use the terminal.",
+  "10daa080e8af2b4c": "Could not approve the worktree layout command.",
+  "946759e3a76f8042": [
+    "localhost:",
+    [
+      "port"
+    ],
+    " runs on another machine that this browser can't reach."
+  ],
+  "59761d631db4f3bb": "Clipboard API is unavailable while copying workspace path.",
+  "537cb48a8fd3a338": "Failed to copy workspace path to the clipboard.",
+  "f438670e424867a6": "Failed to copy path",
+  "780bf019846f3721": "Clipboard API is unavailable while copying branch name.",
+  "3dad39d8368e9841": "Failed to copy branch name to the clipboard.",
+  "476a92fc75aeca50": "Failed to copy branch name",
+  "0e61513449478787": "Failed to switch branch.",
+  "2bd4dc71463c1e2c": "Failed to create and switch branch.",
+  "79b4b9784e2e167c": "Failed to copy link to the clipboard.",
+  "e466d85b01957916": "Unable to open in browser",
+  "e58c56dc0c0c908f": "Unable to open in ego lite",
+  "31fed6982e6ccde8": "Antigravity did not report any models. Check the instance’s sign-in and try again.",
+  "f4a1ee0e0096e94d": "The environment returned an invalid attachment URL.",
+  "0b183e0210f2132e": [
+    "Could not restore attachment: ",
+    [
+      "name"
+    ]
+  ],
+  "145baffff9aafcf6": "Start a new chat to switch providers",
+  "01988d83c978dcb0": "Try citing the selection after the connection or pending input is resolved.",
+  "b10f802fa3f8a882": "Try replying after the connection or pending input is resolved.",
+  "687716a9a272fdbc": [
+    "Could not download ",
+    [
+      "name"
+    ]
+  ],
+  "e4213495c52a2956": "Failed to interrupt the current turn.",
+  "5a396eeba2174be7": "Unable to add to chat",
+  "17f8cbe614403a09": "Update this environment's z3code server to use side chats.",
+  "f8abce94738017ae": "Failed to compact context.",
+  "b5c3bd0f05b3cde3": "The chat isn't ready to accept input right now.",
+  "4a57287a5c4bd4c6": "Preparing machine",
+  "0d6d366bbbfd7ebe": "Rewinding conversation",
+  "44f7c61f6dae5296": "Search commands, projects, and threads...",
+  "01130a32d8feeee2": "Search...",
+  "302a342c960809a4": "This connection cannot browse host folders.",
+  "7ad1ff3a368cfe88": "New thread in...",
+  "7bb1f03cc97c271a": "Failed to add project",
+  "2f2d2f8df1924538": "Relative paths require an active project.",
+  "d147f1131d17866e": "Failed to unarchive project",
+  "e4bcec8832791e02": "Failed to open project",
+  "fcd156036dc2d6e9": "Could not change the workspace.",
+  "e42d269c5e4530d6": "Unable to run command",
+  "360702bf29668cf7": "Loading folders...",
+  "0b2f3c24621a97aa": "Choose when snoozed threads return to your inbox.",
+  "0b9f7b7a24d4faf3": [
+    "Machine, ",
+    [
+      "label"
+    ]
+  ],
+  "b4650b655531d190": "z3code environment",
+  "6f06b922ea9c03e7": "Machine not in this app",
+  "ba27e7c4e7a7e907": "Unable to open keybindings file",
+  "f1dbe77128fab63a": [
+    "Failed to import ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "4cd9e3c9e76dcc21": "Failed to import action.",
+  "f551cf1d56d50a62": "Add action",
+  "5c78d121fdf9e908": "Pair this client again with permission to run terminal commands.",
+  "6df768015a79947c": "Project actions",
+  "6eca3de3fc47c4cc": "Choose project action",
+  "93fa9502d3486944": "Project actions",
+  "4951ced799fd3053": "Add project action…",
+  "b61178c878fa19de": "Actions",
+  "95edd468c7119d8f": "Could not reopen view",
+  "89d8a5ccb300286d": "needs input",
+  "1afc6188772d29dd": "Could not snooze thread",
+  "7f1ecb85ce32596b": "Failed to copy branch",
+  "373e4ba119612e4e": "Failed to copy thread ID",
+  "44d341907571bd4f": "Failed to rename thread",
+  "19180f7cff28da58": "Failed to settle thread",
+  "a2443e01cb5501bc": "Failed to un-settle thread",
+  "99b72aeecee88e20": "Failed to wake thread",
+  "aaaf9d1c347e7d96": "Failed to pin thread",
+  "00659cc1f70ba570": "Failed to unpin thread",
+  "b06495be9eda6e6c": "Failed to reorder active threads",
+  "dff11c9fb579760b": "Failed to reorder pinned threads",
+  "44ef83b3044fe629": "Failed to update the thread group",
+  "28aac5ae57d05f80": "Failed to snooze thread",
+  "0deb66c028bd202e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Failed to snooze ",
+          [
+            "count"
+          ],
+          " thread"
+        ],
+        "other": [
+          "Failed to snooze ",
+          [
+            "count"
+          ],
+          " threads"
+        ]
+      }
+    ]
+  ],
+  "a775ec2c21165f4b": "Failed to snooze threads",
+  "bce781677dec6069": "Failed to archive thread",
+  "2f1902bea5d4da3c": "Failed to delete threads",
+  "d8110806b37e275e": "Could not create thread",
+  "34a59f5a86403a52": "Could not turn thread into a project",
+  "47ceb9578c6420dc": "Failed to update auto-settle",
+  "2713f967f437f01d": "Failed to delete thread",
+  "c5411f9b4e5753a8": "Search projects...",
+  "b655b62eded46c1a": "Could not load older threads. Retry",
+  "4f55be1fe16f685e": "On another machine, so this machine's agent can't read it. Remove it or switch back to send.",
+  "b0936aebf860cf75": "This conversation could not be opened",
+  "77d80244307bd0a2": "This conversation is on another workstation",
+  "5a34a498f25cec52": "This browser is not connected to it. Connect it to open the conversation.",
+  "7f5c4bce8f1e373e": "Could not copy the selected terminal text.",
+  "4a83aebf4b931775": "Unable to copy terminal selection",
+  "2781eb8a3ec85755": "Could not read the clipboard.",
+  "1d5611cd739be5bb": "Unable to open the terminal context menu",
+  "42d7784a59c6d9ed": "Failed to close interrupted paste",
+  "75ec6d7388a5eaff": "Failed to move cursor",
+  "7c2614aa89993513": "Failed to delete terminal input",
+  "34451a5ac32cc390": "Failed to clear terminal",
+  "c6605c20bec259fd": "Unable to open link",
+  "0f1b6a056664b5d9": "Unable to open path",
+  "6a3e1703658aff72": "Unable to initialize libghostty-vt",
+  "c820f0a141f4931d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sets up worktree threads with its own commands from ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "z3code.json"
+    },
+    ". They run on this environment's machine with your permissions, outside any agent sandbox. You are asked again whenever their text changes."
+  ],
+  "d24bd290598ff8dc": "This connection cannot change project actions.",
+  "5a1e279044183e5f": "Failed to save action.",
+  "c0018424e1f46ddb": [
+    "Delete action \"",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "\"?"
+  ],
+  "7f6d34983e89a91c": "Delete action",
+  "84435bd5cb8cfac0": "Edit Action",
+  "2d1f6668f713dca9": "Add Action",
+  "da1b3bc9635dcdc8": "Actions are project-scoped commands you can run from the top bar or keybindings.",
+  "d3502e7db0cdb998": "Keybinding",
+  "86f71ac04d41f95e": [
+    "Press a shortcut. Use ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "Backspace"
+    },
+    " to clear. Shortcuts are environment-wide. Projects using the same action share its shortcut."
+  ],
+  "0396d0a4da08cc4f": "Stop this action when the thread settles",
+  "e075244ca816ebf6": "Save action",
+  "9c3335ce1b33fac4": "Failed to regenerate thread title",
+  "c08c99c7d9ab54c8": [
+    [
+      "total",
+      "plural",
+      {
+        "one": [
+          "Failed to regenerate ",
+          [
+            "failed"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " thread titles"
+        ],
+        "other": [
+          "Failed to regenerate ",
+          [
+            "failed"
+          ],
+          " of ",
+          [
+            "total"
+          ],
+          " thread titles"
+        ]
+      }
+    ]
+  ],
+  "1bd3d2043eeca3bf": "Could not open DPoP key storage.",
+  "2921b05cd53a6a10": "Could not read DPoP key.",
+  "5794512fbf5eb6cb": "Could not write DPoP key.",
+  "0ff7a0eced461faa": "Could not generate DPoP proof key.",
+  "b2f37d684858e49f": "Could not export DPoP public key.",
+  "eb2c6bd744940fda": "Generated DPoP public key is invalid.",
+  "71ef516a6e88d519": "Could not load DPoP proof key.",
+  "3f9563182b529c14": "Could not sign DPoP proof.",
+  "e0481a08ad44c426": [
+    "Could not open the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "4a07bc71be027b42": [
+    "Could not read the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "df30ff8c3f2734fa": [
+    "Could not write the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "2b21e7b44b386565": [
+    "Could not remove the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "037a4916bf2b0460": [
+    "Could not decode the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "10120b5d944f12a4": [
+    "Could not encode the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "cca73d77b4caa2c8": [
+    "Could not load the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "170a1b2663000416": [
+    "Could not save the local connection catalog: ",
+    [
+      "cause"
+    ]
+  ],
+  "48a27989d7021873": [
+    "Could not list targets: ",
+    [
+      "cause"
+    ]
+  ],
+  "973e4a358c53313f": [
+    "Could not list disabled targets: ",
+    [
+      "cause"
+    ]
+  ],
+  "90dc1a10c5f91071": [
+    "Could not list pinned targets: ",
+    [
+      "cause"
+    ]
+  ],
+  "85597037a07d509b": [
+    "Could not register connection: ",
+    [
+      "cause"
+    ]
+  ],
+  "23deac1c3ab0c1ab": [
+    "Could not set connection routes: ",
+    [
+      "cause"
+    ]
+  ],
+  "a16c00b0b70123d2": [
+    "Could not remove connection: ",
+    [
+      "cause"
+    ]
+  ],
+  "0aec0587f838a979": [
+    "Could not set connection enabled: ",
+    [
+      "cause"
+    ]
+  ],
+  "a76c815f75905b7c": [
+    "Could not set connection pinned: ",
+    [
+      "cause"
+    ]
+  ],
+  "a07cfe14a1b67ee4": [
+    "Could not load shell: ",
+    [
+      "cause"
+    ]
+  ],
+  "63ad088bf0d29f54": [
+    "Could not save shell: ",
+    [
+      "cause"
+    ]
+  ],
+  "dca14d90e7fef651": [
+    "Could not load thread: ",
+    [
+      "cause"
+    ]
+  ],
+  "2eb4c8fb1748b5c1": [
+    "Could not save thread: ",
+    [
+      "cause"
+    ]
+  ],
+  "ea0e4080a997ec01": [
+    "Could not remove thread: ",
+    [
+      "cause"
+    ]
+  ],
+  "0e79a773a0e2487c": [
+    "Could not load server config: ",
+    [
+      "cause"
+    ]
+  ],
+  "ab4a9d37b2b61e9c": [
+    "Could not save server config: ",
+    [
+      "cause"
+    ]
+  ],
+  "1ebdd631272d5865": [
+    "Could not load vcs refs: ",
+    [
+      "cause"
+    ]
+  ],
+  "45811c243d5d7bf8": [
+    "Could not save vcs refs: ",
+    [
+      "cause"
+    ]
+  ],
+  "4ef02a5c2b548f20": [
+    "Could not remove vcs refs: ",
+    [
+      "cause"
+    ]
+  ],
+  "ceadee7225c4cd7f": [
+    "Could not clear vcs refs: ",
+    [
+      "cause"
+    ]
+  ],
+  "6860d64b09c85f0d": [
+    "Could not clear environment: ",
+    [
+      "cause"
+    ]
+  ],
+  "6c720aad1f79ecb0": "IndexedDB is unavailable in this browser context.",
+  "1cb8a5dbdef2d085": [
+    "Clipboard API is unavailable while copying ",
+    [
+      "target"
+    ],
+    "."
+  ],
+  "7ee89f8b69b18700": [
+    "Failed to copy ",
+    [
+      "target"
+    ],
+    " to the clipboard."
+  ],
+  "d1904a749c9a71c2": "Clipboard API is unavailable while copying text.",
+  "609cb65aa4b24ee9": "Failed to copy text to the clipboard.",
+  "a2e88c6000ce259f": "Clipboard API is unavailable while reading text.",
+  "29e03bbf849d87e3": "Failed to read text from the clipboard.",
+  "2738331b829934c0": "Could not pin environment",
+  "97f8c83ea826b655": "Could not unpin environment",
+  "fd9d8d170c75cbb5": "Failed to pin the environment.",
+  "4836930a469c8a9c": "Failed to unpin the environment.",
+  "0d6e856d1fabda98": "Could not create the project",
+  "fb68ae7ea4686b5e": "Connect the selected environment and try again.",
+  "03a98c96b3759e56": [
+    [
+      "title"
+    ],
+    " on the current environment"
+  ],
+  "1f0b4e11d0f21fc5": "Failed to pin project",
+  "8f7b84b12d9832f2": "Failed to unpin project",
+  "df6cb24194da05fb": "This connection cannot change projects in this environment.",
+  "fef3136e5ce500e1": [
+    "This connection cannot change projects in ",
+    [
+      "environment"
+    ],
+    "."
+  ],
+  "d485924edc843cf7": "Could not start without a project",
+  "66e62841a76eeb10": "Could not load saved model preferences. Try again.",
+  "44b60fcd0e8fdf12": "This connection lacks permission to change settings on the selected environment.",
+  "98fbae839ccbf26f": [
+    "Could not save on ",
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "error"
+    ]
+  ],
+  "80d6f348b2263cd0": "Setting saved on some environments",
+  "5ddd22b70b76ed3e": "Open in side panel",
+  "bc7f37aa902e403d": "Cannot archive while the provider is active.",
+  "00fd39155f15d018": "This environment's server does not support settling yet. Update the server to use Settle.",
+  "2fe165f267edbf80": "This environment's server does not support snoozing yet. Update the server to use Snooze.",
+  "c773f8ffc9995bd7": "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+  "9ade536105186bfc": "This environment's server does not support pinning yet. Update the server to use Pin.",
+  "9f6d295cdaf7958b": "This environment's server does not support reordering pinned threads yet. Update the server to reorder pins.",
+  "3b890173a6021412": "Update this environment's server to reorder active threads.",
+  "e7948a6f2bea1555": "Failed to undo archive",
+  "e0cbb5c79ac6b295": "Failed to delete worktree",
+  "172d26ad9ab3c6e3": [
+    "Could not remove ",
+    [
+      "path"
+    ],
+    ". ",
+    [
+      "message"
+    ]
+  ],
+  "f61766fb193b1c87": "Failed to undo unpin",
+  "94a54b6af4ff09a7": "Failed to undo settle",
+  "d1b05dce314d9c1e": "Unpin thread \"this thread\"?",
+  "d87195520fdeccd9": "Delete thread \"this thread\"?",
+  "4bb536911ff6387f": "Clipboard API is unavailable while copying thread.",
+  "c9a0425e19eb9812": "Failed to copy thread to the clipboard.",
+  "d74d5325a3450db5": "Failed to restore draft",
+  "9c29ef19c4e54e24": "Could not read image data.",
+  "8569960e816d2e9b": "Failed to read image.",
+  "d8c1d99f74954d77": "No environment is selected.",
+  "7a679c7892b828b7": "Failed to copy error-report to the clipboard.",
+  "35775dcf7c446779": "Your conversations are safe on the workstation, and agents there keep working.",
+  "a1c2e064ead9e88d": "Couldn’t start a new thread",
+  "e005ab50ede7a5e6": "Connect an environment to set up its providers.",
+  "a960069362011d15": [
+    [
+      "title"
+    ],
+    " requires a supporting environment. Choose one to continue."
+  ],
+  "395a9cf785f4556b": [
+    [
+      "title"
+    ],
+    " requires a supporting environment. Connect or update an environment to continue."
+  ],
+  "2adef13c472c02c9": [
+    [
+      "title"
+    ],
+    " is not available for the selected target. Choose its owning scope to continue."
+  ],
+  "dc06ede61ff5d1cc": "Restore device defaults",
+  "dc82afec0b71a847": [
+    "Reconnect ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to change its settings."
+  ],
+  "e08b80d1dd34d864": "Failed to load refs.",
+  "ee22957b5fbb641a": "This connection cannot search host files.",
+  "78d84dfb70888176": "The environment request failed.",
+  "f78bde6591218e67": "Could not reach this workstation. Try again.",
+  "f0dee97ffafeeb7d": [
+    "View cited assistant text: ",
+    [
+      "label"
+    ]
+  ],
+  "4ba4497d44b69930": "Could not open the cited response",
+  "b764659e41b91f22": "Unable to read the dropped thread",
+  "880f88aeff828c3d": "Unable to add thread",
+  "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
+  "987f9aa263ef7cfd": "Rewind chat to before this message. Your prompt and attachments return to the composer. “Revert repositories too” also undoes your own edits in this thread’s repository worktrees. Files in the project folder itself stay as they are.",
+  "2028c02df18f2ccd": "Rewind chat to before this message. Your prompt and attachments return to the composer. “Revert files too” also undoes your own edits.",
+  "49e543f73bb88d18": "Reconnect to this environment and open the media again.",
+  "d6b607cda6d4b09c": "The environment returned an invalid media URL.",
+  "f82a455291991916": "Unable to open file",
+  "e302f2ff8b95e12b": "Failed to copy relative path",
+  "62464c2e857ca14f": "Failed to copy full path",
+  "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
+  "b50416697e3ad34f": [
+    "Unable to render diagram: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "23272f8283b03525": "Search models...",
+  "9ca43e8bca70373f": "No SSH route to this machine",
+  "d8f1e3a66bc7b3d6": "Open from a computer to edit on this machine",
+  "b0f02ddec2025ee5": "Opens over SSH. Needs your key on this machine",
+  "cdda050d769e26c1": "Toggle thread details panel",
+  "767a05d136c8f38e": [
+    "Toggle terminal drawer (",
+    [
+      "shortcut"
+    ],
+    ")"
+  ],
+  "9d058a18b3bf4322": "Toggle terminal drawer",
+  "69605e01d600b453": "Terminal drawer is unavailable",
+  "b2087513c8c98673": "Failed to copy plan to the clipboard.",
+  "4ec45d8f95fdcfe2": "Could not copy plan",
+  "63dd1b5421a581ed": "Could not save plan",
+  "b873028b281c2720": "Copied!",
+  "660cc8dae49b790d": "Could not send queued message",
+  "a35ead4a249eb413": "Could not delete the side chat",
+  "82da957e7e4f0b27": "Could not stop workflow",
+  "4366cec76d6e7174": "Could not stop subagent",
+  "f3de0e2fedbaace6": "Could not load this thread",
+  "f89100d54ae622a7": "cancelled",
+  "783996a2a1ef9e96": "Failed to tell the agent to continue.",
+  "80de5b45f1bfe113": "Failed to resume goal.",
+  "7fd704ecd22e0262": "Failed to clear goal.",
+  "1d0dc8c01d192ff1": "Could not update the scheduled task",
+  "f133b662db670a94": "Could not run the scheduled task",
+  "a654e8994605131a": [
+    "Could not load scheduled tasks: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "fe74ccb0f3e041c0": "With you in ego lite. Its pages show once the agent takes it back.",
+  "6db1a671fe0d556c": "Machine load",
+  "14fa9d090864f504": "Tasks",
+  "89ff0ce41685e2e8": [
+    "Collapse tasks, ",
+    [
+      "done"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " completed"
+  ],
+  "fded5ecafb4a8e2c": [
+    "Expand tasks, ",
+    [
+      "done"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " completed"
+  ],
+  "2009fe299751c846": "Failed to copy admin request to the clipboard.",
+  "ca6a5b920baac82c": "Could not copy the request",
+  "96f401cf9f2c163b": "Could not stop the job",
+  "cf150e6c044e17b2": [
+    "Open ",
+    [
+      "title"
+    ],
+    " chat"
+  ],
+  "e4a176e3d4cea3af": "Could not change MCP servers",
+  "f08f8283d845532b": "Warm",
+  "7538105b5926e669": "Hibernated",
+  "ee153afb8b374cb0": "Could not stop the process",
+  "9700c9049eca60f7": "Related threads",
+  "658f0fb266dfb29d": "Could not open the parent thread",
+  "a5e8accd9ab1ecdd": "Could not merge back",
+  "2b22ce8ec2e3081f": "Could not disconnect agent",
+  "7de8abc5df9004cc": "Complete a run in this fork before merging it back",
+  "dc702d4d869058ac": [
+    "Could not add ",
+    [
+      "name"
+    ]
+  ],
+  "04abeda4a56d909d": "Other repositories...",
+  "db2ab9179ba7afa9": "Could not stop server",
+  "09592a930d28bb13": "Servers",
+  "ab3eb29c2afd79f9": "Needs input",
+  "bb587c71ad619254": "Could not load subagents",
+  "3de33a550bcea0a9": "Assistant image",
+  "5d10a3131a8d5949": "Automation",
+  "7635dd64bbbe10ec": "Open automation",
+  "a2aaca7ff8310186": "Open chat",
+  "47e24e1cc965deb3": "Could not change auto-resume",
+  "0a9329ecdd07ae0d": "Saving...",
+  "444f2070faf45e7d": "Handover failed",
+  "66436a45795dcb98": "Hands over with your next message",
+  "138a564088ede65a": "Handed over",
+  "e05ab84e85dc45d9": "Could not update the handoff.",
+  "736259fb20fd73ca": "Git ref",
+  "7c49c1c5b3ee86fb": "Paths and Git refs are shared as text. No files are uploaded.",
+  "17d014adcc1bd4b7": "Keep the goal and context within 2,048 UTF-8 bytes in total.",
+  "a78c8455ab1af621": "Failed to submit approval decision.",
+  "1b1131295f62c44c": "Provider process is gone. Interrupt or restart the child thread to respond.",
+  "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
+  "4cc80e7eebc431d7": [
+    "Could not start ",
+    [
+      "model"
+    ]
+  ],
+  "0c2408352fbf45df": "Failed to send message.",
+  "9148aa99d92e4736": "Failed to revert thread state.",
+  "bb01141792e41958": "Could not load the cited response",
+  "93df0db4a795b0c2": "The citation does not refer to an assistant response",
+  "65f3b974446a77d7": "Copy Link",
+  "9fcf43f2644e7fe9": "Supported providers approve routine actions; others still ask.",
+  "cbe29abb29b7b6e7": "Environment and worktree",
+  "89b47ad6c14843e3": "Servers",
+  "78807d2cfb173b59": "Automations",
+  "ae019410a77801db": "Agent tasks",
+  "8adb8d5bf0dd8021": "Machine load",
+  "463fcb12d9b63828": "Could not apply model selection",
+  "9d12409279d83ea5": [
+    "Failed to run script \"",
+    [
+      "name"
+    ],
+    "\"."
+  ],
+  "ebe41f56810eeb65": "Could not retry.",
+  "3dfea5720723bed0": "Could not resume thread.",
+  "d55b31cfbd775004": "Could not start a side chat.",
+  "a5437760533707ed": "Could not open a fresh composer",
+  "9c010b165435c01c": "Failed to copy failed message to the clipboard.",
+  "170a65c89426fe11": "Could not start thread",
+  "3711f35d0ee40449": "Still bringing attached context into this message.",
+  "764c7366643304d9": "Could not stash this prompt",
+  "f7f2709e6c390635": "Could not switch machine",
+  "c1063e828b48acfd": "Could not force stop the agent",
+  "9a3de52550c8798e": "Failed to send messages.",
+  "cf08e690c050c0af": "Failed to submit user input.",
+  "23461ee9ffbb6b52": "Failed to dismiss the question.",
+  "ba23dd67ab86b83e": [
+    "Deleted action \"",
+    [
+      "name"
+    ],
+    "\""
+  ],
+  "5fb57d41f6b19fc6": "Could not delete action",
+  "dd96264098d16c6e": "Could not save the edited queued message.",
+  "0550e4adbe79adcf": "Could not move the queued message to the stash",
+  "9f2c6d51d49ab51c": "Could not set the side chat's permission mode.",
+  "ca4a81232e0343af": "Could not send the side chat message.",
+  "9a4f92334bda4378": "Could not reconnect workstation",
+  "652f4d960cad23e0": "Failed to reconnect.",
+  "491887c4084c9d9a": "Could not disconnect server",
+  "edf6969e56e3b571": "Failed to disconnect.",
+  "ae38902a1e844e8a": "Failed to switch checkout",
+  "61538f025c25d18f": "Failed to stop background work.",
+  "4a837115df4980bb": "Waking...",
+  "6f1c7414253a4eeb": "Un-settling...",
+  "fdf333d770d205eb": "Failed to fork this response.",
+  "66251caf5c62b282": "Could not load this file.",
+  "13d102953829974d": "Could not copy file",
+  "844e7289a3f27db4": "Could not save file",
+  "e274c08be3f8a92b": "Unable to load audio.",
+  "54e576947cb7f528": "Unable to load video.",
+  "d78cfeb7477ba03b": "This connection cannot read host files.",
+  "ae286e68c57057fb": "Could not read file",
+  "ef170ae189520528": "Unable to load file preview.",
+  "bc03e11dd5872fd5": "Unable to load workspace image.",
+  "1b8673101ad26dfd": "Could not load the text viewer. Close the file and try again.",
+  "cc9dd50b81f36873": "Unable to load image.",
+  "083d5ea0ddfdc86c": "Could not read this file.",
+  "6040bfe66c32b5d2": "Workspace query failed.",
+  "6201064c845571c1": "Reconnect to the environment and try again.",
+  "5b1c5de444b1e917": "Could not download file",
+  "8d312dd412580772": "Reconnect to this environment and try again.",
+  "312240945c4480cd": "Could not open media menu",
+  "c93735cce1552446": "Could not copy full path",
+  "5d487cad716be4b0": "Could not copy relative path",
+  "1b8f492d69c748bf": "Could not open in file viewer",
+  "5d9ec13a4496fad2": "Could not save image",
+  "adf5b34fa8c2558e": "Could not save video",
+  "2bf54d619b02857b": "Could not copy image",
+  "8e895f4bf587d789": "Could not complete media action",
+  "48bc18e9f974edac": "Clipboard API is unavailable while copying file path.",
+  "368555ae3a707e23": "Failed to copy file path to the clipboard.",
+  "dd39f93008f06ebe": "Sent and received by this session's live agent processes since they started.",
+  "10c2f2b394bad319": "Could not read your settings",
+  "d3552539c76d387a": "Scan limit reached. Some projects or conversations may be missing.",
+  "b56e9401514cd4dd": "Could not finish setup",
+  "1c91c20dd24869e1": [
+    "Could not turn on ",
+    [
+      "agent"
+    ]
+  ],
+  "1f8486f9b5a75976": "Could not save usage access",
+  "76b95046237ec3d3": [
+    "Could not check projects. ",
+    [
+      "error"
+    ]
+  ],
+  "7f07dbeb56cf7789": [
+    "Could not check projects again. ",
+    [
+      "error"
+    ]
+  ],
+  "8931b7c24573e388": "Could not import thread history.",
+  "3fe0a51c7cb7b571": "Also show my usage stats from these agents' local conversation records",
+  "c9da72a875e4c67b": "Clipboard API is unavailable while copying version.",
+  "739ae9d3715dd287": "Failed to copy version to the clipboard.",
+  "159a22a3fe191ef2": "Could not copy version",
+  "5225dbce031c356d": "Could not list ACP sessions",
+  "c4f2e7b1283ce298": "Could not import ACP session",
+  "1e01c8fef070fabc": [
+    "Permanently delete native ACP session \"",
+    [
+      "session"
+    ],
+    "\"?"
+  ],
+  "3862574b70773511": "Could not delete ACP session",
+  "d625821545e3ae43": "Native sessions",
+  "5f07eebb25977726": "Resume agent-owned conversations as z3code threads.",
+  "e516960215bf709e": "Add a project before importing sessions.",
+  "66c2203e8ec53f5e": "Could not add backend",
+  "bad0f6d7ff083639": "Could not allow this address on the workstation serving this page.",
+  "54012076139dd46f": "Failed to add backend.",
+  "2b80272361ca21e6": "z3connect will reconnect automatically.",
+  "f742f509d0fefe1b": "Use the workstation’s name",
+  "c2275a566da01c18": "Pair this machine again over another address, such as its LAN address. It joins the existing routes instead of adding a second machine.",
+  "0fa50fa46d12ad87": [
+    "Create a pairing code on ",
+    [
+      "environment"
+    ],
+    ", in its Settings → Sharing & access or with `z3code pair`, and enter it here."
+  ],
+  "58ee8f81748e2766": "Paste a pairing link from the other workstation, or enter its address and pairing code. z3connect connects directly without a relay.",
+  "e1c35e604d2af334": "Pairing link or host",
+  "21fac33319d48489": "Enable links on both workstations and create a one-way link. Tasks require approval.",
+  "4d4bae0235d33bf5": "Could not add provider instance",
+  "c3f9fa259cdecbbd": [
+    "Run an installed ACP executable on ",
+    [
+      "environment"
+    ],
+    "."
+  ],
+  "b4f559305d53abfa": "Label",
+  "a32bedfa7112003e": "Optional marker shown in the picker.",
+  "a48b34d1adb829b6": "Adding...",
+  "7d7b55d8d56519b0": [
+    "Add an account or configure a provider on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "100e99f08fd3ab4b": "Shown in the provider list.",
+  "251dfec07b7c3612": "This driver has no required configuration. You can add the instance now.",
+  "499ef301fbf5d0c6": "Choose colors for added and removed line counts.",
+  "fe399e082d3dc26c": "Red & green (default)",
+  "ad0aa38ee9fe8b32": "Choose how Dev and Nightly environments are identified.",
+  "ae855c2abea26b43": "Show Dev or Nightly artwork in the sidebar header.",
+  "cbf8e3641c788926": "Open the subagents panel when a new subagent starts.",
+  "04f0afcb696860e0": "Reset proactive panels to default",
+  "466c0615a144eb9a": "Open subagents panel proactively",
+  "409e93ab18470e6c": "Adjust the contrast of colors and borders across the interface.",
+  "1ec7e7bb272d81c4": "Higher values make menus, dialogs, and the composer more solid.",
+  "1813954669ddaa0c": "Set how wide messages and the composer can grow on large screens.",
+  "178bafafeb9d19bb": "Comfortable (default)",
+  "00364d9cedf7c909": "Show reasoning effort in the composer as its name, such as High, or as bars.",
+  "09e3374ce6e149d0": "Word (default)",
+  "b39959839820cb3f": "Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.",
+  "d63c0bde4186681f": "Set how fast panels open and close.",
+  "8e7e8ecec78893de": "Reset environment identification to default",
+  "1c5bd1c48e01c189": "Environment identification",
+  "505798f02721ab9f": "Keep branch and worktree controls below the composer after a thread starts.",
+  "ac6cda4a07280973": "Failed to unarchive thread",
+  "27c561953cf60eb0": "Could not load archived threads",
+  "d0091af66f464127": "Checking connected environments.",
+  "733f2678bd120c7e": "Archived threads will appear here.",
+  "d0f1c09ce8cffc05": [
+    "Archived ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    " · Created ",
+    {
+      "i": 2,
+      "v": "rt"
+    }
+  ],
+  "71b051cc106b540c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " scope"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " scopes"
+        ]
+      }
+    ]
+  ],
+  "e7daed778fd4247a": [
+    [
+      "label"
+    ],
+    ": show ",
+    [
+      "scopes"
+    ]
+  ],
+  "6c7942597907c88b": "Could not copy pairing URL",
+  "d73be50d0ec65421": "Could not copy pairing code",
+  "21a479a4e2ae9e93": [
+    "Link created at ",
+    [
+      "time"
+    ]
+  ],
+  "9e63ae73ea8df3f1": "Pairing link scopes",
+  "433cae14fadad2c9": "Clipboard copy is unavailable here. Open or manually copy this full pairing URL on the device you want to connect.",
+  "d9f4dc4452ea2a59": "Clipboard copy is unavailable here. Manually copy this code into another client.",
+  "3d9febf0b185622d": "Client scopes",
+  "c01765f188188dcf": "Failed to create pairing URL.",
+  "78664316c3e044ca": "Could not create pairing URL",
+  "b9a29a7513949379": "Terminal commands can read or change files within the server account’s permissions.",
+  "568aae4a722512f5": "Granted scopes",
+  "95e792b0c8b0121a": "Create a new link to share from this client.",
+  "c70997735272aa6c": "Copy the token and pair from another client using this backend's reachable host.",
+  "13488d9b83ff07dc": "Share",
+  "b40e476b23c85e10": "Generate a one-time link that another device can use to pair with this backend as an authorized client.",
+  "f9688fef8cc2ff10": "Client label (optional)",
+  "f65d50129cd76fd7": "Limit what the paired client can do.",
+  "4e3d361728cb9b37": "Read only",
+  "3ac47fc45cfe7327": "This client can create or revoke access for other devices.",
+  "d7b3a54919b1e460": "No pairing links or client sessions.",
+  "a41860df090da07d": "Advanced",
+  "f5d56981bcdd4e88": "Pauses probes for idle clients, locked hosts, or low power mode.",
+  "e87047c865c6386e": "Allows scoped background probes while any subscribed client remains connected.",
+  "d79c711ae5275da3": "Pauses background probes when a client reports low power mode.",
+  "e67ee465aa5f4640": "Pause on client low power",
+  "dc27cc86b14a782d": [
+    "Custom power policy: ",
+    [
+      "profile"
+    ],
+    "."
+  ],
+  "e1c7c439aca42087": "Choose when to pause background activity across connected devices.",
+  "d35e3d78db4d3e28": "Advanced (one environment)",
+  "e0bb6906c1845d91": "Configure advanced background activity",
+  "af663e8520bb5888": "Background Activity",
+  "a1614714cc5098ba": "Choose how power saving affects background activity.",
+  "e05df18a60c4310e": "Shared policy",
+  "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
+  "9b64c6d9282e032a": "Pause on client low power",
+  "cc310b2ec0179edf": "Configure background activity",
+  "41918aade8ea58a7": "New worktrees use this prefix followed by eight random hexadecimal characters, such as z3code/4a1b2c3d. Leave empty for no prefix.",
+  "26de28405beeaf5c": [
+    "ego lite is not installed, so agents get no browser tools.",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Get ego lite"
+    }
+  ],
+  "aa12834a80447de0": "Agents can use the browser tools, driving ego lite.",
+  "a7907fefb3e0e511": [
+    "Agents can use the browser tools, driving ego lite ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "d5ba2c6b17e39677": "Custom commit instructions for all selected environments",
+  "f366112fbffd0d14": "Write the instructions each selected environment should use.",
+  "7c40c7c6662797ee": "Clipboard API is unavailable while copying connection diagnostics.",
+  "933e1fd1e99baa07": "Failed to copy connection diagnostics to the clipboard.",
+  "4187799b9263e070": "Could not copy diagnostics",
+  "9c298fe9d4700ca6": [
+    "attempt ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "55db22de95835682": "Enter a backend host.",
+  "760cd2da38226a41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " client"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " clients"
+        ]
+      }
+    ]
+  ],
+  "a90dd420b1880cc9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " pairing link"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " pairing links"
+        ]
+      }
+    ]
+  ],
+  "013949ad896e32ac": "Failed to revoke pairing link.",
+  "dff23614ef9faa84": "Could not revoke pairing link",
+  "c0141018210d6de2": "Failed to revoke client access.",
+  "b7015c38581f686e": "Could not revoke client access",
+  "3e4b562f883d33b8": "Revoked 1 other client",
+  "9c0c2b3c20e3c78b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          "Revoked ",
+          [
+            "count"
+          ],
+          " clients"
+        ]
+      }
+    ]
+  ],
+  "8d9150851ebc6c50": "Other paired clients will need a new pairing link before reconnecting.",
+  "9c1b99fcc371af0f": "Failed to revoke other clients.",
+  "316902c450bb7c62": "Could not revoke other clients",
+  "c769ccb88389d452": "Failed to switch the backend on.",
+  "3e804a199e8fac42": "Failed to switch the backend off.",
+  "cb0f6b15004a8e41": "Could not switch backend on",
+  "1ef62094cb3f667b": "Could not switch backend off",
+  "5323bc0a3c5da090": "Failed to remove backend.",
+  "530b136a993dd25b": "Could not remove backend",
+  "cedca32bcfa31fde": [
+    "Forget ",
+    [
+      "environment"
+    ],
+    " and its cached threads on this device? It is offline, so you’ll need to revoke this session on that workstation."
+  ],
+  "e46a3991986a1c43": [
+    "Could not confirm that the session ended on ",
+    [
+      "environment"
+    ],
+    ". Forget it here anyway? You can revoke it on that workstation."
+  ],
+  "95fdc73f6ac30759": "Remote access is already configured. Change network exposure where the server starts.",
+  "a85d67300d52c648": "Only this machine can connect. Restart with a non-loopback host for remote pairing.",
+  "4014c9f0505a6337": "Network exposure information is unavailable.",
+  "f9c7065f2fcf5c40": "Enable network access",
+  "a353886ba6693ab7": "Authorized clients",
+  "49811d498a77ce28": "Primary environment",
+  "7174ec78d27b54d4": "More actions for this machine",
+  "20c4328b8a2ecc7e": "No environment selected",
+  "732f68fd72e6c3ad": "Connect an environment to view its settings and access.",
+  "493685e264877b13": "Showing access for",
+  "dd2ebe5b11195240": "Network exposure changes restart the backend and must be controlled where the server process is launched.",
+  "5efa21c55ba2ac54": "This connection can create access links but cannot view authorized clients.",
+  "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
+  "fe23c9028563a843": "Failed to copy command to the clipboard.",
+  "d149dbd71df93d58": "These databases still hold space freed by history cleanup. Stop the server on each machine before running the repair command.",
+  "891e6a0042a5823d": [
+    "Could not reclaim space on ",
+    [
+      "environment"
+    ]
+  ],
+  "03820481d442c134": "Failed to copy trace ID to the clipboard.",
+  "d9fd80461de4a47e": "Failed to copy the report to the clipboard.",
+  "069f7600cf612ce6": "New conversations with it will fail until this is fixed.",
+  "2e5e7781b296a6f4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "in ",
+          [
+            "count"
+          ],
+          " conversation"
+        ],
+        "other": [
+          "in ",
+          [
+            "count"
+          ],
+          " conversations"
+        ]
+      }
+    ]
+  ],
+  "d1eff411e4030ea5": "Could not open the logs folder",
+  "d931ea4a823c5243": "Machine overloaded",
+  "aaf3a66fde9ae95e": "Not part of a conversation",
+  "36e52cafc2686202": "Connect to this environment to change its icon.",
+  "3668294eefc55e68": "Your session on this environment cannot change its settings.",
+  "191fa21f1cfda1ef": "The host refused this device's sign-in. Pair this address again with Add route.",
+  "26ae99e654c28a70": "This machine",
+  "fd4641ee78daf931": "Find a machine on the map",
+  "b8a547298ca974a4": "Find a machine",
+  "5993714e544d48c6": "No machine by that name",
+  "e53a08b8508be90d": "Select a machine to manage it.",
+  "ab83e8515a739c23": "Drag a plus onto a machine to link them.",
+  "64de9ca9d84bb8cb": "A link reaches one machine and stops there.",
+  "19dc308cff111a9d": "Map of your machines",
+  "eecfcadd76f5b188": "Arrow keys move between machines. Enter opens a machine's details, with its routes and links. Space selects a machine for linking several at once. Tab from an environment reaches its link button. Plus and minus zoom, zero fits the map.",
+  "97c82934bf5a0577": [
+    [
+      "reachable"
+    ],
+    " of ",
+    [
+      "count"
+    ],
+    " reachable, from ",
+    [
+      "sources"
+    ],
+    " environments"
+  ],
+  "266f294dbd384a34": [
+    [
+      "group"
+    ],
+    ": ",
+    [
+      "count"
+    ],
+    " environments with no links, ",
+    [
+      "range"
+    ]
+  ],
+  "d982ce66f5d5bfba": [
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "count"
+    ],
+    " machines linked from ",
+    [
+      "sources"
+    ],
+    ". ",
+    [
+      "summary"
+    ]
+  ],
+  "eec4e084a65c44de": [
+    [
+      "machines",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine"
+        ],
+        "other": [
+          0,
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "c75066b2c89ad52a": "Collapse these machines",
+  "c739cd986a3705a2": [
+    "Show the first ",
+    [
+      "shown"
+    ],
+    " machines on the map"
+  ],
+  "eb48fab0ac9f351e": "Show each machine on the map",
+  "c2879fcb4586a015": [
+    "Link ",
+    [
+      "label"
+    ],
+    " to another machine"
+  ],
+  "707b6166d96ab097": "Drop on a machine to link",
+  "6cf4ef73b9286a55": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine needs a pairing code"
+        ],
+        "other": [
+          0,
+          " machines each need a pairing code"
+        ]
+      }
+    ]
+  ],
+  "5fc39e81d8249875": "Environments",
+  "d7e8ecca12b8195f": "Linked machines",
+  "265d3037f20e74a3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Link to ",
+          0,
+          " machine"
+        ],
+        "other": [
+          "Link to ",
+          0,
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "ff52b2b875909a63": [
+    [
+      "machines",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine"
+        ],
+        "other": [
+          0,
+          " machines"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "links",
+      "plural",
+      {
+        "=0": "no links",
+        "one": [
+          0,
+          " link"
+        ],
+        "other": [
+          0,
+          " links"
+        ]
+      }
+    ]
+  ],
+  "48dbf3495c1f4fb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " environment"
+        ],
+        "other": [
+          0,
+          " environments"
+        ]
+      }
+    ]
+  ],
+  "5bd3710d01a7adb0": "Filter these machines by name",
+  "d4c276eefad167a3": "Each line from here is a saved route to an environment.",
+  "c1352e0a5ec0144f": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "No known machine links here",
+        "one": [
+          "Linked from ",
+          0,
+          " machine"
+        ],
+        "other": [
+          "Linked from ",
+          0,
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "a5a81207a4c4b080": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Links to no one",
+        "one": [
+          "Links to ",
+          0,
+          " machine"
+        ],
+        "other": [
+          "Links to ",
+          0,
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "33eebd6e0005965c": [
+    "Could not load the links ",
+    [
+      "label"
+    ],
+    " holds: ",
+    [
+      "error"
+    ]
+  ],
+  "e0817800dcff657b": "Loading linked environments…",
+  "ea08337bcadd35b4": "No fonts found.",
+  "8a733562dd35829a": "Added after the runtime details in new agent sessions on this workstation. Never copied to other workstations.",
+  "7fbeae607817a44a": [
+    "Could not share ",
+    [
+      "file"
+    ]
+  ],
+  "aee4e69a880e2c05": "Could not update the style check",
+  "cc059f86f0920d11": "Shared",
+  "50fd467b6d31a9e3": "no tool there reads it",
+  "f99c2396be79f0f8": "Not on this workstation; found on another",
+  "ace590c9eff50293": [
+    [
+      "size"
+    ],
+    " in ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " file"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " files"
+        ]
+      }
+    ]
+  ],
+  "9343bc683e98dfaf": [
+    "Could not save ",
+    [
+      "file"
+    ]
+  ],
+  "83079b7f2cb4ff2a": "Could not undo the last save",
+  "2dfdfd64690126d6": [
+    "Could not update ",
+    [
+      "file"
+    ],
+    " on ",
+    [
+      "workstation"
+    ]
+  ],
+  "46cd398a43a8863c": "This session cannot open instruction files here",
+  "a633ce516554e7d4": "They include files in the home folder, so they need the Edit instruction files permission. Open z3code on that machine, or pair again with that permission.",
+  "39ce5563540a835b": "User-level files on this workstation. Choose a project above to add its project files.",
+  "8956c56f6104cdf3": [
+    "User-level files and the files of",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "3803ee8889c52023": "No file is read by more than one tool",
+  "5e522c86f7996f48": "It resolves outside its tool's folder, so edit it where it lives.",
+  "7eb2143b2d004646": "Not copied between workstations",
+  "24b2d9bef4cfca0f": "Compared by name, folder and contents. Install each one on every workstation with its own tool. Some tools list skills only after you start a session.",
+  "43bf8f748f083289": "Focus Next Workspace Area",
+  "b67bb846c01caafa": "Focus Previous Workspace Area",
+  "4a8e8711b4bc9801": "Composer: Opposite Queue or Steer Action",
+  "e576e5296c0e150a": "Composer: Start in Background",
+  "306462f7543ee037": "Composer: Send and Start New Thread",
+  "bc2de252931791fe": "Composer: Send and Go to Next Thread",
+  "2f33fd4ba878579a": "Queue: Send First Queued Message",
+  "f86dc7ceaa1160a9": "Queue: Edit Last Queued Message",
+  "3a23d73a3a244890": "Thread: Next That Needs You",
+  "7d4dfe5f0b59c518": "Thread: Copy Reference",
+  "bd7dc52acd6d47d5": "Terminal: Split Vertical",
+  "9d853fd8bf0cc584": "Right Panel: Toggle",
+  "bed514eecd80caa8": "Right Panel: New",
+  "c4d98b8e8539d89c": "Thread Panel: Toggle",
+  "034609141b80bfb0": "Right Panel: Toggle Maximized",
+  "7cdfefe912b362f2": "Right Panel: Close",
+  "6da15ee94a19d3a5": "Command Palette: Toggle",
+  "51bd15d8252ba5c0": "File Picker: Toggle",
+  "cee9ef2f56b8a6fe": "Project Search: Toggle",
+  "5e3be85aabbe71d4": "Theme Editor: Toggle",
+  "b0b7de4348cbbed4": "Composer: Host",
+  "2b3e2ac45686413a": "Composer: Cycle Host",
+  "1d680532b84734ad": "Composer: Increase Effort",
+  "30a5cf136d6077d4": "Composer: Decrease Effort",
+  "2ba9d34961bf8a86": "Composer: Previous Worktree",
+  "1dfac1ff9d18080f": "Chat: New",
+  "ea0324bb5ddefc34": "Chat: New Local",
+  "a12ba346e38de964": "Chat: New Without Project",
+  "9885c51393e9dc11": "Chat: Find",
+  "8d71d280ab32e12a": "Editor: Open Favorite",
+  "7966c09e415a4f70": "Model Picker: Toggle",
+  "3f1877579ffd92cf": "Model Picker: Previous Provider",
+  "b378cb91ae2cc187": "Model Picker: Next Provider",
+  "8298dd9ebe225f36": "Thread: Regenerate Title",
+  "2d83bb4eaf928741": "Usage: Period: Past 24h",
+  "b9dfc7a0e0eda610": "Reopen Closed Tab",
+  "e4578896f73e2944": [
+    "Model Picker: Jump: ",
+    [
+      "n"
+    ]
+  ],
+  "c173c8bbc749f2b9": [
+    "Run Script: ",
+    [
+      "name"
+    ]
+  ],
+  "70e16db07d20f003": [
+    "Conflicts with ",
+    [
+      "command"
+    ],
+    "."
+  ],
+  "dfe66420cf2c4485": [
+    "Conflicts with ",
+    [
+      "commands"
+    ],
+    ", and more."
+  ],
+  "123d5a1dc0423a93": [
+    "Conflicts with ",
+    [
+      "commands"
+    ],
+    "."
+  ],
+  "8ef4d5c2e49aae58": [
+    "Keybinding for ",
+    [
+      "command"
+    ]
+  ],
+  "86f7e91122095bfc": "Remove",
+  "81675c35f60dde97": "Keybinding for new keybinding",
+  "f27e9cd3dacd4eaa": "The browser may claim some shortcuts first.",
+  "d311efa3f66c37c2": "Unable to save keybinding",
+  "7654e172ff3b2511": "Unable to remove keybinding",
+  "ba861fd9cbf4595e": "Connect an environment to change keybindings.",
+  "7f3a5b387834390b": "z3code does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
+  "be1f3ea0fa490562": "The most recent matching binding wins when both conditions can apply.",
+  "bc73d7a0c9ccc021": "Fix the expression above to continue editing visually.",
+  "d188aae2ef2f1815": "No keyboard shortcut assigned. Click Unassigned to set one.",
+  "d4345c90894a3220": "Open keybindings.json",
+  "e56a8d51219efaa0": "No keybindings match your search.",
+  "9d32746c0e493ffb": "Beta",
+  "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+  "ccc1e5c173b087a2": "Boring sidebar (group by project)",
+  "450a2adc716f74ab": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.",
+  "d15c3375b72fa1de": "Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.",
+  "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
+  "d9522cb91ca2f946": "On a Mac, clone new worktrees from a checkout cached in the z3code home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "0ff0bf154c2c4820": "Prevents system sleep on this Mac, even on battery and after z3code quits. Turn it off before putting the Mac in a bag.",
+  "046b12a123a898bb": "Could not read the Mac’s sleep setting.",
+  "a84b100baeb6604a": "Terminal commands",
+  "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
+  "3142a6397a47397d": "Choose a machine",
+  "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
+  "80bbda74ee500b82": "Machine",
+  "613383a88d730855": "Link several environments",
+  "5b94e4df777b5267": [
+    "Link several machines from ",
+    [
+      "source"
+    ]
+  ],
+  "9a39c49efb0558f8": [
+    "Could not check which machines are already linked, so none can be picked: ",
+    [
+      "error"
+    ]
+  ],
+  "aa7197da5137502b": [
+    "Could not link back: ",
+    [
+      "reason"
+    ]
+  ],
+  "a9787085b681a2a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine needs a pairing code, so it is not listed."
+        ],
+        "other": [
+          0,
+          " machines need a pairing code, so they are not listed."
+        ]
+      }
+    ]
+  ],
+  "dbc792cc6573e39b": [
+    [
+      "linked",
+      "plural",
+      {
+        "one": [
+          "Linked ",
+          0,
+          " machine."
+        ],
+        "other": [
+          "Linked ",
+          0,
+          " machines."
+        ]
+      }
+    ]
+  ],
+  "a2d96a546ef79c08": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine could not link back."
+        ],
+        "other": [
+          0,
+          " machines could not link back."
+        ]
+      }
+    ]
+  ],
+  "c604e6989b8bf55c": [
+    "Also link each machine back to ",
+    [
+      "source"
+    ]
+  ],
+  "54aec45464f14415": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          0,
+          " machine stays one-way."
+        ],
+        "other": [
+          0,
+          " machines stay one-way."
+        ]
+      }
+    ]
+  ],
+  "d0b7b6ce548dcd16": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Link ",
+          0,
+          " machine"
+        ],
+        "other": [
+          "Link ",
+          0,
+          " machines"
+        ]
+      }
+    ]
+  ],
+  "b550d04490078bda": "Agents here can then launch, message and wait on threads on each machine you pick. Each appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
+  "e1c2c3bd84d7bcd7": "This app is not connected to any of the machines you picked.",
+  "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
+  "18b1d4d42b945b34": "Machines",
+  "03860d65c4052ab5": "Checking which machines are already linked…",
+  "9b2844180d015567": "Can send and receive tasks over links you create. Switching off lets running tasks finish.",
+  "fbc2c112381bd4f8": "Only browser access. Enable links here and on the other workstation to delegate tasks.",
+  "c4c2347da89ed91a": "Send tasks to all linked workstations without a click. Only the link access level and the agent’s permission mode limit what it can do.",
+  "6ae265d3fb660da8": "Could not load linked environments",
+  "0b6c86f601844b68": "No linked environments",
+  "5a718fd2af64da40": "Create a one-way link so agents here can send tasks to another workstation.",
+  "0e731b3862330fb5": "Could not link the environment",
+  "f9d267be945341da": [
+    "Could not link ",
+    [
+      "target"
+    ],
+    " back to ",
+    [
+      "source"
+    ]
+  ],
+  "390b19792f7b1601": [
+    "Forget ",
+    [
+      "label"
+    ],
+    "? Agents here stop working there, and their session on ",
+    [
+      "label"
+    ],
+    " ends too if it answers."
+  ],
+  "1165ef1f16873591": [
+    "Revoke \"z3code · …\" in ",
+    [
+      "label"
+    ],
+    "'s Sharing & access to end the session there too."
+  ],
+  "135dc50eb50cd920": "Could not forget the link",
+  "130e51beb6cf5aad": "Link an environment",
+  "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
+  "589540cd305855f6": [
+    "This app has no address for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " that another machine can reach. Enter its HTTP or HTTPS address."
+  ],
+  "328711cef53afae8": [
+    "Create a link on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+  ],
+  "a9f69998d6426861": "Linked environment",
+  "8b15bb11030c1149": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while z3code is open.",
+  "63e2c8e62b42ac1e": "Search licenses",
+  "c25215fb0fe7b236": "Open-source notices are unavailable",
+  "dfabc4c20ab78d41": "No licenses match that search.",
+  "a6f0345697704afa": "Loading open-source notices…",
+  "1a63f2163cf122a4": "setup",
+  "cb07d6a2663a0d1d": "No actions configured.",
+  "b6153d9339da71e2": "on settle",
+  "1b183aaa62d2de13": "Commands that run in this project's checkout or its worktree, with optional shortcuts.",
+  "ad1f1aefc728e522": "Different actions across checkouts",
+  "05cca2c86b13b183": "Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.",
+  "21340e3b5bbbdf5d": "A z3code.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.",
+  "84f1752d64c3152e": "Add actions declared by this checkout without editing them first.",
+  "3b893da0373ab50e": "Add action",
+  "7802c1a28d81ded4": "This provider is not available on this environment.",
+  "3ff3dc70aa94787d": "Model for new threads in this project.",
+  "d7aedaf2fd73c419": "Default model for new threads, selected automatically. Projects can override it.",
+  "da6b32170d640ab8": "Default model for new threads. Projects can override it.",
+  "7e128bf076790e29": "Automatic defaults differ. Select one environment or choose a shared model to edit effort.",
+  "fccf8a01b9edab46": "Defaults differ. Select one environment or choose a shared model to edit effort.",
+  "9e7b6ffbada340d3": "Start threads in the current checkout. Checkpoints, Git status and @ searches skip untracked files.",
+  "aee9e20e0eff89be": "Where new threads in this project start.",
+  "8c7ad7f810c97e18": "Unavailable",
+  "8ee7d7ae0ae8d019": "Used for new threads when the default model's provider is out of usage.",
+  "557c56510769a334": "Permissions for new threads in this project.",
+  "68ed8b9e3bc92b69": "Default permissions for new threads. Projects can override them.",
+  "880416cf8c4578ec": "Failed to add folder",
+  "a2aa9ead8070e476": "Failed to remove folder",
+  "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
+  "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
+  "0aed6e958d5fffcd": "Could not save grouping rule",
+  "c2f0a1ca6aa41d1e": "Add a project from the sidebar to configure it here.",
+  "beb08f0a87c17a7a": "Failed to rename project",
+  "fcd608ad734737d9": "Failed to update project icon",
+  "ee5d3169444bf0f9": "Failed to remove project",
+  "e74d12d1f5e705c4": [
+    "Failed to remove \"",
+    [
+      "title"
+    ],
+    "\""
+  ],
+  "82b10d50406f35b8": "The shared name for this project group in the sidebar and thread lists.",
+  "cae1a7e34f4bb4f7": "Hidden from project pickers. Threads and files are kept.",
+  "ae211d5b43d0bd29": "Hides the project from project pickers. Threads and files are kept.",
+  "40149cfc72f02040": "Failed to archive project",
+  "49acdb7e15af8e7b": "Danger",
+  "d58cd2a76b084587": "Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.",
+  "d99a4e78be52f928": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          "Deletes all ",
+          [
+            "count"
+          ],
+          " checkout entries and their threads on every machine. Files on disk are not touched."
+        ]
+      }
+    ]
+  ],
+  "d179fae673996bf1": "Deletes the project entry and its threads. Files on disk are not touched.",
+  "49336f518559291d": "Use global default",
+  "fc1af5f5b59bca35": "This checkout is no longer available in the selected project and environment.",
+  "d2ad2df4c015f417": "Grouping rule decides how each checkout joins project groups in the sidebar. Changing it can move a checkout to a different project.",
+  "0bdf6ae2117b6c23": "Can't find a setting? Keep this project picked above and hop to any other settings page.",
+  "fde32582280275c3": "Worktree layout",
+  "7acdb0a46d9d1b5b": "Could not load the worktree layout commands",
+  "79088ee5bdc1853e": "Could not approve the command",
+  "010aab97503c9cb2": "Could not revoke the approval",
+  "97a97dd5fb997bb9": [
+    "This project's ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "z3code.json"
+    },
+    " sets up worktree threads with its own commands. They run on this environment's machine with your permissions, and only as approved here: a command whose text changes needs approval again."
+  ],
+  "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",
+  "067beea7d8f6e2c9": "Show all environments",
+  "aa73ec0a003dd6e8": "Only non-sensitive overrides are saved here. Set API keys in the server environment.",
+  "7362e5585220163d": "Device",
+  "2e8d6bb7d3ab294e": [
+    "Select ",
+    [
+      "provider"
+    ]
+  ],
+  "0cd107bb75be1dc8": "Reset to the device setting",
+  "42081c69e172f859": "Run this command in a terminal on this workstation.",
+  "6b841ed86e53896b": "Driver",
+  "c2beebce85252a36": "Display name",
+  "502e1de56ce98af5": "Instance label",
+  "0f3805b152b65454": "Reads local conversation records for the Usage dashboard.",
+  "35ec87449559ba42": "Setup",
+  "7785b9c923092c58": "Runtime",
+  "efdd729d1ffcfa07": [
+    "Authenticated as",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a6f85db69fe94dc7": [
+    "This instance uses",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ", which is not available in this build. Its configuration is preserved."
+  ],
+  "b534d4cd528ede39": "Model preferences and custom models are saved on the selected environment and shared across connected devices.",
+  "b04661ee57be5a4b": "Enter a model slug.",
+  "ce06f2664d54ec51": [
+    "Model slugs must be ",
+    [
+      "max"
+    ],
+    " characters or less."
+  ],
+  "82b13c46005c2eab": "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
+  "b3cc9547be2143e3": "Executable name or path on this environment.",
+  "b43d4173a5e01eb9": "Primary device",
+  "e7b9b5e4a3ea91e6": "Remote device",
+  "1f6bf8c7cb64883d": "Loading provider settings",
+  "1751d18a38fa7550": "Could not connect to this device",
+  "f5e6fabea1e206a2": "Provider settings are unavailable",
+  "716c9edf77921ec7": "Checking what this session is allowed to change.",
+  "a86874fadf5bd02d": [
+    "Waiting for ",
+    [
+      "environment"
+    ],
+    "'s configuration."
+  ],
+  "dd52aea15db9ef48": "Devices",
+  "d9a5354fa8141ace": "Device unavailable",
+  "048f85ecd7dc17b2": "Reconnect this device to set up its provider, or select another device.",
+  "1270f500ab82a525": "No connected devices",
+  "2420c0c7634ef489": "Loading devices",
+  "f2d49e0ae3c10f18": "Connect an execution environment before configuring providers.",
+  "2ecca76dafee06b1": "Reading connected execution environments.",
+  "bf8dc75bfb03ff52": "Could not update provider instance",
+  "5cd280c3d9d2dd27": "This environment does not support this setting. Update z3code on it.",
+  "c7cbf68c5346e288": "Could not delete provider instance",
+  "83df3974f69b8f9e": "Could not reset provider instance",
+  "0886ab613479add3": "Refreshing providers",
+  "70637b2572ccdabd": "Limited permissions",
+  "edfb4e1dda239c75": [
+    "This session can view ",
+    [
+      "environment"
+    ],
+    "'s providers but can't change their settings."
+  ],
+  "9445febcf106dd58": "This provider instance is no longer available on this device.",
+  "414fa5c5df73621c": "No providers configured.",
+  "caba0d2991f8a230": "Advanced",
+  "a790a2086ff74099": "Run claude auth login in a terminal on this workstation.",
+  "a589c2038d11e56c": "Run codex login in a terminal on this workstation.",
+  "5f4280344b1853ea": "Refresh provider status",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "07ad0683a0d8435e": "Update z3code on this environment to rename it.",
+  "5ec972261daee877": "Rename environment",
+  "d9b307729a2ddeaf": "Machine name",
+  "d040286bf20644ef": "Could not restart resource monitor",
+  "6630943eadffa2ad": "No retained process samples in this window.",
+  "217b8df0fc8e3f8c": "Clipboard API is unavailable while copying MCP URL.",
+  "1cd9f4b9279781b9": "Failed to copy MCP URL to the clipboard.",
+  "1936a63ac805b25d": "Clipboard API is unavailable while copying trace ID.",
+  "2fb402f2177b704f": "Could not copy MCP URL",
+  "98bf1d8f67015315": "Could not copy trace ID",
+  "5e0da5abb10c02b6": "Switched off",
+  "0b0107b168d39d5f": [
+    "Versions: ",
+    [
+      "serverVersion"
+    ],
+    " → ",
+    [
+      "clientVersion"
+    ]
+  ],
+  "7f209eb6bb209579": "Routes",
+  "079b2bbb90b80932": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " route"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " routes"
+        ]
+      }
+    ]
+  ],
+  "36fe056f9e13d36f": [
+    "Unpin ",
+    [
+      "label"
+    ]
+  ],
+  "b71568956ab7ff02": [
+    "Pin ",
+    [
+      "label"
+    ]
+  ],
+  "72d9ee76f49fdc3f": "Hide routes",
+  "f43cde9caafdd870": [
+    "Give this URL to an agent running on this machine: ",
+    [
+      "url"
+    ]
+  ],
+  "b1c1013f48732aec": [
+    "Give this URL to an agent that can reach this environment: ",
+    [
+      "url"
+    ]
+  ],
+  "96d51612db17aa17": "On the other workstation, open Settings → Workstations and create a pairing link. Paste it here to connect.",
+  "0f484a0f0e6fd385": [
+    "Loading scheduled tasks on ",
+    [
+      "environments"
+    ]
+  ],
+  "b8a4f85c2d1fe38e": [
+    "Could not load scheduled tasks: ",
+    [
+      "environments"
+    ]
+  ],
+  "8e9ec7138b378b59": [
+    "No tasks on ",
+    [
+      "environments"
+    ]
+  ],
+  "dd23ffb4bc888868": "Clipboard API is unavailable while copying webhook URL.",
+  "8a239b0b1a372440": "Failed to copy webhook URL to the clipboard.",
+  "6127c8cf5b30f592": "Task unavailable",
+  "3061e50bc3dcb4ed": "This task was deleted or belongs to a different project. Check your project filter.",
+  "66afbc53d179fdf9": "No scheduled tasks",
+  "a54148101058f077": "No tasks match this environment and project selection.",
+  "dfbb301a7642e809": "Environment disconnected",
+  "6b8a454421a668d0": [
+    "Reconnect ",
+    [
+      "label"
+    ],
+    " to view its scheduled tasks."
+  ],
+  "fc29cdce9f0c7403": "Could not load scheduled tasks",
+  "b0526919863fa87e": "Could not update scheduled task",
+  "54cb3102eb65bb64": "Could not rotate webhook URL",
+  "1855d5d0f7f62b9e": "Each run starts a new thread with the workspace and model below.",
+  "30cac4300861b79b": "The first run starts a thread with the workspace and model below. Later runs continue that conversation.",
+  "407884d418462d6c": "The first run starts a thread with the workspace and model below. Later runs post there, each in a fresh session without earlier runs' context.",
+  "93b04434101c9bf1": "Search all threads...",
+  "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
+  "e14a0fd1e6818598": "This environment runs an older z3code. Update it to schedule a one-time task, or pick another schedule.",
+  "e9cb2528597b7ea5": "Could not save scheduled task",
+  "38a217dd7e45602f": "Unavailable environment",
+  "7fb7c49543b38696": "e.g. Check for Sentry issues",
+  "bd129acbdbfac7e9": "Coalesce key",
+  "3c4ed51259b1f89a": "Coalesce window",
+  "58d9625d53534eab": "No environments available",
+  "5a8eb023f363e0d8": "Connect an environment to manage scheduled tasks.",
+  "9bb9879a90bfb76d": "Recent requests to this task's webhook URL.",
+  "f225597751185044": "Run a prompt automatically on an interval, at a fixed time, once at a set date, or when a webhook is called.",
+  "fa1c2d60bf41ddc8": "Reconnect this environment before saving.",
+  "038b86fd8ba9a6aa": "This task uses a legacy interval below one minute. Saving updates it to at least one minute.",
+  "a844a27ea5562bea": "Coalescing runs the latest payload once when the window from the first delivery closes. Empty keys run normally.",
+  "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
+  "b41a9b2908845dac": [
+    "Hibernated: ",
+    [
+      "sessions"
+    ],
+    " · Skipped: ",
+    [
+      "skipped"
+    ],
+    " · Orphan processes stopped: ",
+    [
+      "stopped"
+    ]
+  ],
+  "f704b84c2611050c": "No sessions or orphan processes are eligible right now.",
+  "c66a4a229a5257ca": "These sessions will hibernate and their servers and background commands will stop. A new message resumes a session. Jobs keep running.",
+  "bd564016d1fb345c": "Minutes to keep an idle agent running. Hibernation stops its processes, including servers. Active, pinned and waiting threads are protected.",
+  "36cd895e37a0df24": "Above this limit, hibernate the oldest sessions idle for at least 30 minutes. Sessions with servers or background work stay warm.",
+  "b4698e38cc0c3e34": "Warm sessions",
+  "d8443f4682ae08fe": "Limit warm sessions",
+  "a0d834faf188b958": "Use the same 30-minute rule when the workstation runs low on memory, even without a session limit.",
+  "6e73ad271b3ff976": "Hibernate under memory pressure",
+  "472901928a621281": "Review sessions idle for at least 30 minutes and any orphan processes before stopping them. Jobs keep running.",
+  "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
+  "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
+  "3fa51936e068fcb4": "Same on all machines",
+  "473ea76fac6331f3": "Settings breadcrumb",
+  "34e6a30e96e3a25c": "Project Grouping",
+  "ca14743711c0ef6a": "Couldn’t restore theme settings",
+  "5800d26cbadde60a": "Display",
+  "76fe26bbd888a7eb": [
+    [
+      "modifierLabel"
+    ],
+    " + Enter for multiline prompts"
+  ],
+  "eeaf7e17a6924e98": "Choose when Enter sends a prompt or inserts a new line",
+  "67684646fd3d0740": "Also include skills in the / command menu. Skills always appear when you type $.",
+  "35e215c75ee4d42c": "Follow-ups",
+  "1f17a69cfdc736ab": [
+    "Queue follow-ups while the agent runs or steer the current run. Press ",
+    [
+      "modifier"
+    ],
+    " + Enter for single-line prompts or ",
+    [
+      "modifier"
+    ],
+    " + Shift + Enter for multiline prompts to do the opposite for one message."
+  ],
+  "c799dfbe897ec20c": [
+    "Queue follow-ups while the agent runs or steer the current run. Press ",
+    [
+      "modifier"
+    ],
+    " + Shift + Enter to do the opposite for one message."
+  ],
+  "8c117d69555d4a8d": [
+    "Queue follow-ups while the agent runs or steer the current run. Press ",
+    [
+      "modifier"
+    ],
+    " + Enter to do the opposite for one message."
+  ],
+  "1559fec0d1a30de3": "Subagents and side chats",
+  "0b70e2dcdd9de738": [
+    "Where a click opens a subagent, a side chat, or a thread on a linked environment. ",
+    [
+      "modifier"
+    ],
+    "-click or middle-click opens it in the main view instead."
+  ],
+  "2b7cf1e15921ea23": [
+    "Where a click opens a subagent, a side chat, or a thread on a linked environment. ",
+    [
+      "modifier"
+    ],
+    "-click or middle-click opens it in the side panel instead."
+  ],
+  "8467ff4782eb3d00": "Side panel",
+  "f81a46ae2bdf1781": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "c805c04e419a7bda": "What a screen reader hears from the open thread: a turn starting, needing you, and ending. Status and messages adds what the agent writes before its last message. Everything adds each step.",
+  "e105b889a58b66db": "Start the window title with the thread's status, like Needs approval, and its name, so screen readers read them first when you switch apps. Taskbars, shared screens, and time trackers see it too.",
+  "d0f59e3bd18a620a": "When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.",
+  "684552d8719c3a60": "Leave empty to use \"~/\" when the Add Project browser opens.",
+  "537b13fd9a0e132a": "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
+  "a2311e0445c5d648": "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
+  "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
+  "35529621835469c0": "Any new activity un-settles a thread automatically.",
+  "0dc7f98e2f13f9fa": "Use the text generation model to name new threads. When off, the first message supplies the title locally. You can still regenerate a title on request.",
+  "cd3bbca43f9ed096": "The selected targets use different streaming modes.",
+  "9c3b2b8fc500f495": "Resume interrupted threads when the selected workstations start again.",
+  "e65136ce506339f5": "All selected connected environments must support restart continuation.",
+  "8ebe375a9f9a2170": "Prevent idle sleep while agents work. This does not change what happens when you close the lid.",
+  "a468efeb1dea3419": "Inspect processes, resource use, and logs on this environment.",
+  "87cd79254ab0a7e9": "Inspect processes, resource use, and logs on one environment at a time.",
+  "074d225fd9ccdd66": "Current version of the application.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
+  "4caaafb5bd6e5556": "Legal",
+  "f8506441067a9e6e": "Notices for dependencies, assets, and optional tools used by z3code.",
+  "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
+  "83ca942c7163904f": "Combine matching repositories across environments.",
+  "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
+  "b4c541137a76b351": "Fold working and monitoring threads into a Working section. They return to the top of the inbox when they need you. The boring sidebar in Labs has no Working section.",
+  "e815f49e5abedcfd": "Ask before unpinning a thread from the pinned section.",
+  "41210f99adeeba78": "Require a second click on the inline archive action before a thread is archived.",
+  "84f3d2cefc8d2a74": "Ask before deleting a thread and its chat history.",
+  "ca169211b232a6c4": "Ask before closing terminals and stopping their running processes.",
+  "72c7fda6ae301e6d": "System default follows your browser or OS language.",
+  "b9ebecdb8db71466": "System default follows your browser or OS clock preference.",
+  "62f8a7774dc1ffb7": "Queue",
+  "c711b55bc1500f08": "Steer",
+  "e79128045796685d": "Side panel",
+  "d81dc62319ba223e": "Main view",
+  "126a28a1ad4b2d57": "Connect an environment to choose its text generation model.",
+  "5fe5a45199fa9c07": "No text generation providers available.",
+  "d797fbfe831c7e34": "Open all environments",
+  "f8b3f2e302dc515d": "Environment scope",
+  "6cecf6b05caea42f": "No environments",
+  "51bac5d7ec223674": "All environments",
+  "6a89b55580e58502": "Search environments",
+  "4621c679ba854397": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": [
+        {
+          "t": "span",
+          "i": 2,
+          "c": "Applying settings for"
+        },
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 4,
+      "c": [
+        {
+          "t": "span",
+          "i": 5,
+          "c": "on"
+        },
+        {
+          "i": 6,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 7,
+      "c": [
+        {
+          "t": "span",
+          "i": 8,
+          "c": "in"
+        },
+        {
+          "i": 9,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "351f6930c132a3fc": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": [
+        {
+          "t": "span",
+          "i": 2,
+          "c": "Applying settings for"
+        },
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 4,
+      "c": [
+        {
+          "t": "span",
+          "i": 5,
+          "c": "on"
+        },
+        {
+          "i": 6,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "c67257a88f8de917": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": [
+        {
+          "t": "span",
+          "i": 2,
+          "c": "Applying settings for"
+        },
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 4,
+      "c": [
+        {
+          "t": "span",
+          "i": 5,
+          "c": "across"
+        },
+        {
+          "i": 6,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 7,
+      "c": [
+        {
+          "t": "span",
+          "i": 8,
+          "c": "in"
+        },
+        {
+          "i": 9,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "f657b90c8abb7649": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": [
+        {
+          "t": "span",
+          "i": 2,
+          "c": "Applying settings for"
+        },
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    },
+    {
+      "t": "span",
+      "i": 4,
+      "c": [
+        {
+          "t": "span",
+          "i": 5,
+          "c": "across"
+        },
+        {
+          "i": 6,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "6dc60d2bf74253b3": "Show all navigation entries",
+  "4ffc7bec32e0b867": [
+    "Navigation entries: ",
+    [
+      "enabled"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " on"
+  ],
+  "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
+  "f9f538bd9cc68303": "Choose what sidebar thread cards show, and where.",
+  "e5ff1b8fe8ba62ee": "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.",
+  "2ac620aaa9462e5e": "Menus offer only Custom…",
+  "ae45aa87831dc0de": [
+    "Menu now: ",
+    [
+      "options"
+    ]
+  ],
+  "80efb3b748eec039": [
+    [
+      "counts"
+    ],
+    " on every machine"
+  ],
+  "d8acde017c3b7913": "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the z3code home folder.",
+  "04c843c8b869cb4d": "Could not load the last run.",
+  "f6c8a58623c3a00c": [
+    "Could not run cleanup on ",
+    [
+      "label"
+    ]
+  ],
+  "4b2f52e1b5de48cb": "Update the selected environments to use storage cleanup, or choose a machine that supports it.",
+  "322ac4ef68a717f0": "Mixed across selected machines",
+  "5fbcb53641bf6fa4": "Update the selected machines to configure project worktree cleanup.",
+  "a086e2c3cf2cb8b4": "Keep this project's worktrees until you delete them manually.",
+  "aefb897336d83a00": "Use these rules for this project.",
+  "4b79ca149209a529": "Use each machine's worktree cleanup settings.",
+  "b56e53355a6f79d5": "Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept.",
+  "95e51fb2a4835d64": "Remove finished subagent worktrees when their commits are included in the default branch.",
+  "637c45d691822ab4": "Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept.",
+  "9ecd713745bf4623": "Offline machines will not get this setting",
+  "3d0e295b86d9e213": "Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept.",
+  "c05ccb338ab7c6a5": "Remove worktrees with no commits beyond the default branch.",
+  "9b4cb2120752a649": "Delete inactive rotated log files after this many days. Current logs are kept.",
+  "de770505be25f1ff": "Folder",
+  "ada7b9a4d96959d2": "Thread",
+  "9e2be427e443b069": "Inherit",
+  "d292627e33bc2cc2": "Custom",
+  "a899361f5deb3476": "Any local files",
+  "8c92f29a2b29adb5": "Uncommitted changes",
+  "deb572d6e83f3818": "Edited tracked files",
+  "6c9ca70d911e6781": "Tasks are set for each machine, not for a project. Choose a machine to change them.",
+  "75261b2e32f306f0": "A project with its own .beads folder always uses it. Other projects show the tasks of this folder; leave it empty to turn tasks off for them.",
+  "1081dcff5cae6f79": "The name a claimed task is assigned to, built from {provider}, {model} and {thread}. Leave it empty to use the default.",
+  "0a65fbae14272919": "Only blocked tasks with a matching label wait on you, for example wait:*. Leave it empty to show every blocked task.",
+  "56658a30ce5e5c0a": "Choose one environment to configure its telemetry exports.",
+  "87fb0a5eaba4f3c3": [
+    "Running: ",
+    [
+      "url"
+    ]
+  ],
+  "e5de18ea241cee1e": "Running: Disabled",
+  "1dae57731ff3ce36": "Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.",
+  "548a8f439f9fef20": "Add a model API to write thread titles without starting a coding agent.",
+  "6cd8b646b9e46f4f": "Off · ",
+  "ce952476cd75070a": "Writes thread titles without starting a coding agent. Set the API key in the server environment.",
+  "9d9bb2b3999c408b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " answered. It works."
+  ],
+  "d8fe3e9ff7db436b": "Could not save your theme",
+  "962f37a526531b9b": "Could not save the theme.",
+  "693e114c9f789723": "Could not create the theme.",
+  "f29b5cd5f7b28391": "Could not read that file. Paste the JSON below instead.",
+  "74f286588f849892": "The selected targets use different translation modes.",
+  "fa7d4ad3c25e571f": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
+  "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
+  "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
+  "1ae31b10cb1d9e0d": "No project skills reported",
+  "923481dd06289c44": "Some agents list skills only after you start a session in this checkout.",
+  "7d15dc75ec276b91": "Reading your agents' configs…",
+  "14f96c8b70800339": "Couldn't read your agents' configs",
+  "afa0931235ed3081": "No MCP servers found",
+  "1bdeaa71a210355e": "No configured provider names one in its configuration.",
+  "d2186474e9a34805": "Server",
+  "691bcce6373a040c": "Configuration file",
+  "e9f4c03a60bb16e0": "From",
+  "1c1ddbbd4567f2ab": "Disabled",
+  "1c5d25b5c3efcf91": "SSE transport",
+  "cd06083d34011f56": "Everything outside code blocks and the terminal.",
+  "74f5809cf881d8cd": "Only the box you write prompts in. Mono works well here.",
+  "2cdc4e8ded89f63e": "Terminal output, independent from code blocks and file previews.",
+  "c5523964c6410c74": "Use thinner grayscale text smoothing instead of the macOS default.",
+  "665a85fcfae5ddff": "Wrap long lines in code blocks and file previews by default.",
+  "34396a05933bcb3e": "Set the prompt, code, and terminal fonts separately instead of one monospace font.",
+  "e2e8d16bb34d30c9": "Extra High",
+  "21c4783f565470ea": "Fast Mode",
+  "e855a298a345f695": "Waiting for the server to report installation and authentication details.",
+  "560eb62d8622b9e2": "This provider is installed but disabled for new sessions in z3code.",
+  "08edaeb8f59af541": [
+    "Not authenticated · ",
+    [
+      "method"
+    ]
+  ],
+  "70a1cf200c5e035f": "Not authenticated",
+  "bcc224427dcbd12b": [
+    "Authenticated · ",
+    [
+      "method"
+    ]
+  ],
+  "ba513bd51a61d626": "Authenticated",
+  "0d056a98f0a43182": "Coalesce key must contain a valid request placeholder.",
+  "8e946af2ec660847": "Coalesce window must be whole seconds from 10 to 3600.",
+  "e41c3578557b5093": "Coalesced",
+  "78f1a93496fc08c7": "This setting is environment-wide and cannot be overridden by a project.",
+  "2cd5344147152fed": "Connect the selected checkouts, or update their environments, to save a project override.",
+  "12036a935185b94f": "Connect an environment to save this setting.",
+  "a13bf104e9658b64": "Connect the selected checkouts, or update their environments, to reset this override.",
+  "ccbf9b85953438d9": "Connect the environments to reset these overrides.",
+  "bb07d11abf370eed": "Background policy details",
+  "c0b6755ebd063022": "Reset override to default",
+  "ee3a7b625ec7399d": "This connection lacks permission to change settings on the primary environment.",
+  "68449937bfdab97c": "Reconnect the selected environment to change this setting.",
+  "2e31de228d8d4aa6": "Environment-wide setting. Select an environment to change it.",
+  "4bec371d2bc40155": "Mixed across selected environments",
+  "c4477849dc0359c1": "Inherited from environment",
+  "c57cf74f4032f4ac": "Set on the environment",
+  "ccc2752d7196d198": "This environment is no longer available.",
+  "5145e5f0cbd6a98b": "This checkout is no longer available in the selected project and environment.",
+  "a1b1741582304d10": "This project has no checkout on this environment.",
+  "0ece23c84a555473": "This checkout's environment is no longer available.",
+  "b35682794f0edef1": "Connections",
+  "6d8e3d01a4c7a48f": "new thread default runtime mode supervised approvals auto accept edits full access",
+  "260d296023d10fed": "Hibernate idle agents",
+  "96d16ce0599dde5f": "session sleep timeout idle minutes",
+  "3eb589386105b027": "Live Processes",
+  "d04a21c084ed59ec": "Latest Failures",
+  "134868bb47a51f28": "Most Common Failures",
+  "879ba17e4841fdc9": "Slowest Spans",
+  "fd4eb211c6821a97": "Top Span Names",
+  "56530cce23d87a06": "Environment icon",
+  "abf442f5d96ccc55": "Failed to save project actions",
+  "6e3ed65e6d847101": "No available machine, or another action change is saving.",
+  "6122526b8479a6bd": "Actions not saved",
+  "27eaed50af3b806b": "This connection cannot change environment settings.",
+  "88e95224b094fc59": [
+    "This model is unavailable on ",
+    [
+      "environment"
+    ],
+    ". Select that environment to choose its model separately."
+  ],
+  "d0e044944aaf0bfb": "This model is unavailable on a selected environment. Select that environment to choose its model separately.",
+  "1c87438d92076772": [
+    "Could not save on ",
+    [
+      "label"
+    ],
+    ": ",
+    [
+      "message"
+    ]
+  ],
+  "c153f5c952ec25fd": [
+    [
+      "count"
+    ],
+    " machines need attention"
+  ],
+  "dbf65348c52b51c2": [
+    [
+      "count"
+    ],
+    " machines are low on memory"
+  ],
+  "a7bebb258ce00a08": [
+    [
+      "count"
+    ],
+    " machines are almost out of disk space"
+  ],
+  "363c45212a7c270b": [
+    [
+      "count"
+    ],
+    " machines are overloaded"
+  ],
+  "e9d48e7c2bae2f68": "Force stopping...",
+  "0470729a34dd357e": [
+    "Using ",
+    [
+      "usage"
+    ],
+    " while this machine is low on memory. Stopping it helps the rest."
+  ],
+  "1b5ae1eb8c0df5a5": [
+    "Using ",
+    [
+      "usage"
+    ],
+    " while this machine is overloaded. Stopping it helps the rest."
+  ],
+  "ce76597f83394625": [
+    "Could not assign ",
+    [
+      "task"
+    ]
+  ],
+  "de8514dc74e4914c": "Could not defer tasks",
+  "d55b1aa24be276b2": [
+    "Could not close ",
+    [
+      "task"
+    ]
+  ],
+  "a1c473ff6cd6a14e": [
+    "Could not release ",
+    [
+      "task"
+    ]
+  ],
+  "aed147971ae54e39": "Failed to copy",
+  "5405ebf5286bcdb1": "Failed to copy error-message to the clipboard.",
+  "f2a4915f1ec97118": [
+    "Fast use, ",
+    [
+      "timeLeft"
+    ],
+    "% of the time is left"
+  ],
+  "bf5820334183a2cc": [
+    "Slow use, ",
+    [
+      "timeLeft"
+    ],
+    "% of the time is left"
+  ],
+  "ed623618ac863429": [
+    "Even use, ",
+    [
+      "timeLeft"
+    ],
+    "% of the time is left"
+  ],
+  "be42c99597e89446": "Needs your permission",
+  "8f20500901849848": "Blank cache rates use the input price. Enter 0 for free tokens. A mapped model’s usage counts as the model it maps to.",
+  "51519b16e4acade6": "Mixed cells keep each workstation’s rate until you edit them.",
+  "00933e00ea3ba26b": "Could not save. Try again.",
+  "7196a691b6f6f9c1": [
+    "Primary environment request failed during ",
+    [
+      "operation"
+    ],
+    " (HTTP ",
+    [
+      "status"
+    ],
+    ")."
+  ],
+  "5c2718d4f7ef8bb4": "Authentication failed."
 }

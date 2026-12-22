@@ -1,14 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
-import { staticScripts, type BuiltChunk } from "../vite/preloadRoute";
+import { preloadTags } from "../vite/preloadRoute";
+import { ROUTE_SCRIPTS_ID } from "./lib/routeScripts";
 
-const chunk = (
-  fileName: string,
-  facadeModuleId: string | null,
-  imports: readonly string[],
-): BuiltChunk => ({ type: "chunk", fileName, facadeModuleId, imports });
+const chunk = (fileName: string, facadeModuleId: string | null, imports: readonly string[]) =>
+  ({ type: "chunk", fileName, facadeModuleId, imports }) as const;
 
-it("lists what the app and a route import, each file once and without what they load later", () => {
+it("announces the app's scripts and only lists what the route needs beyond them", () => {
   const bundle = {
     "app.js": chunk("app.js", "/web/src/main.tsx", ["react.js"]),
     "react.js": chunk("react.js", null, []),
@@ -17,11 +15,21 @@ it("lists what the app and a route import, each file once and without what they 
     "terminal.js": chunk("terminal.js", "/web/src/terminal.tsx", []),
     "app.css": { type: "asset" },
   } as const;
-  expect(staticScripts(bundle, ["/src/main.tsx", "/src/routes/_chat.tsx?split"])).toEqual([
-    "app.js",
-    "react.js",
-    "chat.js",
-    "timeline.js",
+  const link = (href: string) =>
+    expect.objectContaining({
+      tag: "link",
+      attrs: { rel: "modulepreload", crossorigin: true, href },
+    });
+  expect(preloadTags(bundle, "/", "/src/main.tsx", "/src/routes/_chat.tsx?split")).toEqual([
+    link("/app.js"),
+    link("/react.js"),
+    expect.objectContaining({
+      tag: "template",
+      attrs: { id: ROUTE_SCRIPTS_ID },
+      children: [link("/chat.js"), link("/timeline.js")],
+    }),
   ]);
-  expect(() => staticScripts(bundle, ["/src/routes/moved.tsx"])).toThrow("/src/routes/moved.tsx");
+  expect(() => preloadTags(bundle, "/", "/src/main.tsx", "/src/routes/moved.tsx")).toThrow(
+    "/src/routes/moved.tsx",
+  );
 });
