@@ -162,10 +162,10 @@ const byTrouble = (left: FleetLinkEdge, right: FleetLinkEdge) =>
 
 /** A machine's outline carries its link's health too. */
 function healthBorder(health: PeerLinkHealth): string {
-  if (health.kind === "expired") return "border-dotted border-destructive/70";
-  if (health.kind === "failing") return "border-destructive/70";
-  if (health.kind === "unreachable") return "border-dashed border-foreground/35";
-  return health.expiresInDays === null ? "border-border" : "border-warning/70";
+  if (health.kind === "expired") return "border-dotted border-destructive";
+  if (health.kind === "failing") return "border-destructive";
+  if (health.kind === "unreachable") return "border-dashed border-muted-foreground";
+  return health.expiresInDays === null ? "border-border" : "border-warning";
 }
 
 /** How each route state is drawn: the one in use stands out, the rest stay quiet. */
@@ -176,17 +176,17 @@ const ROUTE_STYLES: Record<
   "in-use": {
     wire: "text-success",
     width: 1.75,
-    pill: "border-success/70 font-medium text-foreground",
+    pill: "border-success font-medium text-foreground",
   },
-  standby: { wire: "text-muted-foreground/60", width: 1, pill: "border-border" },
-  trying: { wire: "text-warning", width: 1, dash: "1 4", pill: "border-warning/60" },
-  down: { wire: "text-muted-foreground/60", width: 1, dash: "4 4", pill: "border-dashed" },
-  idle: { wire: "text-muted-foreground/40", width: 1, dash: "4 4", pill: "border-dashed" },
+  standby: { wire: "text-muted-foreground", width: 1, pill: "border-border" },
+  trying: { wire: "text-warning", width: 1, dash: "1 4", pill: "border-warning" },
+  down: { wire: "text-muted-foreground", width: 1, dash: "4 4", pill: "border-dashed" },
+  idle: { wire: "text-secondary-label", width: 1, dash: "4 4", pill: "border-dashed" },
   refused: {
-    wire: "text-destructive/80",
+    wire: "text-destructive",
     width: 1,
     dash: "4 4",
-    pill: "border-dashed border-destructive/60 text-destructive",
+    pill: "border-dashed border-destructive text-destructive",
   },
 };
 
@@ -1075,14 +1075,14 @@ function FleetLegend({ twoWay }: { readonly twoWay: boolean }) {
         {gt`Offline`}
       </li>
       <li className="flex items-center gap-1.5">
-        <svg aria-hidden viewBox="0 0 22 6" className="h-1.5 w-5.5 text-foreground/70">
+        <svg aria-hidden viewBox="0 0 22 6" className="h-1.5 w-5.5 text-muted-foreground">
           <path d="M0 3L22 0.5V5.5Z" fill="currentColor" />
         </svg>
         {gt({ context: "noun, in a map legend: a line joining two linked machines" })`Link`}
       </li>
       {twoWay ? (
         <li className="flex items-center gap-1.5">
-          <svg aria-hidden viewBox="0 0 22 8" className="h-2 w-5.5 text-foreground/70">
+          <svg aria-hidden viewBox="0 0 22 8" className="h-2 w-5.5 text-muted-foreground">
             <path d="M5 4H17" stroke="currentColor" strokeWidth="1.75" />
             <path d="M0 4L6 0.5V7.5ZM22 4L16 0.5V7.5Z" fill="currentColor" />
           </svg>
@@ -1722,7 +1722,7 @@ const FleetScene = memo(function FleetScene({
             className={cn(
               "absolute flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-1.5 text-2xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:border-primary aria-pressed:text-primary",
               lit === null || lit.edges.has(edge.id) ? healthTone(health) : null,
-              badge.onDemand && "z-10 shadow-sm/5",
+              badge.onDemand && "z-10",
               fadeName(lit !== null && !lit.edges.has(edge.id)),
             )}
             onClick={() => onSelect(isSelected("edge", edge.id) ? null : target)}
@@ -1802,8 +1802,8 @@ const FleetScene = memo(function FleetScene({
               {...focusProps({ kind: "stack", id: stack.id }, face, spoken)}
               className={cn(
                 nodeClass(stack.id),
-                "flex-col items-stretch overflow-clip rounded-lg border bg-card hover:border-foreground/50",
-                partialBand > 0 ? "border-warning/60" : "border-foreground/25",
+                "flex-col items-stretch overflow-clip rounded-lg border bg-card hover:border-muted-foreground",
+                partialBand > 0 ? "border-warning" : "border-border",
                 group !== null && "border-dashed",
                 holdsSelection(stack) && "ring-2 ring-primary ring-inset forced-colors:outline-2",
               )}
@@ -1826,7 +1826,7 @@ const FleetScene = memo(function FleetScene({
                 ) : (
                   <span className="flex items-center gap-1.5 text-2xs leading-4 text-muted-foreground">
                     {only !== undefined && stack.sources.length === 1 ? (
-                      <AccessMeter access={only.access} className="text-foreground/70" />
+                      <AccessMeter access={only.access} className="text-muted-foreground" />
                     ) : null}
                     <span className="whitespace-nowrap tabular-nums">
                       {gt`${plural(
@@ -1844,7 +1844,7 @@ const FleetScene = memo(function FleetScene({
                 // The headline of a stack that is partly down: its own band, never cut short.
                 <span
                   style={{ height: partialBand }}
-                  className="flex shrink-0 items-center gap-1.5 border-t border-warning/30 bg-warning/16 px-2.5 text-2xs leading-none font-semibold text-warning-foreground forced-colors:border-t-2"
+                  className="flex shrink-0 items-center gap-1.5 bg-warning-surface px-2.5 text-2xs leading-none font-semibold text-warning-foreground forced-colors:border-t-2"
                 >
                   <TriangleAlertIcon aria-hidden className="size-3 shrink-0 text-warning" />
                   <span className="shrink-0 whitespace-nowrap tabular-nums">
@@ -1859,7 +1859,7 @@ const FleetScene = memo(function FleetScene({
                       },
                     )}`}
                   </span>
-                  <span className="h-1 min-w-0 flex-1 overflow-clip rounded-full bg-warning/25 forced-colors:hidden">
+                  <span className="h-1 min-w-0 flex-1 overflow-clip rounded-full bg-muted forced-colors:hidden">
                     <span
                       className="block h-full rounded-full bg-warning"
                       style={{ width: `${(stack.reachable / count) * 100}%` }}
@@ -1898,7 +1898,7 @@ const FleetScene = memo(function FleetScene({
                 tabIndex={fleetMoreNodeId(stack.id) === tabStop ? 0 : -1}
                 style={{ left: more.x, top: more.y, width: more.width, height: more.height }}
                 className={cn(
-                  "absolute flex cursor-pointer items-center rounded-md border border-dashed border-foreground/30 px-2 text-2xs leading-none text-muted-foreground outline-none hover:border-foreground/55 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  "absolute flex cursor-pointer items-center rounded-md border border-dashed border-border px-2 text-2xs leading-none text-muted-foreground outline-none hover:border-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   APPEAR,
                 )}
                 onClick={() => onSelect({ kind: "stack", id: stack.id })}
@@ -1926,7 +1926,7 @@ const FleetScene = memo(function FleetScene({
               {...focusProps(target, rect, node.label)}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 rounded-full border border-foreground/25 bg-card px-3.5 text-foreground hover:border-foreground/50",
+                "gap-2 rounded-full border border-border bg-card px-3.5 text-foreground hover:border-muted-foreground",
               )}
             >
               <ClientIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -1960,7 +1960,7 @@ const FleetScene = memo(function FleetScene({
               )}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 border bg-card text-foreground/90 hover:border-foreground/50 hover:text-foreground",
+                "gap-2 border bg-card text-foreground hover:border-muted-foreground",
                 compact ? cn("rounded-md px-2", APPEAR) : "rounded-lg px-2.5",
                 first ? healthBorder(first.health) : "border-border",
               )}
@@ -2004,7 +2004,7 @@ const FleetScene = memo(function FleetScene({
                 )}
               </span>
               {compact || !shown ? null : (
-                <AccessMeter access={shown.link.access} className="text-foreground/70" />
+                <AccessMeter access={shown.link.access} className="text-muted-foreground" />
               )}
             </button>
           );
@@ -2021,7 +2021,7 @@ const FleetScene = memo(function FleetScene({
               )}
               className={cn(
                 nodeClass(node.id),
-                "gap-1.5 rounded-md border border-dashed border-foreground/25 bg-card px-2 text-foreground/90 hover:border-foreground/50 hover:text-foreground",
+                "gap-1.5 rounded-md border border-dashed border-border bg-card px-2 text-foreground hover:border-muted-foreground",
                 APPEAR,
               )}
             >
@@ -2029,9 +2029,9 @@ const FleetScene = memo(function FleetScene({
                 aria-hidden
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  node.kind === "environment" && node.enabled
-                    ? connectionPhaseDotClassName(node.phase)
-                    : "bg-muted-foreground/40",
+                  connectionPhaseDotClassName(
+                    node.kind === "environment" && node.enabled ? node.phase : "offline",
+                  ),
                 )}
               />
               <span className="truncate text-2xs leading-none">{node.label}</span>
@@ -2072,15 +2072,15 @@ const FleetScene = memo(function FleetScene({
               )}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 rounded-lg border bg-card px-2.5 text-card-foreground shadow-sm/5 hover:border-foreground/45",
-                dimmed ? "border-dashed border-foreground/25" : "border-foreground/20",
+                "gap-2 rounded-lg border border-border bg-card px-2.5 text-card-foreground hover:border-muted-foreground",
+                dimmed && "border-dashed",
                 over && "border-primary",
               )}
             >
               <span
                 className={cn(
-                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground forced-colors:border",
-                  dimmed && "opacity-60",
+                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted forced-colors:border",
+                  dimmed ? "text-secondary-label" : "text-foreground",
                 )}
               >
                 <EnvironmentMachineIcon kind={node.machine ?? "server"} className="size-3.5" />
@@ -2088,13 +2088,11 @@ const FleetScene = memo(function FleetScene({
                   aria-hidden
                   className={cn(
                     "absolute -right-1 -bottom-1 size-2.5 rounded-full border-2 border-card",
-                    node.enabled
-                      ? connectionPhaseDotClassName(node.phase)
-                      : "bg-muted-foreground/40",
+                    connectionPhaseDotClassName(node.enabled ? node.phase : "offline"),
                   )}
                 />
               </span>
-              <span className={cn("min-w-0 flex-1 pr-1.5", dimmed && "opacity-70")}>
+              <span className={cn("min-w-0 flex-1 pr-1.5", dimmed && "text-muted-foreground")}>
                 <span className="line-clamp-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]">
                   {node.label}
                 </span>
@@ -2173,7 +2171,7 @@ function DragHint({ x, y, children }: { x: number; y: number; children: ReactNod
     <p
       role="status"
       style={{ left: x + 14, top: y + 14 }}
-      className="pointer-events-none absolute z-10 rounded-md border border-border bg-popover px-2 py-1 text-2xs whitespace-nowrap text-popover-foreground shadow-sm/5"
+      className="pointer-events-none absolute z-10 rounded-md border border-border bg-popover px-2 py-1 text-2xs whitespace-nowrap text-popover-foreground"
     >
       {children}
     </p>
