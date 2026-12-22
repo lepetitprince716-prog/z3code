@@ -683,6 +683,7 @@ export function ProviderInstanceCard({
   // A second account signs in with a home of its own, and only the server's message names it.
   const signInNeedsHome =
     needsSignIn && /CODEX_HOME|CLAUDE_CONFIG_DIR/.test(liveProvider.message ?? "");
+  const signInExplains = signInNeedsHome || (needsSignIn && Boolean(signInCommand));
   const readOnlySection = {
     inert: readOnly,
     "aria-disabled": readOnly || undefined,
@@ -728,7 +729,7 @@ export function ProviderInstanceCard({
             </>
           }
         >
-          {enabled && serverText && !signInNeedsHome ? (
+          {enabled && serverText && !signInExplains ? (
             <SettingsFoldedText summary={gt`Details`}>{serverText}</SettingsFoldedText>
           ) : null}
         </SettingsRow>

@@ -400,6 +400,7 @@ describe("EnvironmentProviderSettings provider page", () => {
     await setProviders([signedOut()]);
     await expect.element(signIn).toBeVisible();
     await expect.element(page.getByText("codex login", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Details" })).not.toBeInTheDocument();
 
     await setProviders([{ ...signedOut(), installed: false }]);
     await expect.element(signIn).not.toBeInTheDocument();
