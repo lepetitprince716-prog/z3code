@@ -820,7 +820,8 @@ export function themeDerivedVariables(colors: ThemeColors): Readonly<Record<stri
     };
 
     for (const [signal, tones] of Object.entries(SIGNALS)) {
-      const mark = setTone(signal, ...tones[dark ? "dark" : "light"]);
+      const [markBase, textBase] = tones[dark ? "dark" : "light"];
+      const mark = setTone(signal, markBase, textBase);
       if (signal === "attention") {
         // Black or white always reaches it; ink and white come first as the calmer pair.
         const on = [THEME_INK, THEME_WHITE_FOREGROUND, THEME_BLACK_FOREGROUND].find(
