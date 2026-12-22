@@ -66,7 +66,7 @@ export function PendingQuestionOptions({
               }}
               className={cn(
                 textAlign,
-                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-3 text-foreground outline-none transition-colors duration-120 hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent sm:min-h-8 sm:py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2.5",
+                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-3 text-foreground focus-ring transition-colors duration-120 hover:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent sm:min-h-8 sm:py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2.5",
                 isSelected && "bg-accent",
               )}
             >
@@ -95,7 +95,7 @@ export function PendingQuestionOptions({
                   data-key-hint
                   className="flex h-5 shrink-0 items-center pointer-coarse:hidden"
                 >
-                  <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
+                  <Kbd variant="outline">{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                 </span>
               ) : null}
             </button>

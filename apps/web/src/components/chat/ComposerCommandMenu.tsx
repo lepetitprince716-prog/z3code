@@ -214,11 +214,11 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     >
       <div
         ref={listRef}
-        className="flex min-h-0 w-full flex-col"
+        className="flex min-h-0 w-full flex-col [--menu-row:2.5rem] sm:[--menu-row:1.75rem] pointer-coarse:[--menu-row:2.5rem]"
         // Files arrive after the rest: the menu waits for them at the height it last had.
         style={
           props.isLoading && props.triggerKind === "path"
-            ? { height: `${settledRowCount * 2 + 0.5}rem` }
+            ? { height: `calc(var(--menu-row) * ${settledRowCount} + 0.5rem)` }
             : undefined
         }
         data-composer-command-drawer="true"
@@ -312,7 +312,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       render={<div id={props.optionId} />}
       aria-selected={props.isActive}
       value={props.item.id}
-      className="min-h-10 rounded-md py-1 sm:min-h-8 pointer-coarse:min-h-10"
+      className="min-h-(--menu-row) rounded-md sm:min-h-(--menu-row) py-0.5"
       data-composer-item-id={props.item.id}
       active={props.isActive}
       onMouseMove={() => {
@@ -357,7 +357,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 max-w-2/5 shrink-0 truncate font-medium text-sm">
+        <span className="min-w-0 max-w-3/4 shrink-0 truncate font-medium text-sm">
           {isSlashSkill ? (
             <>
               <span className="text-muted-foreground">/skill:</span>

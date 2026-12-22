@@ -8,7 +8,7 @@ function Shell({ className, ...props }: ComponentProps<"div">) {
       data-slot="composer-shell"
       className={cn(
         // The model and effort icons cut their overlaps out in the card's own colour.
-        "@container/composer-surface group/composer-surface relative isolate mx-auto w-full max-w-(--chat-content-max-width) [--chat-composer-glass-surface:var(--card)]",
+        "@container/composer-surface group/composer-surface relative isolate mx-auto flex min-h-0 w-full max-w-(--chat-content-max-width) flex-col [--chat-composer-glass-surface:var(--card)]",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ function Card({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="composer-host"
       className={cn(
-        "relative z-10 rounded-2xl border border-border bg-card shadow-composer transition-colors duration-120 has-[[data-testid=composer-editor]:focus]:border-composer-focus",
+        "relative z-10 shrink-0 rounded-2xl border border-border bg-card shadow-composer transition-colors duration-120 has-[[data-testid=composer-editor]:focus]:border-composer-focus",
         className,
       )}
       {...props}
@@ -54,14 +54,16 @@ function Shelf({
     <div
       data-composer-banner-surface={detached ? "detached" : "attached"}
       className={cn(
-        "overflow-clip border border-border bg-card shadow-composer",
+        "flex shrink-0 flex-col overflow-clip border border-border bg-card shadow-composer",
         detached ? "rounded-2xl" : "-mb-4 rounded-t-2xl border-b-0",
         className,
       )}
       {...props}
     >
       {/* Tones are translucent in some themes; the card under them hides the timeline. */}
-      <div className={cn(SHELF_TONE[tone], !detached && "pb-4")}>{children}</div>
+      <div className={cn("flex min-h-0 flex-col", SHELF_TONE[tone], !detached && "pb-4")}>
+        {children}
+      </div>
     </div>
   );
 }

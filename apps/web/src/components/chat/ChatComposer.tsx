@@ -288,6 +288,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { YourTurnCard, type ApprovalAnswerHandle } from "./YourTurnCard";
+import { approvalKeyHints } from "./approvalRequest";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
@@ -2358,6 +2359,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isSendBusy &&
     !freshSessionArmed &&
     composerContextRecords.size === 0 &&
+    canOperateThread &&
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
@@ -3456,17 +3458,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
     },
   );
-  const approvalKeyContext = { composerFocus: true, approvalPending: true, composerEmpty: true };
-  const acceptKey = shortcutLabelForCommand(keybindings, "approval.accept", {
-    context: approvalKeyContext,
-  });
-  const declineKey = shortcutLabelForCommand(keybindings, "approval.decline", {
-    context: approvalKeyContext,
-  });
-  const approvalKeyHints =
-    hasMessageToSend || isEditingQueuedMessage || pendingUserInputs.length > 0
-      ? null
-      : { accept: acceptKey, decline: declineKey };
   const yourTurnQuestion = activePendingUserInput
     ? {
         prompt: activePendingUserInput,
@@ -3487,6 +3478,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onDismiss: onDismissActivePendingUserInput,
       }
     : null;
+  const composerStashBadge = (
+    <ComposerStashBadge
+      count={stashQueue.length}
+      menuOpen={isStashMenuOpen}
+      onToggleMenu={toggleStashMenuStable}
+    />
+  );
   const composerPrimaryActions = (
     <ComposerPrimaryActions
       // Stop state belongs to one thread; the composer stays mounted across threads.
@@ -3562,7 +3560,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         scheduleComposerCollapseCheck();
       }}
-      className="mx-auto w-full min-w-0 max-w-(--chat-content-max-width)"
+      className="mx-auto flex min-h-0 w-full min-w-0 max-w-(--chat-content-max-width) flex-col"
       data-chat-composer-form="true"
       data-suggesting={composerSuggestionsVisible || isStashMenuOpen ? "" : undefined}
       {...threadContextDropTargetProps()}
@@ -3576,8 +3574,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         respondingRequestIds={respondingRequestIds}
         requestErrors={requestErrors}
         canOperateThread={canOperateThread}
-        draftDeclines={hasMessageToSend && activePendingProgress === null}
-        keyHints={approvalKeyHints}
+        draftDeclines={
+          hasMessageToSend && activePendingProgress === null && !isEditingQueuedMessage
+        }
+        keyHints={pendingUserInputs.length > 0 ? null : approvalKeyHints(keybindings)}
+        keysApply={!hasMessageToSend && !isEditingQueuedMessage && pendingUserInputs.length === 0}
         answerRef={approvalAnswerRef}
         onRespondToApproval={onRespondToApproval}
         onOpenThread={onOpenThread}
@@ -3602,12 +3603,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           {showCollapsedMobilePromptRow ? (
             <div
               data-chat-composer-collapsed-controls="true"
-              className="flex items-center justify-between gap-2 px-3 py-2"
+              className="flex items-center justify-between gap-2 py-2 ps-4 pe-2"
             >
               <button
                 type="button"
                 className={cn(
-                  "min-w-0 flex-1 truncate bg-transparent p-0 text-left text-(length:--font-size-prompt-touch) focus:outline-none",
+                  "focus-ring -m-1 min-w-0 flex-1 truncate rounded-md bg-transparent p-1 text-left text-(length:--font-size-prompt-touch)",
                   prompt.trim() ? "text-foreground" : "text-placeholder",
                 )}
                 onPointerDown={(event) => event.preventDefault()}
@@ -3621,13 +3622,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     contextRecords={composerContextRecords}
                     theme={resolvedTheme}
                   />
+                ) : !canOperateThread ? (
+                  gt`This connection cannot change threads.`
                 ) : showProviderUnavailable ? (
                   gt`Enable a provider in Settings`
                 ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
                   <span dir="auto" className="block truncate text-start">
                     {offeredPromptSuggestion}
                   </span>
-                ) : isComposerApprovalState ? (
+                ) : isComposerApprovalState && activePendingProgress === null ? (
                   gt`Send a message to decline`
                 ) : (
                   gt`Ask anything…`
@@ -3763,24 +3766,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   onCitationDraftSave={saveCitationDraftToPromptStable}
                   onPaste={onComposerPasteStable}
                   placeholder={
-                    isComposerApprovalState
-                      ? activePendingApproval?.supportsFeedback
-                        ? gt`Send feedback to decline this request`
-                        : gt`Send a message to decline and redirect the agent`
+                    !canOperateThread
+                      ? gt`This connection cannot change threads.`
                       : activePendingProgress
                         ? isChoiceOnlyPendingQuestion
                           ? gt`Choose an option above`
                           : activePendingProgress.activeQuestion?.options.length === 0
                             ? gt`Type your answer`
                             : gt`Type your own answer, or leave this blank to use the selected option`
-                        : projectSelectionRequired
-                          ? gt`Choose a project above to start a thread`
-                          : showProviderUnavailable
-                            ? gt`Enable a provider in Settings to send a message`
-                            : (offeredPromptSuggestion ??
-                              (isMobileViewport
-                                ? gt`Ask anything…`
-                                : m(DEFAULT_COMPOSER_PLACEHOLDER)))
+                        : isComposerApprovalState
+                          ? activePendingApproval?.supportsFeedback
+                            ? gt`Send feedback to decline this request`
+                            : gt`Send a message to decline and redirect the agent`
+                          : projectSelectionRequired
+                            ? gt`Choose a project above to start a thread`
+                            : showProviderUnavailable
+                              ? gt`Enable a provider in Settings to send a message`
+                              : (offeredPromptSuggestion ??
+                                (isMobileViewport
+                                  ? gt`Ask anything…`
+                                  : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                   }
                   placeholderSuffix={
                     offeredPromptSuggestion !== null ? (
@@ -3827,6 +3832,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <ComposerPromptLengthValidation
             message={providerInputSubmissionError?.message ?? composerSubmissionError}
           />
+          {/* The placeholder that said so is gone once there is text. */}
+          {!canOperateThread && !isComposerCollapsedMobile && hasMessageToSend ? (
+            <p role="status" className="px-4 pb-2 text-muted-foreground text-sm">
+              {gt`This connection cannot change threads.`}
+            </p>
+          ) : null}
 
           {isComposerCollapsedMobile ? null : (
             <div
@@ -3838,11 +3849,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             >
               <div className="me-2 flex items-center gap-0.5 empty:hidden">
                 {composerAttachButton}
-                <ComposerStashBadge
-                  count={stashQueue.length}
-                  menuOpen={isStashMenuOpen}
-                  onToggleMenu={toggleStashMenuStable}
-                />
+                {composerStashBadge}
               </div>
               <div
                 data-chat-composer-actions="right"
@@ -3861,11 +3868,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </div>
           )}
           {showInlineRestingControls ? (
-            <div className="h-8">
-              <div
-                ref={setInlineRestingControlsHost}
-                className="absolute bottom-2 inset-x-4 min-w-0"
-              >
+            <div className="flex h-8 items-center gap-2 px-2 pb-2">
+              <div ref={setInlineRestingControlsHost} className="min-w-0 flex-1">
                 <div
                   ref={attachRestingComposerControls}
                   data-chat-composer-resting-controls="true"
@@ -3879,6 +3883,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {composerControls}
                 </div>
               </div>
+              {composerStashBadge}
             </div>
           ) : null}
         </div>

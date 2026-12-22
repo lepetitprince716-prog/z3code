@@ -1,6 +1,6 @@
 # Questions from an agent
 
-A question opens above the message box. Select an option by clicking it or pressing its number, then press `Enter` or **Submit** to send it. Selecting alone never sends the answer. With several questions, `Enter` moves to the next one. To answer in your own words, type in the message box.
+A question opens above the message box. Select an option by clicking it or pressing its number (`Alt` and the number, or `Option` on a Mac, while you're in the message box), then press `Enter` or **Submit** to send it. Selecting alone never sends the answer. With several questions, `Enter` moves to the next one. To answer in your own words, type in the message box.
 
 ## Attach files to an answer
 

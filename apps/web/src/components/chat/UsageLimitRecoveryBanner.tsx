@@ -18,7 +18,7 @@ import { useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -151,7 +151,7 @@ function usageLimitRecoveryBannerItem(
 
 function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: RecoveryProps) {
   const gt = useGT();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"resume" | "snooze" | null>(null);
 
   const scheduled =
     recovery?.runId === runId && recovery.resetAt === resetAt && recovery.autoResume;
@@ -172,7 +172,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
       deadlineStore(Date.parse(resetAt)).refresh();
       return;
     }
-    setPending(true);
+    setPending(action);
     try {
       await onChange({
         runId,
@@ -189,27 +189,33 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
       });
     }
-    setPending(false);
+    setPending(null);
   }
   // Inline errors would widen the actions column and crush the title.
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-      <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle("resume")}>
-        {pending
+    <span className="flex flex-wrap items-center gap-1">
+      <Button
+        size="xs"
+        variant="ghost"
+        disabled={pending !== null}
+        onClick={() => void toggle("resume")}
+      >
+        {pending === "resume"
           ? gt`Saving…`
           : scheduled
             ? gt`Cancel auto-resume`
             : resetPassed
               ? gt`Resume now`
               : gt`Resume at reset`}
-      </InlineButton>
-      <InlineButton
-        touchTarget="padded"
-        disabled={pending || (!snoozed && resetPassed)}
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        disabled={pending !== null || (!snoozed && resetPassed)}
         onClick={() => void toggle("snooze")}
       >
-        {pending ? gt`Saving…` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
-      </InlineButton>
+        {pending === "snooze" ? gt`Saving…` : snoozed ? gt`Wake now` : gt`Snooze until reset`}
+      </Button>
     </span>
   );
 }

@@ -135,9 +135,9 @@ function Notice({
         >
           {item.icon}
         </span>
-        <div className="max-h-24 min-w-0 flex-1 basis-40 overflow-y-auto py-0.5 text-muted-foreground wrap-anywhere">
-          <span className="font-medium text-foreground">{item.title}</span>
-          {item.description ? <> {item.description}</> : null}
+        <div className="flex max-h-24 min-w-0 flex-1 basis-40 flex-wrap gap-x-2 overflow-y-auto py-0.5 text-muted-foreground wrap-anywhere">
+          <p className="min-w-0 font-medium text-foreground">{item.title}</p>
+          {item.description ? <p className="min-w-0">{item.description}</p> : null}
         </div>
         <div className="ms-auto flex min-h-6 items-center gap-1 empty:hidden">
           {item.actions}

@@ -1,11 +1,18 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { EventId, NodeId, type OrchestrationV2TurnItem, TurnItemId } from "@t3tools/contracts";
+import {
+  EventId,
+  NodeId,
+  type OrchestrationV2TurnItem,
+  RuntimeRequestId,
+  TurnItemId,
+} from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { memo, Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { AppRoot } from "~/AppRoot";
 // The first transform of the lazily loaded chat view is slow; here it stays out of the timeouts.
 import "~/components/ChatView";
@@ -23,6 +30,7 @@ import {
   type FakeDriver,
   type FakeThread,
 } from "../../../test/fakeEnvironment";
+import { heldClock } from "../../../test/heldClock";
 import { act, render } from "../../../test/render";
 
 const composer = vi.hoisted(() => ({ renders: 0 }));
@@ -55,6 +63,7 @@ vi.mock(
 );
 
 async function openThread(thread: FakeThread) {
+  await page.viewport(1200, 800);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -64,7 +73,10 @@ async function openThread(thread: FakeThread) {
   );
   await router.load();
   // AppRoot brings its own router.
-  return render(<AppRoot router={router} />, { router: false });
+  const screen = await render(<AppRoot router={router} />, { router: false });
+  // The thread is on screen once the subscriptions that tests push to are open.
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  return screen;
 }
 
 it("does not re-render while a turn streams its reply and its steps", async () => {
@@ -145,9 +157,7 @@ it("approves and declines from the keyboard while the message box is empty", asy
     "git push origin main",
   ]);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  const now = performance.now.bind(performance);
-  let skipped = 0;
-  using _clock = vi.spyOn(performance, "now").mockImplementation(() => now() + skipped);
+  using clock = heldClock();
   await using _app = await openThread(thread);
   await act(() => pushThreadShell(thread, { status: "running", activeRunId: live.id }));
   await expect.element(page.getByText("Run this command?").first()).toBeVisible();
@@ -155,21 +165,31 @@ it("approves and declines from the keyboard while the message box is empty", asy
   await userEvent.click(page.getByTestId("composer-editor"));
 
   // A key pressed as the request opens was meant for something else.
-  skipped += 600;
+  clock.skip(600);
   await userEvent.keyboard("wait");
-  await expect.element(page.getByText("Sending your message declines this request.")).toBeVisible();
+  await expect
+    .element(page.getByText("Sending your message declines these requests."))
+    .toBeVisible();
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  clock.hold();
   await userEvent.keyboard("{Control>}a{/Control}{Backspace}");
+  // The press after the one that emptied the box was meant for the box as well. It belongs to
+  // the request all the same, so it does not start a new line in there.
+  await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
   expect(decisions()).toEqual([]);
+  expect(page.getByTestId("composer-editor").element().querySelectorAll("p")).toHaveLength(1);
 
+  clock.skip(600);
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   await vi.waitFor(() => expect(decisions()).toEqual([[requests[0], "accept"]]));
 
+  clock.hold();
   await page.getByRole("button", { expanded: false, name: /git push/ }).click();
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   expect(decisions()).toHaveLength(1);
-  skipped += 600;
+  clock.skip(600);
   await userEvent.keyboard("{Control>}{Backspace}{/Control}");
   await vi.waitFor(() =>
     expect(decisions()).toEqual([
@@ -177,4 +197,123 @@ it("approves and declines from the keyboard while the message box is empty", asy
       [requests[1], "decline"],
     ]),
   );
+});
+
+it("asks for the answer to a question before it offers to decline a command", async () => {
+  const { thread } = threadAwaitingApproval("question-first", ["vp test export"]);
+  const requestId = RuntimeRequestId.make("question-first-question");
+  const approval = thread.items.at(-1)!;
+  using _environment = installFakeEnvironment([
+    {
+      ...thread,
+      runtimeRequests: [
+        ...thread.runtimeRequests!,
+        { ...thread.runtimeRequests![0]!, id: requestId, kind: "user_input" },
+      ],
+      items: [
+        ...thread.items,
+        {
+          ...approval,
+          id: TurnItemId.make("question-first-item"),
+          ordinal: approval.ordinal + 1,
+          type: "user_input_request",
+          status: "waiting",
+          requestId,
+          questions: [
+            {
+              id: "region",
+              header: "Region",
+              question: "Which region?",
+              options: [{ label: "eu", description: "Frankfurt" }],
+            },
+          ],
+        } as OrchestrationV2TurnItem,
+      ],
+    },
+  ]);
+  await using _app = await openThread(thread);
+  await expect.element(page.getByText("Which region?").first()).toBeVisible();
+  await expect
+    .element(page.getByTestId("composer-editor"))
+    .toHaveAttribute(
+      "aria-placeholder",
+      "Type your own answer, or leave this blank to use the selected option",
+    );
+});
+
+it("lets the last request fade where it stood while the message box is already in place", async () => {
+  const { thread, live, requests } = threadAwaitingApproval("leaving", ["vp test export"]);
+  using _environment = installFakeEnvironment([thread]);
+  await using screen = await openThread(thread);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  const card = screen.container.querySelector("[data-your-turn-card]")!;
+  const { top } = card.getBoundingClientRect();
+  let copy: { top: number; reachable: boolean; takenForNew: boolean } | null = null;
+  const seen = new MutationObserver((records) => {
+    for (const node of records.flatMap((record) => [...record.addedNodes])) {
+      if (node instanceof HTMLElement && node.textContent?.includes("vp test export") && node.inert)
+        copy = {
+          top: node.getBoundingClientRect().top,
+          reachable: !node.ariaHidden,
+          takenForNew: node.hasAttribute("data-composer-banner-surface"),
+        };
+    }
+  });
+  seen.observe(screen.container, { subtree: true, childList: true });
+  await act(() =>
+    pushThreadItem(thread.id, (sequence) => ({
+      kind: "event",
+      sequence,
+      event: {
+        id: EventId.make(`event-${sequence}`),
+        threadId: thread.id,
+        runId: live.id,
+        nodeId: NodeId.make(`node-${requests[0]}`),
+        occurredAt: at(5),
+        type: "runtime-request.updated",
+        payload: { ...thread.runtimeRequests![0]!, status: "resolved", resolvedAt: at(5) },
+      },
+    })),
+  );
+  await vi.waitFor(() => expect(copy).toEqual({ top, reachable: false, takenForNew: false }));
+  expect(screen.container.querySelector("[data-your-turn-card]")).toBeNull();
+  await vi.waitFor(() =>
+    expect(screen.container.querySelector("[data-slot=composer-shell] > [inert]")).toBeNull(),
+  );
+  seen.disconnect();
+});
+
+it("keeps a waiting request, its answers, the message box and Stop inside a short window", async () => {
+  const { thread } = threadAwaitingApproval("short-window", [
+    Array.from({ length: 30 }, (_, line) => `echo line ${line}`).join("\n"),
+    "git push origin main",
+    "git push origin next",
+  ]);
+  using _environment = installFakeEnvironment([thread]);
+  await using screen = await openThread(thread);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await cdp().send("Input.insertText", { text: "a long draft ".repeat(80) });
+  const top = screen.container
+    .querySelector("[data-chat-column] header")!
+    .getBoundingClientRect().bottom;
+  for (const [width, height] of [
+    [720, 450],
+    [844, 390],
+    [390, 667],
+  ] as const) {
+    await page.viewport(width, height);
+    await vi.waitFor(() => {
+      for (const element of [
+        screen.container.querySelector("[data-chat-composer-form]")!,
+        page.getByRole("button", { name: "Decline", exact: true }).element(),
+        page.getByRole("button", { name: "Approve", exact: true }).element(),
+        page.getByRole("button", { name: /^Stop/ }).element(),
+      ]) {
+        const box = element.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(top);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+      }
+    });
+  }
 });

@@ -1,10 +1,20 @@
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
+import { shortcutLabelForCommand } from "~/keybindings";
 import type { PendingApproval } from "../../session-logic";
 
-/** A key meant for something else can land just as a request opens. */
+/** A key or a press meant for something else can land just as a request opens. */
 export const APPROVAL_KEY_GUARD_MS = 500;
+
+const ANSWER_CONTEXT = { composerFocus: true, approvalPending: true, composerEmpty: true };
+
+/** The keys that answer the open request of a conversation, as its buttons show them. */
+export const approvalKeyHints = (keybindings: ResolvedKeybindingsConfig) => ({
+  accept: shortcutLabelForCommand(keybindings, "approval.accept", { context: ANSWER_CONTEXT }),
+  decline: shortcutLabelForCommand(keybindings, "approval.decline", { context: ANSWER_CONTEXT }),
+});
 
 export const APPROVAL_COPY = {
   command: {
