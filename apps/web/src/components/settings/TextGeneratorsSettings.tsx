@@ -97,7 +97,7 @@ export function TextGeneratorsSettings({
         headerAction={
           !readOnly ? (
             <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
-              <PlusIcon className="size-3" aria-hidden />
+              <PlusIcon />
               <T>Add generator</T>
             </Button>
           ) : null
@@ -376,7 +376,7 @@ function TextGeneratorWizard({
         <WizardFooter
           leading={
             step > 0 ? (
-              <Button variant="ghost" onClick={() => setStep(0)}>
+              <Button variant="outline" onClick={() => setStep(0)}>
                 <T>Back</T>
               </Button>
             ) : null
