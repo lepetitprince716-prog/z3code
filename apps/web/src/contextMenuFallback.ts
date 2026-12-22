@@ -769,9 +769,10 @@ export function showContextMenuFallback<T extends string>(
     // Without a source, guess from :focus-visible, which screen reader browse mode does not set.
     // Text fields always match :focus-visible, so they say nothing about how the menu opened.
     const openedFromKeyboard =
-      source === "keyboard" ||
-      (previouslyFocusedElement?.matches(":focus-visible") &&
-        !previouslyFocusedElement.matches('input, textarea, select, [contenteditable="true"]'));
+      source === undefined
+        ? previouslyFocusedElement?.matches(":focus-visible") &&
+          !previouslyFocusedElement.matches('input, textarea, select, [contenteditable="true"]')
+        : source === "keyboard";
     const firstAction = openedFromKeyboard
       ? menuStack[0]?.querySelector<HTMLButtonElement>("button:not(:disabled)")
       : null;

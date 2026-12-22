@@ -77,6 +77,16 @@ it("activates the focused action with Space or Enter", async () => {
   await expect(second).resolves.toBe("rename");
 });
 
+it("starts on its first action from the keyboard and on none from the pointer", () => {
+  using fixture = setup();
+  expect(fixture.origin.matches(":focus-visible")).toBe(true);
+  void showContextMenuFallback(items, undefined, "keyboard");
+  expect(label()).toBe("Rename");
+  dismissContextMenu();
+  void showContextMenuFallback(items, undefined, "mouse");
+  expect(document.activeElement?.getAttribute("role")).toBe("menu");
+});
+
 it("ignores a click from the gesture that opened the menu", async () => {
   using _fixture = setup();
   using _timers = fakeTimers();
