@@ -45,7 +45,7 @@ test(
 
     await t3.open("/");
     const picker = browser
-      .locator('[data-slot="combobox-trigger"][aria-label="Branch: main"]:visible')
+      .locator('[data-slot="combobox-trigger"][aria-label="Branch: From main"]:visible')
       .first();
     const oldBranch = screen.getByRole("option", /^old-feature\b/);
     await picker.click();

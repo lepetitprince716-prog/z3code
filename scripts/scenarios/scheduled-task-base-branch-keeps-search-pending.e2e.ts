@@ -29,10 +29,17 @@ test(
 
     await browser.addInitScript(() => {
       const send = WebSocket.prototype.send;
+      let released = false;
+      document.addEventListener("release-branch-search", () => (released = true), { once: true });
       WebSocket.prototype.send = function (data) {
         if (typeof data === "string") {
           const request = JSON.parse(data);
-          if (request?.tag === "vcs.listRefs" && request.payload?.query === "feature-omega") {
+          // Opening the picker also refreshes its branches, which can ask again after the release.
+          if (
+            !released &&
+            request?.tag === "vcs.listRefs" &&
+            request.payload?.query === "feature-omega"
+          ) {
             document.documentElement.dataset.branchSearch = "pending";
             document.addEventListener("release-branch-search", () => send.call(this, data), {
               once: true,

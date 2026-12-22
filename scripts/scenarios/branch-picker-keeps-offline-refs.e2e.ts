@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { markRefRefresh } from "./ref-refresh.ts";
 import { SECOND_HOME, pairSecondServer, startSecondServer } from "./second-server.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./t3.ts";
@@ -27,6 +28,7 @@ test(
       const project = await second.state.project("remote-demo");
       await runPromise(run("git", ["branch", "topic"], { cwd: project }));
 
+      await markRefRefresh(browser);
       await t3.open("/settings/connections");
       await pairSecondServer(screen, host, token);
 
@@ -34,12 +36,13 @@ test(
       await browser.locator("[data-draft-project-trigger]").tap();
       await screen.getByRole("option", /^remote-demo\b/).tap();
       const picker = screen.getByRole("combobox", /^Branch: (From )?main/).first();
-      await browser.locator('[aria-label="Branch: main"]:enabled:visible').first().waitFor();
-      // Fresh refs render only after they are saved, so `topic` listed online means it is persisted.
+      await browser.locator('[aria-label="Branch: From main"]:enabled:visible').first().waitFor();
       await picker.tap();
       await screen.getByRole("option", "topic", { exact: true }).waitFor();
+      // Opening the picker drops the saved list, reads the branches again and saves the reply.
+      await browser.locator('html[data-ref-refresh="done"]').waitFor({ state: "attached" });
       await browser.keyboard.press("Escape");
-      expect(await topicSaved()).toBe(true);
+      await expect.poll(topicSaved).toBe(true);
 
       await server.stop();
       await screen.getByText(/^Scenario is (reconnecting|offline)$/).waitFor();
