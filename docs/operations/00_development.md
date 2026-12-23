@@ -21,7 +21,7 @@ Claude Code runs no repository hooks in a Project's cloud threads, so [AGENTS.md
 
 Two things are missing there. Playwright's Chromium comes from `cdn.playwright.dev`, which the default network access doesn't allow. Betterleaks isn't installed, and `pnpm install` in a clone without the [privacy hooks](../../PRIVACY.md#turn-it-on-in-a-new-clone) sets up the formatting hooks alone. Before committing, run `python3 -I -B tools/privacy/privacy_scan.py --identity --staged`. The secret scan then runs only in CI, after the push.
 
-Cloud sessions run as root, so the server test that makes a folder read-only (`src/cli/theme.test.ts`) fails there. CI runs it as a normal user.
+Three server tests fail there and pass in CI. Two make a folder read-only (`src/cli/theme.test.ts` and `src/storageCleanup.test.ts`), which doesn't stop a session that runs as root. The third expects an SSH push address (`src/vcs/GitVcsDriver.test.ts`), which the session's Git configuration rewrites to HTTPS.
 
 ## Running dev servers
 
