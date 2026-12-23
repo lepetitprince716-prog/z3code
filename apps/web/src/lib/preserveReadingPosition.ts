@@ -136,8 +136,9 @@ export function preserveReadingPosition(
     }, SCROLL_SETTLED_MS);
   };
   // Opening a page and correcting a resize scroll too, and the resize that follows needs the line.
+  // A draft is small enough to look at once, so a shortcut pressed right after a scroll keeps it.
   const onScroll = () => {
-    if (!measured || frame !== null || correcting) capture();
+    if (!measured || frame !== null || correcting || scroller.isContentEditable) capture();
     else captureOnceSettled();
   };
   scroller.addEventListener("scroll", onScroll, { passive: true });

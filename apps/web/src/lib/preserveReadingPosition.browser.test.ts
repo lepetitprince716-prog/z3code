@@ -107,6 +107,21 @@ describe("preserveReadingPosition", () => {
     expect(Math.abs(markerTop() - before)).toBeLessThan(2);
   });
 
+  it("keeps the line of a draft when the width changes right after a scroll", async () => {
+    using _timers = fakeTimers();
+    const { scroller, markerTop, narrow } = makeScroller(20);
+    scroller.contentEditable = "true";
+    onTestFinished(preserveReadingPosition(scroller));
+    await measured(scroller);
+    scroller.scrollTop += markerTop() - 24;
+    await scrolled(scroller);
+    const before = markerTop();
+    narrow();
+    await measured(scroller);
+    vi.advanceTimersToNextFrame();
+    expect(Math.abs(markerTop() - before)).toBeLessThan(2);
+  });
+
   it("keeps the line through a width that changes frame by frame", async () => {
     using _timers = fakeTimers();
     const { scroller, markerTop, narrow } = makeScroller(20);
