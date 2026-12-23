@@ -93,6 +93,8 @@ export function timelineContentOverflowsViewport(
 
 export interface RememberedTimelinePosition {
   readonly rowId: string;
+  /** Finds the fold the row went into, when its turn ended while the reader was away. */
+  readonly turn?: { readonly runId: RunId; readonly createdAt: string } | undefined;
   readonly offsetWithinRow: number;
   readonly scrollOffset: number;
   readonly atEnd: boolean;

@@ -1235,6 +1235,59 @@ describe("MessagesTimeline questions just sent", () => {
     expect(screen.buttons("Scroll to end")).toHaveLength(0);
   });
 
+  it("folds an ended turn for a reader at its end, and on the next visit for one further up", async () => {
+    setup();
+    const runId = RunId.make("watched-run");
+    const paragraphs = Array.from({ length: 30 }, (_, index) => `Finding ${index}.`).join("\n\n");
+    const working = [
+      question("Look into it", "watched-prompt"),
+      message(paragraphs, { role: "assistant", runId }, "watched-note"),
+      work("watched-step", { runId, label: "Ran check", tone: "tool" }),
+    ];
+    const timeline = (props: Partial<TimelineProps>, ended: boolean) => (
+      <MessagesTimeline
+        {...baseProps()}
+        {...props}
+        isWorking={!ended}
+        latestRun={{
+          runId,
+          status: ended ? "completed" : "running",
+          startedAt: CREATED_AT,
+          completedAt: ended ? CREATED_AT : null,
+        }}
+        timelineEntries={
+          ended
+            ? [...working, message("Done.", { role: "assistant", runId }, "watched-end")]
+            : working
+        }
+      />
+    );
+    const note = (container: Element) =>
+      container.querySelector('[data-timeline-row-id="entry-watched-note"]');
+
+    const atEnd = { routeThreadKey: threadKey(), liveFollowEnabled: true };
+    await using followed = await renderElement(timeline(atEnd, false));
+    await vi.waitFor(() => expect(note(followed.container)).not.toBeNull());
+    await followed.rerender(timeline(atEnd, true));
+    await vi.waitFor(() => expect(note(followed.container)).toBeNull());
+
+    const furtherUp = { routeThreadKey: threadKey(), liveFollowEnabled: false };
+    {
+      await using reading = await renderElement(timeline(furtherUp, false));
+      await vi.waitFor(() => expect(note(reading.container)).not.toBeNull());
+      await reading.rerender(timeline(furtherUp, true));
+      await vi.waitFor(() =>
+        expect(reading.button(/^Worked/)).toHaveAttribute("aria-expanded", "true"),
+      );
+      expect(note(reading.container)).not.toBeNull();
+    }
+    await using returned = await renderElement(timeline(furtherUp, true));
+    await vi.waitFor(() =>
+      expect(returned.button(/^Worked/)).toHaveAttribute("aria-expanded", "false"),
+    );
+    expect(note(returned.container)).toBeNull();
+  });
+
   it("offers the way to the end once a first answer is longer than the screen", async () => {
     setup();
     const routeThreadKey = threadKey();
@@ -2412,9 +2465,17 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     />,
   );
   await expect.element(screen.getByText("The provider returned an error")).toBeVisible();
-  expect(screen.getByText("The provider stopped this turn.").query()).toBeNull();
-  await click(screen.button(/^Details/));
+  // The provider's own reason is in the row; only one that two lines cannot hold opens.
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  expect(screen.buttons(/^Details/)).toHaveLength(0);
+  const middle = (element: Element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return (top + bottom) / 2;
+  };
+  const failure = screen.container.querySelector('[data-v2-item-type="error"]')!;
+  const failedAt = failure.querySelector(".tabular-nums")!;
+  const title = screen.getByText("The provider returned an error").element();
+  expect(Math.abs(middle(failedAt) - middle(title))).toBeLessThan(3);
   await click(screen.button(/^Retry/));
   expect(onRetryRun).toHaveBeenCalledWith(foldedRunId);
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
@@ -2463,7 +2524,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
         status: "failed",
         failure: {
           class: "provider_error",
-          message: "The provider stopped this turn.",
+          message: "The provider stopped this turn. ".repeat(40),
           code: null,
           retryable: true,
         },
@@ -2491,4 +2552,11 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain("git status");
   });
+  const reason = screen.getByText(/^(The provider stopped this turn\. ){2}/).element();
+  const collapsedHeight = reason.clientHeight;
+  expect(reason.scrollHeight).toBeGreaterThan(collapsedHeight);
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(reason.scrollHeight));
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(collapsedHeight));
 });

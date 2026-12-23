@@ -376,6 +376,28 @@ export function ViewedImagesTimelineRow({
   );
 }
 
+/** "Failed" or "Declined" after a step's label, where the label does not already say so. */
+export function WorkEntryOutcome({ entry }: { entry: TimelineWorkEntry }) {
+  // Labels of z3code's own tools and of runtime errors already name the outcome.
+  if (
+    !workEntryDisplayIndicatesToolFailure(entry) ||
+    !workLogEntryIsToolLike(entry) ||
+    entry.sourceActivityKind === "runtime.error" ||
+    resolveWorkEntryToolPresentation(entry) !== null
+  ) {
+    return null;
+  }
+  return entry.toolLifecycleStatus === "declined" ? (
+    <span className="shrink-0 text-secondary-label">
+      <T context="status of a tool call">Declined</T>
+    </span>
+  ) : (
+    <WorkLogFailure>
+      <T context="status of a tool call">Failed</T>
+    </WorkLogFailure>
+  );
+}
+
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const { workEntry, workspaceRoot, displayLabel, groupAnchorKey } = props;
   const ctx = use(TimelineRowCtx);
@@ -541,11 +563,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           : iconConfig.className,
   );
   const headingClass = showDestructiveRowStyle ? "text-error-foreground" : undefined;
-  // Labels of z3code's own tools and of runtime errors already name the outcome.
-  const labelNamesOutcome =
-    !workLogEntryIsToolLike(workEntry) ||
-    workEntry.sourceActivityKind === "runtime.error" ||
-    resolveWorkEntryToolPresentation(workEntry) !== null;
   const threadLabel = isReasoning ? null : threadReadLabel(previewText, workEntry, threadTarget, m);
   const accessiblePreview = [threadLabel?.text ?? previewText, answerPreview]
     .filter(Boolean)
@@ -587,18 +604,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         </span>
       }
       expanded={canExpandProjectedItem ? expanded : undefined}
-      status={
-        !showFailedIndicator || labelNamesOutcome ? null : workEntry.toolLifecycleStatus ===
-          "declined" ? (
-          <span className="shrink-0 text-secondary-label">
-            <T context="status of a tool call">Declined</T>
-          </span>
-        ) : (
-          <WorkLogFailure>
-            <T context="status of a tool call">Failed</T>
-          </WorkLogFailure>
-        )
-      }
+      status={showWarningIndicator ? null : <WorkEntryOutcome entry={workEntry} />}
       label={
         <div className="min-w-0 overflow-hidden">
           <p className="flex min-w-0 items-baseline gap-1.5">

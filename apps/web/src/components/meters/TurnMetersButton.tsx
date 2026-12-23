@@ -43,7 +43,11 @@ export function TurnMetersButton({
   const rates = meters && turnMeterRates(meters);
   const reported = meters !== undefined && meters.reportedTurns > 0;
   const duration =
-    durationMs === null ? null : gt`took ${{ duration: formatDuration(durationMs, m) }}`;
+    durationMs === null
+      ? null
+      : durationMs < 1_000
+        ? gt`took under 1s`
+        : gt`took ${{ duration: formatDuration(durationMs, m) }}`;
   const firstToken =
     rates == null || rates.timeToFirstTokenMs === null
       ? null

@@ -777,9 +777,10 @@ export function summarizeToolGroup(
           failedCount: group.entries.filter(workEntryDisplayIndicatesToolFailure).length,
         }),
   }));
+  // Two kinds and a count of the rest. When the rest is one kind, its own words are no longer.
   const selected = [...summaries]
     .sort((a, b) => a.priority - b.priority || a.index - b.index)
-    .slice(0, 2)
+    .slice(0, summaries.length === 3 ? 3 : 2)
     .sort((a, b) => a.index - b.index);
   const labels = selected.map(({ label }) => label);
   if (sources.size > 0) {

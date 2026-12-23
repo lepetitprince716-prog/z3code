@@ -23184,5 +23184,9 @@
     ],
     ")."
   ],
-  "5c2718d4f7ef8bb4": "Authentication failed."
+  "5c2718d4f7ef8bb4": "Authentication failed.",
+  "de2b44ee0b5d405c": "Worked for under 1s",
+  "2dfcb87541b611ac": "You stopped after under 1s",
+  "8323750094e71ac8": "Continued for under 1s",
+  "1bc35bef43dce2ae": "took under 1s"
 }

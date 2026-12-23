@@ -271,4 +271,30 @@ describe("summarizeToolGroup read counts", () => {
       ]).summary,
     ).toBe("Read 2 files");
   });
+
+  it("names a third kind of step, and counts the rest only when it is several kinds", () => {
+    const step = (
+      id: string,
+      fields: Partial<WorkLogPresentationEntry>,
+    ): WorkLogPresentationEntry => ({
+      id,
+      createdAt: "2026-11-27T00:00:00.000Z",
+      label: id,
+      tone: "tool",
+      toolLifecycleStatus: "completed",
+      ...fields,
+    });
+    const steps = [
+      read("a", "/repo/src/a.ts"),
+      read("b", "/repo/src/b.ts"),
+      step("edit", { itemType: "file_change", changedFiles: ["/repo/src/a.ts"] }),
+      step("test", { itemType: "command_execution", command: "vp test" }),
+    ];
+    expect(summarizeToolGroup(steps).summary).toBe(
+      "Read 2 files, changed 1 file, and ran 1 command",
+    );
+    expect(
+      summarizeToolGroup([...steps, step("search", { itemType: "web_search" })]).summary,
+    ).toContain("other actions");
+  });
 });

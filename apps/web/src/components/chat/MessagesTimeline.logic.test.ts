@@ -32,6 +32,7 @@ import {
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
   liveAnswerPreview,
+  liveWorkEntryLabel,
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
   workEntryDisplayLabel,
@@ -531,8 +532,9 @@ describe("deriveMessagesTimelineRows", () => {
       createdAt: time(second),
       entry: { id, createdAt: time(second), runId, label: "Ran command", tone: "tool" },
     });
-    const rows = (expandedRunIds: ReadonlySet<RunId>) =>
+    const rows = (expandedRunIds: ReadonlySet<RunId>, durationMs?: number) =>
       deriveMessagesTimelineRows({
+        ...(durationMs === undefined ? {} : { runs: [{ id: runId, durationMs }] }),
         timelineEntries: [
           message("prompt", 0, "user", "turn_start"),
           work("work-before-steer", 4),
@@ -546,7 +548,7 @@ describe("deriveMessagesTimelineRows", () => {
             projectedItem: { item: { type: "subagent", status: "completed", runId } } as never,
           },
         ],
-        // A later wake run is the latest, so this turn's times come from its entries.
+        // A later wake run is the latest, so without its own run this turn's times come from its entries.
         latestRun: {
           runId: RunId.make("wake-run"),
           status: "completed",
@@ -571,6 +573,8 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
     expect(collapsed[1]).toMatchObject({ label: "Worked for 30s" });
     expect(collapsed[3]).toMatchObject({ label: "Continued for 20s", createdAt: time(10) });
+    // The line under the answer shows the run's own time, so the heading does too.
+    expect(rows(new Set(), 42_000)[1]).toMatchObject({ label: "Worked for 42s" });
 
     expect(rows(new Set([segmentKey])).map((row) => row.id)).toEqual([
       "prompt",
@@ -784,6 +788,9 @@ describe("deriveMessagesTimelineRows", () => {
         { id: "completed-command" },
       ],
     });
+    // The step reads the same while it runs as it does once it has ended.
+    const live = rows.find((row) => row.kind === "work-live")!;
+    expect(liveWorkEntryLabel(live.entry, undefined, true)).toBe("rg toolCall");
   });
 
   it("folds each run of a provider-native subagent thread like a normal turn", () => {
