@@ -21,6 +21,9 @@ const buttonVariants = cva(
         compact:
           "h-7 gap-1.5 rounded-md px-[calc(--spacing(2)-1px)] text-xs [&_svg:not([class*='size-'])]:size-3.5",
         default: "h-10 px-[calc(--spacing(3)-1px)] sm:h-8",
+        // Opens a picker where a form would have an Input, whose size and text it shares.
+        field:
+          "h-10 w-full justify-between px-[calc(--spacing(3)-1px)] text-base sm:h-8 sm:text-sm pointer-coarse:text-base",
         icon: "size-10 sm:size-8",
         round: "h-10 rounded-full px-4 sm:h-8 sm:px-3 pointer-coarse:h-10 pointer-coarse:px-4",
         "icon-round": "size-10 rounded-full sm:size-8 pointer-coarse:size-10",
