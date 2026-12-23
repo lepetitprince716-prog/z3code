@@ -13,9 +13,12 @@ Run the commands from your download folder. Use the version and platform in the 
 ```sh
 name=z3code-v0.2.0-darwin-arm64
 shasum -a 256 -c "$name.tar.gz.sha256" &&
+  { xattr -d com.apple.quarantine "$name.tar.gz" 2>/dev/null || true; } &&
   tar -xzf "$name.tar.gz" &&
   cd "$name" && ./z3code serve
 ```
+
+The archive isn't notarized by Apple. Browsers mark downloads as quarantined, `tar` copies the mark to every extracted file, and macOS may then block the programs inside. The `xattr` line removes the mark from the archive after its checksum has passed. If you already extracted a marked archive, delete that folder and extract it again.
 
 ### Linux with glibc
 
