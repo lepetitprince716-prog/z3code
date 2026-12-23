@@ -749,6 +749,7 @@ export function withMessageSenderNote(
     readonly scheduledTaskId?: ScheduledTaskId | undefined;
     readonly senderThreadId?: ThreadId | undefined;
     readonly senderModel?: AgentAuthor | undefined;
+    readonly senderBrief?: string | undefined;
     readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
   },
   text: string,
@@ -770,18 +771,20 @@ export function withMessageSenderNote(
     agent && author
       ? `\nQuoted from ${author.providerInstanceId}/${author.model}. Keep your own style and return a plain result.`
       : "";
-  return text === "" ? note : `${note}${quote}\n\n${text}`;
+  const brief = agent && message.senderBrief !== undefined ? `\n${message.senderBrief}` : "";
+  return text === "" ? note : `${note}${quote}${brief}\n\n${text}`;
 }
 
 export function messageSenderFields(
   message: Pick<
     OrchestrationV2ConversationMessage,
-    "senderThreadId" | "senderModel" | "linkedSender"
+    "senderThreadId" | "senderModel" | "senderBrief" | "linkedSender"
   >,
 ) {
   return {
     ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
     ...(message.senderModel === undefined ? {} : { senderModel: message.senderModel }),
+    ...(message.senderBrief === undefined ? {} : { senderBrief: message.senderBrief }),
     ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
   };
 }
@@ -1699,6 +1702,8 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
   senderModel: Schema.optional(AgentAuthor),
+  /** Pointers into the sender's thread and checkout as they were at dispatch, for the model only. */
+  senderBrief: Schema.optional(Schema.String),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
   /**
@@ -2161,6 +2166,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -3228,6 +3234,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -3961,6 +3968,7 @@ export const OrchestrationV2Command = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     /** Start a new provider session without the thread's earlier context. Never steers. */
@@ -4143,6 +4151,7 @@ export const OrchestrationV2Command = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,
     runtimeMode: RuntimeMode,

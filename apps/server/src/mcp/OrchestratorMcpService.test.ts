@@ -71,6 +71,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { buildUnavailableProviderSnapshot } from "../provider/unavailableProviderSnapshot.ts";
@@ -90,6 +91,7 @@ const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+  Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
 );
 
 describe("OrchestratorMcpService", () => {
@@ -2222,6 +2224,7 @@ describe("OrchestratorMcpService provider resolution", () => {
               childWorktreeRepositories: () => Effect.succeed([{ path: `${workspaceRoot}/a` }]),
             }),
           ),
+          Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
           Layer.provide(
             Layer.mock(GitVcsDriver.GitVcsDriver)({
               resolveCommit: ({ cwd }) => Effect.fail(notARepository(cwd)),
@@ -2326,6 +2329,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             isNonGitProject: () => Effect.succeed(false),
           }),
           Layer.succeed(GitVcsDriver.GitVcsDriver, git),
+          Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
         );
         yield* Effect.gen(function* () {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
@@ -2552,6 +2556,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             }),
           ),
           Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+          Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
         );
 
         yield* Effect.gen(function* () {
@@ -3057,6 +3062,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             Layer.mock(GitVcsDriver.GitVcsDriver)({
               resolveCommit: () => Effect.succeed({ commitSha: "abc123" }),
             }),
+            Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
             Layer.mock(ProjectService.ProjectService)({
               getById: () =>
                 Effect.succeedSome({
@@ -3690,6 +3696,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     ) =>
       OrchestratorMcpService.layer.pipe(
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
+        Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
         Layer.provide(
           Layer.mock(GitVcsDriver.GitVcsDriver)({
             resolvePrimaryRemoteName: () => Effect.succeed("origin"),
@@ -3864,6 +3871,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       OrchestratorMcpService.layer.pipe(
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
+        Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
         Layer.provide(
           Layer.mergeAll(
             NodeServices.layer,

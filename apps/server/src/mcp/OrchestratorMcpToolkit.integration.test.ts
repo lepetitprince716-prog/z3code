@@ -33,6 +33,7 @@ import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -55,6 +56,7 @@ import * as PeerLinks from "../peer/PeerLinks.ts";
 const layerOrchestratorToolkit = McpHttpServer.layerOrchestratorToolkit.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+  Layer.provide(Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({})),
 );
 
 /** A task delegated here always has a local child thread. */
@@ -387,6 +389,29 @@ describe("orchestrator MCP toolkit", () => {
         );
         expect(delegatedChild.thread.lineage.relationshipToParent).toBe("subagent");
         expect(isProviderNativeSubagentThread(delegatedChild.thread)).toBe(false);
+        // The task stays as its sender wrote it, and the pointer beside it opens the user's request.
+        const taskMessage = delegatedChild.messages.find((message) => message.role === "user");
+        expect(taskMessage?.text).toBe(delegatedPrompt);
+        const pointer = taskMessage?.senderBrief?.match(/thread_read (\{.*\})/)?.[1];
+        const requested = yield* invoke("thread_read", JSON.parse(pointer ?? "{}")).pipe(
+          Effect.flatMap(({ structuredContent }) => decodeThreadRead(structuredContent)),
+          Effect.orDie,
+        );
+        expect(requested.items[0]?.text).toBe(parentPrompt);
+
+        // A repeated call returns the same task with the brief it was sent with.
+        yield* invoke("delegate_task", {
+          task: delegatedPrompt,
+          target: { providerInstanceId: codexInstanceId, model: codexModel },
+          mode: "async",
+          clientRequestId: "delegate-codex-replay-1",
+        });
+        const afterRetry = yield* orchestrator.getThreadProjection(
+          localChild(delegated.childThreadId),
+        );
+        expect(afterRetry.messages.filter((message) => message.role === "user")).toEqual([
+          taskMessage,
+        ]);
         const followupStartSequence = yield* orchestrator.getThreadEventSequence(
           localChild(delegated.childThreadId),
         );
