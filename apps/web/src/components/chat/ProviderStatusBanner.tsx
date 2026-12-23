@@ -103,10 +103,7 @@ export function hasProviderSetup(status: ServerProvider): boolean {
 }
 
 /** Components pass `useMessages()` so the message follows a language switch. */
-export function getProviderStatusMessage(
-  status: ServerProvider,
-  resolve: MessageResolver = m,
-): string {
+function getProviderStatusMessage(status: ServerProvider, resolve: MessageResolver = m): string {
   const incompatibility =
     status.auth.status !== "unauthenticated" && status.compatibilityAdvisory?.status === "broken"
       ? providerCompatibilityText(status.compatibilityAdvisory, resolve)

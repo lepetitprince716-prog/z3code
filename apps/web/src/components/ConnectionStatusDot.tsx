@@ -17,48 +17,23 @@ export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): 
   }
 }
 
-export function connectionPhasePingClassName(phase: EnvironmentConnectionPhase): string | null {
-  return phase === "connecting" || phase === "reconnecting" ? "bg-warning/60 duration-2000" : null;
-}
-
 type ConnectionStatusDotProps = {
   tooltipText?: string | null;
   dotClassName: string;
-  pingClassName?: string | null;
 };
 
-export function ConnectionStatusDot({
-  tooltipText,
-  dotClassName,
-  pingClassName,
-}: ConnectionStatusDotProps) {
-  const dotContent = (
-    <>
-      {pingClassName ? (
-        <span
-          className={cn(
-            "absolute inline-flex h-full w-full motion-safe:animate-status-ping rounded-full",
-            pingClassName,
-          )}
-        />
-      ) : null}
-      <span className={cn("relative inline-flex size-2 rounded-full", dotClassName)} />
-    </>
-  );
+export function ConnectionStatusDot({ tooltipText, dotClassName }: ConnectionStatusDotProps) {
+  const dotContent = <span className={cn("size-2 rounded-full", dotClassName)} />;
 
   if (!tooltipText) {
-    return (
-      <span className="relative flex size-3 shrink-0 items-center justify-center">
-        {dotContent}
-      </span>
-    );
+    return <span className="flex size-3 shrink-0 items-center justify-center">{dotContent}</span>;
   }
 
   const dot = (
     <button
       type="button"
       aria-label={tooltipText}
-      className="focus-ring relative flex size-3 shrink-0 cursor-help items-center justify-center rounded-full"
+      className="focus-ring flex size-3 shrink-0 cursor-help items-center justify-center rounded-full"
     >
       {dotContent}
     </button>

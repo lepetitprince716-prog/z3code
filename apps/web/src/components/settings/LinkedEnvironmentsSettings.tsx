@@ -303,7 +303,6 @@ function LinkedEnvironmentRow({
                 ? "bg-destructive"
                 : "bg-secondary-label"
           }
-          pingClassName={null}
         />
       }
       title={link.label}

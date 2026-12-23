@@ -1,19 +1,11 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { resolveThreadState } from "@t3tools/client-runtime/state/thread-status";
-import { resolveEnvironmentMachineKind, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react";
 import { FolderGit2Icon, TerminalIcon } from "lucide-react";
 
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
-import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
-import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import type { SidebarThreadSummary } from "../types";
-import { useUiStateStore } from "../uiStateStore";
 import { formatWorktreePathForDisplay } from "../worktreeCleanup";
-import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
-import { resolveThreadLastVisitedAt } from "./Sidebar.logic";
-import { ThreadStateMark } from "./ThreadStateMark";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -95,64 +87,5 @@ export function ThreadWorktreeIndicator({
     >
       <FolderGit2Icon className="size-3.5 shrink-0 text-icon-muted" />
     </SharedTooltipTrigger>
-  );
-}
-
-/** A thread's dot or icon before its title, for lists outside the sidebar. */
-export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
-  const localLastVisitedAt = useUiStateStore(
-    (store) =>
-      store.threadLastVisitedAtById[
-        scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
-      ],
-  );
-  return (
-    <ThreadStateMark
-      labelled
-      state={resolveThreadState({
-        ...thread,
-        lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt),
-      })}
-    />
-  );
-}
-
-export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSummary }) {
-  const gt = useGT();
-  const runningTerminalIds = useThreadRunningTerminalIds({
-    environmentId: thread.environmentId,
-    threadId: thread.id,
-  });
-  const environment = useEnvironment(thread.environmentId);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const environmentLabel =
-    thread.environmentId === primaryEnvironmentId
-      ? null
-      : (environment?.label ?? gt({ context: "machine location" })`Remote`);
-  const terminalLabel = runningTerminalIds.length > 0 ? gt`Terminal process running` : null;
-  if (terminalLabel === null && environmentLabel === null) return null;
-
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-icon-muted">
-      {terminalLabel ? (
-        <SharedTooltipTrigger
-          render={<span role="img" aria-label={terminalLabel} className="inline-flex" />}
-          label={terminalLabel}
-        >
-          <TerminalIcon className="size-3.5" />
-        </SharedTooltipTrigger>
-      ) : null}
-      {environmentLabel ? (
-        <SharedTooltipTrigger
-          render={<span role="img" aria-label={environmentLabel} className="inline-flex" />}
-          label={environmentLabel}
-        >
-          <EnvironmentMachineIcon
-            kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
-            className="size-3.5"
-          />
-        </SharedTooltipTrigger>
-      ) : null}
-    </span>
   );
 }

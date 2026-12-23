@@ -39,7 +39,7 @@ export function readableOnLightCode(color: string, minContrast = MIN_CONTRAST): 
   );
 }
 
-export function readableOnDarkCode(color: string, minContrast = MIN_CONTRAST): string {
+function readableOnDarkCode(color: string, minContrast = MIN_CONTRAST): string {
   return stepUntil(
     color,
     (rgb) => (luminance(rgb) + 0.05) / (LIGHTEST_DARK_SURFACE_LUMINANCE + 0.05) >= minContrast,

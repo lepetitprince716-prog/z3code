@@ -8,7 +8,7 @@ import { useTurnMeters } from "../../state/meters";
 import { Button } from "../ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "../ui/empty";
 
-export const LONGEST_WINDOW_DAYS = 90;
+const LONGEST_WINDOW_DAYS = 90;
 
 /** A period without any turns: offers the longest period when that has some, else a first turn. */
 export function UsageEmpty({

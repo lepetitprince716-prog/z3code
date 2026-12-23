@@ -306,10 +306,6 @@ function resolveFileIcon(pathValue: string) {
     : completeIconResolver.resolveIcon("file-tree-icon-file", "file");
 }
 
-export function hasSpecificPierreIconForFileName(fileName: string): boolean {
-  return resolvePierreIconForEntry(fileName, "file")?.token !== "default";
-}
-
 export function ensurePierreIconSprite(): void {
   if (
     typeof document === "undefined" ||

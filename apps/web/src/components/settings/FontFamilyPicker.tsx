@@ -24,8 +24,8 @@ import { SelectButton } from "../ui/select";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 const DEFAULT_FONT_VALUE = "__default__";
-export const SYSTEM_SANS_FAMILY = "system-ui";
-export const SYSTEM_MONOSPACE_FAMILY = "monospace";
+const SYSTEM_SANS_FAMILY = "system-ui";
+const SYSTEM_MONOSPACE_FAMILY = "monospace";
 
 function supportsFontEnumeration(): boolean {
   return (

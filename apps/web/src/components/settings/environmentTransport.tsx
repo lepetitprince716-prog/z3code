@@ -36,7 +36,7 @@ export function environmentTransportLabel(
     : label;
 }
 
-export function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
+function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
   const prepared = usePreparedConnection(environment.environmentId);
   const resolve = useMessages();
   return environmentTransportLabel(
