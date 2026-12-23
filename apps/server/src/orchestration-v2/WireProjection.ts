@@ -174,7 +174,11 @@ function compactSettledSubagentBodies<T extends CompactableSubagent>(value: T): 
 }
 
 function compactSubagentRecordForWire(subagent: OrchestrationV2Subagent): OrchestrationV2Subagent {
-  return compactSettledSubagentBodies(subagent);
+  const compacted = compactSettledSubagentBodies(subagent);
+  if (compacted.output == null) return compacted;
+  // Up to 200 KB that no client shows; the child's run carries it.
+  const { output: _output, ...rest } = compacted;
+  return rest;
 }
 
 function omitCheckpointRecordFiles(
