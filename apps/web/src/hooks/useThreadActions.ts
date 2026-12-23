@@ -56,6 +56,7 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
+import { matchesMediaQuery, PHONE_LAYOUT_QUERY } from "./useMediaQuery";
 import { useClientSettings } from "./useSettings";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./showThreadUndoNotice";
@@ -457,7 +458,12 @@ export function useThreadActions() {
       failureTitle: m(msg("Couldn't undo archive")),
     });
 
-    if (shouldNavigateToDraft && !navigatedDuringArchive) {
+    // On a phone the page that loses its thread leads back to the list, which holds the undo.
+    if (
+      shouldNavigateToDraft &&
+      !navigatedDuringArchive &&
+      !matchesMediaQuery(PHONE_LAYOUT_QUERY)
+    ) {
       const navigationResult = await settlePromise(() =>
         handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId)),
       );

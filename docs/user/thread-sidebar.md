@@ -62,7 +62,7 @@ Choose what each row shows in **Settings → Appearance → Sidebar thread rows*
 - **Select several**: `mod`-click threads, or `Shift`-click for a range. A bar at the foot of the list shows how many are selected and holds their actions. Press `Esc` to clear the selection.
 - **Show some projects**: Pick a project from the folder button next to search. Its name stays above the list until you clear it with **×**.
 - **Keyboard**: `Tab` reaches the list once. Move with the arrow keys, open with `Enter`, rename with `F2`, open the menu with `Shift+F10`, and press the right arrow key to reach a row's own buttons.
-- **Undo**: Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
+- **Undo**: Unpinning, settling, snoozing, archiving, or discarding a draft offers **Undo** below the list for 5 seconds (`mod+z`). On a phone, archiving the open thread leads back to the list.
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
 ### Working section (beta)
