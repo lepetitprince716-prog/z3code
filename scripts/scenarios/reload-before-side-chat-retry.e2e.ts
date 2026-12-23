@@ -109,7 +109,7 @@ test(
       .getByText("What should we check?", { exact: true })
       .waitFor();
     await browser
-      .locator('[data-right-panel-tab-list] [data-active-tab="true"]')
+      .locator('[data-right-panel-tabbar] [data-active-tab="true"]')
       .getByRole("button", /^Close /)
       .tap();
     await sidePane.waitFor({ state: "hidden" });

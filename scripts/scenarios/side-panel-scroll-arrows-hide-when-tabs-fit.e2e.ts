@@ -35,7 +35,7 @@ test(
         '[data-preview-panel-mode="inline"] > [role="separator"]',
       )!;
       const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
+        '[data-right-panel-tabbar] [data-slot="scroll-area-viewport"]',
       )!;
       const box = handle.getBoundingClientRect();
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]')!;
@@ -51,7 +51,7 @@ test(
     await app.screenshot("tabs-after-widening-panel");
     const clipped = await browser.evaluate(() => {
       const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
+        '[data-right-panel-tabbar] [data-slot="scroll-area-viewport"]',
       )!;
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]');
       const strip = viewport.getBoundingClientRect();
