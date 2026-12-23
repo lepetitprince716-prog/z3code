@@ -1,4 +1,7 @@
-import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
+import {
+  providerCompatibilityText,
+  providerStatusText,
+} from "@t3tools/client-runtime/contract-labels";
 import {
   type EnvironmentId,
   type ProviderInstanceId,
@@ -104,13 +107,11 @@ export function getProviderStatusMessage(
   status: ServerProvider,
   resolve: MessageResolver = m,
 ): string {
-  if (
-    status.auth.status !== "unauthenticated" &&
-    status.compatibilityAdvisory?.status === "broken" &&
-    status.compatibilityAdvisory.message
-  ) {
-    return status.compatibilityAdvisory.message;
-  }
+  const incompatibility =
+    status.auth.status !== "unauthenticated" && status.compatibilityAdvisory?.status === "broken"
+      ? providerCompatibilityText(status.compatibilityAdvisory, resolve)
+      : null;
+  if (incompatibility !== null) return incompatibility;
   if (status.message) return providerStatusText(status.message, resolve);
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (status.auth.status === "unauthenticated") {
@@ -173,7 +174,9 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
         : status.status === "error" || !status.installed
           ? describeUnavailable(status)
           : gt`${{ provider: providerName }} provider status`;
-  const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
+  const message =
+    providerCompatibilityText(incompatible ?? undefined, messages) ??
+    getProviderStatusMessage(status, messages);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
 

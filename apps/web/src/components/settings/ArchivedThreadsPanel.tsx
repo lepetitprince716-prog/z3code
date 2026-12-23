@@ -238,10 +238,7 @@ export function ArchivedThreadsPanel() {
       stackedThreadToast({
         type: "error",
         title,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt`An error occurred.`,
+        description: thrownErrorMessage(error, resolveMessage) ?? gt`An error occurred.`,
       }),
     );
   };

@@ -86,6 +86,12 @@ The composer surface is the reference.
   is over the list. It can stand in a window of its own, so popups inside it take their container
   from `PopupContainer` instead of this page's body.
 
+- A part of a page that shows something else once its button was pressed carries
+  `data-workspace-focus-place`. [`workspaceFocus.ts`](../../apps/web/src/lib/workspaceFocus.ts) then
+  keeps focus there, and waits for the new controls, where it would otherwise go to the first control
+  of the area. While the work runs, the button stays and is `aria-disabled`, so it is still there if
+  the attempt fails.
+
 Build new UI the same way. Compose or extend a component instead of copying its markup and classes.
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the
 shared component. A new composer notice is an item of `ComposerBannerStack`.

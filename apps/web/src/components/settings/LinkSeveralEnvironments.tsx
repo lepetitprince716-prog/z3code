@@ -2,6 +2,7 @@ import {
   linkBatchBlockLabel,
   linkBatchCandidates,
   linkBatchFailureLabel,
+  linkFailureText,
   type LinkBatchOutcome,
   linkBatchSummary,
   linkListState,
@@ -331,12 +332,12 @@ export function LinkSeveralEnvironmentsDialog({
                             <span className="block truncate font-medium">{machine.label}</span>
                             {outcome?.kind === "failed" && outcome.detail !== null ? (
                               <span className="block text-xs text-destructive">
-                                {outcome.detail}
+                                {linkFailureText(outcome, m)}
                               </span>
                             ) : null}
                             {back?.kind === "failed" ? (
                               <span className="block text-xs text-destructive">
-                                {gt`Couldn't link back: ${{ reason: back.detail ?? linkBatchFailureLabel(back.failure, m) }}`}
+                                {gt`Couldn't link back: ${{ reason: linkFailureText(back, m) }}`}
                               </span>
                             ) : null}
                           </span>

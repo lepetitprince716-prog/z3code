@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadTitleRegenerationOutcome } from "@t3tools/contracts";
 import {
   type AtomCommandResult,
@@ -18,9 +18,9 @@ function failureMessage(result: TitleRegenerationResult): string | null {
     const error = squashAtomCommandFailure(result);
     return thrownErrorMessage(error, m) ?? m(msg("An error occurred."));
   }
-  return result.value?.status === "failed"
-    ? (result.value.message ?? m(msg("Title generation failed.")))
-    : null;
+  if (result.value?.status !== "failed") return null;
+  const { message } = result.value;
+  return message ? serverFailureText(message, m) : m(msg("Title generation failed."));
 }
 
 function isKept(result: TitleRegenerationResult): boolean {

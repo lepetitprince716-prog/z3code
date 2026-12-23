@@ -1,5 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { msg } from "gt-i18n";
 import {
   isOrchestrationV2WorkActive,
   ORCHESTRATION_V2_WS_METHODS,
@@ -32,8 +31,7 @@ import { HttpClient } from "effect/http";
 import { Atom } from "effect/reactivity";
 
 import { observeServerTime } from "../clock.ts";
-import { THREAD_FAILED } from "../errors/contractErrors.ts";
-import { errorDisplayMessage } from "../errors/translatable.ts";
+import { errorMarkedText, type MarkedText } from "../errors/translatable.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
@@ -92,32 +90,10 @@ function statusWithoutLiveData(
   return Option.isSome(data) ? "cached" : "empty";
 }
 
-const THREAD_SYNC_ERROR = msg("Couldn't synchronize the thread.");
-const HISTORY_LOAD_ERROR = msg("Couldn't load earlier activity.");
-const WORK_HISTORY_CHANGED_ERROR = msg("Work history changed. Retry loading it.");
-const THREAD_ERRORS: ReadonlySet<string> = new Set([
-  THREAD_FAILED,
-  THREAD_SYNC_ERROR,
-  HISTORY_LOAD_ERROR,
-  WORK_HISTORY_CHANGED_ERROR,
-]);
-
-/**
- * A thread or history error in the active language. Errors this module wrote translate;
- * messages from the server or another error stay as they are.
- * @public
- */
-export function threadErrorText(error: string, resolve: M = mFallback): string {
-  return THREAD_ERRORS.has(error) ? resolve(error) : error;
-}
-
-function formatThreadError(cause: Cause.Cause<unknown>): string {
-  return errorDisplayMessage(Cause.squash(cause)) ?? THREAD_SYNC_ERROR;
-}
-
-function formatHistoryError(error: unknown): string {
-  return errorDisplayMessage(error) ?? HISTORY_LOAD_ERROR;
-}
+const THREAD_SYNC_ERROR: MarkedText = [msg("Couldn't synchronize the thread.")];
+const HISTORY_LOAD_ERROR: MarkedText = [msg("Couldn't load earlier activity.")];
+const WORK_HISTORY_CHANGED_ERROR: MarkedText = [msg("Work history changed. Retry loading it.")];
+const DISCONNECTED_ERROR: MarkedText = [msg("The workstation is not connected.")];
 
 function historyMetaFromSnapshot(snapshot: OrchestrationV2ThreadDetailSnapshot): ThreadHistoryMeta {
   const historyCursor = snapshot.historyCursor ?? null;
@@ -456,14 +432,14 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       status: current.status === "deleted" ? current.status : statusWithoutLiveData(current.data),
     }));
   });
-  const setStreamError = (message: string) =>
+  const setStreamError = (error: MarkedText) =>
     Ref.set(awaitingCompletion, false).pipe(
       Effect.andThen(
         SubscriptionRef.update(state, (current) => ({
           ...current,
           status:
             current.status === "deleted" ? current.status : statusWithoutLiveData(current.data),
-          error: Option.some(message),
+          error: Option.some(error),
         })),
       ),
     );
@@ -1025,7 +1001,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       latest: EnvironmentThreadState,
     ): ThreadHistoryController.ThreadHistoryLoadEarlierResult =>
       workAnchorId !== undefined && workCursor(latest) !== null
-        ? { _tag: "error", message: WORK_HISTORY_CHANGED_ERROR }
+        ? { _tag: "error", error: WORK_HISTORY_CHANGED_ERROR }
         : { _tag: "noop" };
     if (workAnchorId === undefined)
       yield* patchHistoryMeta((history) =>
@@ -1033,7 +1009,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           ? { ...history, loading: true, error: null }
           : history,
       );
-    const failLoad = (message: string) =>
+    const failLoad = (error: MarkedText) =>
       SubscriptionRef.modify(
         state,
         (
@@ -1044,12 +1020,12 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         ] =>
           isCurrent(latest)
             ? [
-                { _tag: "error", message },
+                { _tag: "error", error },
                 {
                   ...latest,
                   history:
                     workAnchorId === undefined
-                      ? { ...latest.history, loading: false, error: message }
+                      ? { ...latest.history, loading: false, error }
                       : latest.history,
                 },
               ]
@@ -1080,7 +1056,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           }
           if (workCursorOf(latest, anchorId) === null) continue;
           const expanded = yield* loadEarlier(undefined, anchorId);
-          if (expanded._tag === "error") return yield* failLoad(expanded.message);
+          if (expanded._tag === "error") return yield* failLoad(expanded.error);
           if (expanded._tag === "loaded") expandedAnyDeferredTurn = true;
           latest = yield* SubscriptionRef.get(state);
           if (!isCurrent(latest)) {
@@ -1124,7 +1100,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       while (true) {
         const preparedOption = yield* SubscriptionRef.get(supervisor.prepared);
         if (Option.isNone(preparedOption) || Option.isNone(httpClient))
-          return yield* failLoad("Environment is not connected.");
+          return yield* failLoad(DISCONNECTED_ERROR);
         const deferTurns = !(yield* Ref.get(deferTurnsDisabled));
         const pageResult = yield* fetchEnvironmentThreadHistoryPage({
           prepared: preparedOption.value,
@@ -1138,7 +1114,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           remoteAuthorization,
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient.value), Effect.result);
         if (Result.isFailure(pageResult))
-          return yield* failLoad(formatHistoryError(pageResult.failure));
+          return yield* failLoad(errorMarkedText(pageResult.failure) ?? HISTORY_LOAD_ERROR);
         const { page, bytes } = pageResult.success;
         // Decoding and applying a page are long tasks; input and a frame fit between them.
         yield* Effect.yieldNow;
@@ -1183,14 +1159,14 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
               reloaded = yield* SubscriptionRef.get(state);
             }
             if (!holdsAnchor(reloaded)) {
-              return { _tag: "error", message: WORK_HISTORY_CHANGED_ERROR } as const;
+              return { _tag: "error", error: WORK_HISTORY_CHANGED_ERROR } as const;
             }
             const reloadedDeferred = workDeferredOf(reloaded, workAnchorId);
             if (reloadedDeferred !== undefined) {
               if (!deferredWorkRequiresDeferredTurnPage(reloadedDeferred)) {
                 return yield* loadEarlier(undefined, workAnchorId);
               }
-              return { _tag: "error", message: WORK_HISTORY_CHANGED_ERROR } as const;
+              return { _tag: "error", error: WORK_HISTORY_CHANGED_ERROR } as const;
             }
             return applied;
           }
@@ -1226,11 +1202,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
               page.hasMoreHistory &&
               (jumping ? !page.items.some(({ item }) => reachesTarget(item)) : nextBudget !== null);
         if (keepPaging && (page.nextCursor === null || page.nextCursor === fetchCursor))
-          return yield* failLoad(
-            workAnchorId === undefined
-              ? "History did not advance."
-              : "Work history did not advance.",
-          );
+          return yield* failLoad(HISTORY_LOAD_ERROR);
         held.push(page);
         if (jumping && keepPaging && page.nextCursor !== null) {
           fetchCursor = page.nextCursor;
@@ -1628,7 +1600,8 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         }),
         onExpectedFailure: Effect.fn("EnvironmentThreadState.onExpectedFailure")(function* (cause) {
           const retryOverHttp = !isAuthorizationFailure(cause) && (yield* failedSocketOnlyOpen);
-          if (!retryOverHttp) yield* setStreamError(formatThreadError(cause));
+          if (!retryOverHttp)
+            yield* setStreamError(errorMarkedText(Cause.squash(cause)) ?? THREAD_SYNC_ERROR);
         }),
         retryExpectedFailureAfter: THREAD_SUBSCRIPTION_RETRY_DELAY,
         resubscribe: Stream.merge(foregroundResubscriptions, Stream.fromQueue(resubscribes)),

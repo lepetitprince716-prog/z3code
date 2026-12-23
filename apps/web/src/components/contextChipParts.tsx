@@ -188,7 +188,7 @@ function SvgFileChip(props: ComponentProps<typeof FileChip>) {
     const file = preview?.file;
     if (!file) return;
     let disposed = false;
-    void localFileUrl(new Blob([file], { type: "image/svg+xml" }), props.name).then(
+    void localFileUrl(file, { name: props.name, mimeType: "image/svg+xml" }).then(
       ({ url }) => {
         if (!disposed) setLocal({ file, url });
       },

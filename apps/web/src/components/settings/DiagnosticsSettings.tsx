@@ -54,7 +54,7 @@ import {
   kindExplanation as hostPressureExplanation,
   kindTitle as hostPressureTitle,
 } from "../sidebar/SidebarHostPressureWarning";
-import { ReconnectButton, WorkstationAwayReason } from "../WorkstationReconnect";
+import { ReconnectButton, useOpeningAttempt, WorkstationAwayReason } from "../WorkstationReconnect";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { RefreshIcon } from "../ui/refresh-icon";
@@ -126,8 +126,8 @@ export function DiagnosticsSettingsPanel() {
 
 function WorkstationAway({ environment }: { readonly environment: EnvironmentPresentation }) {
   const gt = useGT();
-  // The first attempt after opening the page usually succeeds within a moment.
-  if (environment.connection.phase === "connecting") {
+  const isOpening = useOpeningAttempt(environment.connection.phase === "connecting");
+  if (isOpening) {
     return (
       <p role="status" className="px-3 text-sm text-muted-foreground sm:px-4">
         {gt`Connecting to ${{ environment: environment.label }}…`}
@@ -971,8 +971,7 @@ function OpenLogsButton({ environmentId }: { readonly environmentId: Environment
     toastManager.add({
       type: "error",
       title: gt`Couldn't open the logs folder`,
-      description:
-        error instanceof Error ? (thrownErrorMessage(error, resolveMessage) ?? error.message) : "",
+      description: thrownErrorMessage(error, resolveMessage) ?? "",
     });
   };
   return (

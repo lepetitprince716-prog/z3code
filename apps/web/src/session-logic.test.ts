@@ -1057,14 +1057,15 @@ describe("native provider presentation in the v2 timeline", () => {
   });
 
   it("translates labels the server writes and keeps an agent's own words", () => {
-    const label = (fields: Record<string, unknown>) => {
-      const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+    const entry = (fields: Record<string, unknown>) => {
+      const [first] = deriveTimelineEntriesFromVisibleTurnItems({
         visibleTurnItems: [visible({ ...base, ...fields } as OrchestrationV2TurnItem)],
         optimisticMessages: [],
         resolve: (() => "translated") as never,
       });
-      return entry?.kind === "work" ? entry.entry.label : undefined;
+      return first?.kind === "work" ? first.entry : undefined;
     };
+    const label = (fields: Record<string, unknown>) => entry(fields)?.label;
     const search = { type: "file_search", pattern: "export", results: [] };
     expect(label({ ...search, title: "Searched export" })).toBe("translated");
     expect(label({ ...search, title: "Searched files export in src" })).toBe("translated");
@@ -1079,6 +1080,8 @@ describe("native provider presentation in the v2 timeline", () => {
       }),
     ).toBe("translated");
     expect(label({ ...notice, message: "Try again tomorrow" })).toBe("Try again tomorrow");
+    const failure = { class: "transport_error", message: "The provider process exited." };
+    expect(entry({ type: "error", status: "failed", failure })?.detail).toBe("translated");
   });
 
   it("shows a dispatch once, falling back to the task when the card is on another page", () => {

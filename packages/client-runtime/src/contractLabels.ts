@@ -7,6 +7,7 @@ import {
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
   type RuntimeMode,
+  type ServerProviderCompatibilityAdvisory,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts";
@@ -15,6 +16,9 @@ import { parseClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompa
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { mFallback, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+
+import { knownServerText } from "./errors/serverSentences.ts";
+import { type Marked, resolveMarkedText } from "./errors/translatable.ts";
 
 // Contracts decides each stage's English label; this table only makes that text translatable.
 const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
@@ -61,10 +65,6 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
   Interrupted: msg("Interrupted"),
   "Stopped to apply /goal": msg("Stopped to apply /goal"),
   "Stopped to send a new message": msg("Stopped to send a new message"),
-  "Killed: out of memory.": msg("Killed: out of memory."),
-  "Claude API rate limit reached. Try again later.": msg(
-    "Claude API rate limit reached. Try again later.",
-  ),
   "Cancelled because the server restarted before the provider work completed.": msg(
     "Canceled because the server restarted before the agent finished.",
   ),
@@ -78,6 +78,31 @@ const SERVER_TEXT_LABELS: Readonly<Record<string, string>> = {
     "z3code restarted and stopped background work",
   ),
   "z3code restarted and resumed this turn": msg("z3code restarted and resumed this turn"),
+  "Configure a local ACP executable before starting a thread.": msg(
+    "Choose a local ACP program before you start a thread.",
+  ),
+  "Local ACP executable is not available on this environment's PATH.": msg(
+    "The local ACP program was not found on the workstation's PATH.",
+  ),
+  "Antigravity could not complete its local health check.": msg("Couldn't check Antigravity."),
+  "Antigravity ACP runtime is not installed or its executable could not be found.": msg(
+    "Antigravity is not installed, or its program could not be found.",
+  ),
+  "macOS is blocking the OpenCode binary (quarantine). Run `xattr -d com.apple.quarantine $(which opencode)` to fix this.":
+    msg(
+      "macOS is blocking OpenCode (quarantine). Run `xattr -d com.apple.quarantine $(which opencode)` to fix this.",
+    ),
+  "macOS killed the OpenCode process due to an invalid code signature. The binary may be corrupted. Try reinstalling OpenCode.":
+    msg(
+      "macOS stopped OpenCode because its code signature is not valid. The program may be damaged. Try installing OpenCode again.",
+    ),
+  "z3code could not determine the Pi version. Update Pi, then refresh its status.": msg(
+    "Couldn't read the Pi version. Update Pi, then refresh its status.",
+  ),
+  "The legacy Grok Build ACP integration was retired. You can read existing threads and start new work with Grok Build.":
+    msg(
+      "The old Grok Build ACP integration is gone. You can still read its threads. Start new work with Grok Build.",
+    ),
 };
 
 export function serverTextLabel(text: string, resolve: M = mFallback): string {
@@ -121,57 +146,125 @@ export function modelOptionLabel(label: string, resolve: M = mFallback): string 
 }
 
 const PROVIDER_STATUS_SENTENCES: ReadonlyArray<
-  readonly [RegExp, (subject: string) => string | Msg]
+  readonly [RegExp, (...parts: ReadonlyArray<string>) => Marked]
 > = [
   [
+    /^(.+) is not signed in\. Run (`[^`]+`)(?: in a terminal on this workstation, then try again)?\.$/,
+    (program = "", command = "") =>
+      msg`${{ program }} is not signed in. Run ${{ command }} in a terminal on this workstation, then try again.`,
+  ],
+  [
+    /^(.+) is not signed in\. Run (`[^`]+`) with (\w+) set to (".+")\.$/,
+    (program = "", command = "", variable = "", folder = "") =>
+      msg`${{ program }} is not signed in. Run ${{ command }} in a terminal on this workstation with ${{ variable }} set to ${{ folder }}, then try again.`,
+  ],
+  [
     /^(.+) is disabled in z3code settings\.$/,
-    (provider) => msg`${{ provider }} is disabled in z3code settings.`,
+    (provider = "") => msg`${{ provider }} is disabled in z3code settings.`,
   ],
   [
     /^(?!This )(?:The )?(.+?)(?: provider status)? has not been checked (?:in this session )?yet\.$/,
-    (provider) => msg`${{ provider }} has not been checked yet.`,
+    (provider = "") => msg`${{ provider }} has not been checked yet.`,
   ],
   [
     /^(.+) is installed but failed to run\.$/,
-    (program) => msg`${{ program }} is installed but failed to run.`,
+    (program = "") => msg`${{ program }} is installed but failed to run.`,
   ],
   [
     /^(.+) is installed but failed to run\. Timed out while running command\.$/,
-    (program) => msg`${{ program }} is installed but did not answer in time.`,
+    (program = "") => msg`${{ program }} is installed but did not answer in time.`,
   ],
-  [/^(.+) was not found on PATH\.$/, (program) => msg`${{ program }} was not found on PATH.`],
+  [/^(.+) was not found on PATH\.$/, (program = "") => msg`${{ program }} was not found on PATH.`],
   [
     /^(.+) is not installed or not on PATH\.$/,
-    (program) => msg`${{ program }} is not installed or not on PATH.`,
+    (program = "") => msg`${{ program }} is not installed or not on PATH.`,
   ],
-  [/^Failed to execute (.+) health check\.$/, (program) => msg`Couldn't check ${{ program }}.`],
+  [
+    /^Failed to execute (.+) health check\.$/,
+    (program = "") => msg`Couldn't check ${{ program }}.`,
+  ],
   [
     /^(.+) did not complete its version check\.$/,
-    (program) => msg`${{ program }} did not complete its version check.`,
+    (program = "") => msg`${{ program }} did not complete its version check.`,
   ],
   [
     /^Could not start (.+)\. Check the configured binary path\.$/,
-    (program) => msg`Couldn't start ${{ program }}. Check the configured binary path.`,
+    (program = "") => msg`Couldn't start ${{ program }}. Check the configured binary path.`,
+  ],
+  [
+    /^(.+) is not installed or not on PATH\. Install with (`[^`]+`)\.$/,
+    (program = "", command = "") =>
+      msg`${{ program }} is not installed or not on PATH. Install it with ${{ command }}.`,
+  ],
+  [
+    /^(.+) is installed but timed out while running (`[^`]+`)\.$/,
+    (program = "", command = "") =>
+      msg`${{ program }} is installed but did not answer ${{ command }} in time.`,
+  ],
+  [
+    /^Connect with (.+) to use Antigravity and load models\.$/,
+    (method = "") => msg`Connect with ${{ method }} to use Antigravity and load its models.`,
+  ],
+  [
+    /^Antigravity did not respond to its local health check within ([\d.]+) seconds\.$/,
+    (seconds = "") => msg`Antigravity did not answer within ${{ seconds }} seconds.`,
+  ],
+  [
+    /^Could not inspect ACP Registry agent: ([\s\S]+)$/,
+    (detail = "") => msg`Couldn't check the ACP agent: ${{ detail }}`,
+  ],
+  [
+    /^Failed to execute OpenCode CLI health check: ([\s\S]+)$/,
+    (detail = "") => msg`Couldn't check OpenCode: ${{ detail }}`,
+  ],
+  [
+    /^Failed to load OpenCode provider inventory: ([\s\S]+)$/,
+    (detail = "") => msg`Couldn't load the models of OpenCode: ${{ detail }}`,
+  ],
+  [
+    /^Driver '(.+)' is not registered in this build\.$/,
+    (driver = "") => msg`This version of z3code does not support ${{ driver }}.`,
+  ],
+  [
+    /^Invalid config for instance '(.+?)': ([\s\S]+)$/,
+    (instance = "", detail = "") =>
+      msg`The settings of ${{ instance }} are not valid: ${{ detail }}`,
+  ],
+  [
+    /^Driver '(.+?)' failed to create instance: ([\s\S]+)$/,
+    (driver = "", detail = "") => msg`Couldn't start ${{ driver }}: ${{ detail }}`,
   ],
 ];
 
-const PROVIDER_SIGN_IN_SENTENCE =
-  /^(.+) is not signed in\. Run (`[^`]+`)(?: in a terminal on this workstation, then try again)?\.$/;
-
 /** The server's fixed sentence about a provider. Any other text is the provider's own. */
 export function providerStatusText(message: string, resolve: M = mFallback): string {
-  const signIn = PROVIDER_SIGN_IN_SENTENCE.exec(message);
-  if (signIn?.[1] && signIn[2]) {
-    const [, program, command] = signIn;
-    return resolve(
-      msg`${{ program }} is not signed in. Run ${{ command }} in a terminal on this workstation, then try again.`,
-    );
-  }
   for (const [pattern, sentence] of PROVIDER_STATUS_SENTENCES) {
-    const subject = pattern.exec(message)?.[1];
-    if (subject !== undefined) return resolve(sentence(subject));
+    const match = pattern.exec(message);
+    if (match !== null) return resolve(sentence(...match.slice(1)));
   }
-  return serverTextLabel(message, resolve);
+  const failure = knownServerText(message);
+  return failure === undefined
+    ? serverTextLabel(message, resolve)
+    : resolveMarkedText(failure, resolve);
+}
+
+const COMPATIBILITY_PROBLEMS: Readonly<
+  Partial<Record<ServerProviderCompatibilityAdvisory["status"], Marked>>
+> = {
+  broken: msg("This version does not work with this release of z3code."),
+  unsupported: msg("This version is outside the range this release of z3code supports."),
+  graceful: msg("Some things may not work with this version in this release of z3code."),
+};
+
+/** What is wrong with a provider's version and which one to use, or null when it is fine. */
+export function providerCompatibilityText(
+  advisory: ServerProviderCompatibilityAdvisory | undefined,
+  resolve: M = mFallback,
+): string | null {
+  const problem = advisory && COMPATIBILITY_PROBLEMS[advisory.status];
+  if (problem === undefined) return null;
+  const version = advisory?.recommendedVersion ?? advisory?.recommendedRange;
+  return resolveMarkedText(version ? [problem, msg`Use ${{ version }}.`] : [problem], resolve);
 }
 
 const RESUME_QUESTION_LABELS: Readonly<Record<string, string>> = {

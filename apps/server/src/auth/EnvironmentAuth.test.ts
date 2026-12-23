@@ -828,7 +828,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect((yield* Effect.flip(upgrade(otherOrigin)))._tag).toBe(
           "ServerAuthInvalidCredentialError",
         );
-        expect((yield* upgrade(pageOrigin)).sessionId).toBe(session.sessionId);
+        expect(yield* upgrade(pageOrigin)).toMatchObject({
+          sessionId: session.sessionId,
+          pageOrigin,
+        });
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 

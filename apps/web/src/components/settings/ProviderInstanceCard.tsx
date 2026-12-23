@@ -3,7 +3,7 @@ import { CheckIcon, LayersIcon, PlusIcon, XIcon } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { type ReactNode, useId, useRef, useState } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   isProviderDriverKind,
   resolveProviderInstanceEnabled,
@@ -26,6 +26,7 @@ import { cn } from "../../lib/utils";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { Button } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
 import { DraftInput } from "../ui/draft-input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
@@ -690,9 +691,11 @@ export function ProviderInstanceCard({
     (instance.driver === "antigravity" ? signInCommandOf(serverMessage ?? null) : null) ??
     (needsSignIn ? signInCommand : null);
   // A second account signs in with a home of its own, and only the server's message names it.
-  const signInNeedsHome =
-    needsSignIn && /CODEX_HOME|CLAUDE_CONFIG_DIR/.test(liveProvider.message ?? "");
-  const signInExplains = signInNeedsHome || (needsSignIn && Boolean(signInCommand));
+  const homeSignIn =
+    needsSignIn && /CODEX_HOME|CLAUDE_CONFIG_DIR/.test(liveProvider.message ?? "")
+      ? serverText
+      : undefined;
+  const signInExplains = homeSignIn !== undefined || (needsSignIn && Boolean(signInCommand));
   const readOnlySection = {
     inert: readOnly,
     "aria-disabled": readOnly || undefined,
@@ -739,11 +742,13 @@ export function ProviderInstanceCard({
           }
         >
           {enabled && serverText && !signInExplains ? (
-            <SettingsFoldedText summary={gt`Details`}>{serverText}</SettingsFoldedText>
+            <SettingsFoldedText summary={gt`Details`}>
+              <CodeMarks text={serverText} />
+            </SettingsFoldedText>
           ) : null}
         </SettingsRow>
-        {signInNeedsHome ? (
-          <SettingsRow title={gt`Sign in`} description={serverText} />
+        {homeSignIn !== undefined ? (
+          <SettingsRow title={gt`Sign in`} description={<CodeMarks text={homeSignIn} />} />
         ) : loginCommand ? (
           <SettingsRow
             title={gt`Sign in`}
@@ -855,15 +860,13 @@ export function ProviderInstanceCard({
           <SettingsRow
             title={gt`Unknown provider`}
             description={
-              (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
-                <T>
-                  This version of z3code does not support{" "}
-                  <code className="text-foreground">
-                    <Var>{String(instance.driver)}</Var>
-                  </code>
-                  . Its settings are kept.
-                </T>
-              )
+              <CodeMarks
+                text={
+                  instance.driver === "grok" && serverText
+                    ? serverText
+                    : gt`This version of z3code does not support ${{ driver: `\`${instance.driver}\`` }}. Its settings are kept.`
+                }
+              />
             }
           />
         )}

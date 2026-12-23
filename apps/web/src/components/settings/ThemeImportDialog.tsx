@@ -287,9 +287,7 @@ function ThemeImportBody({
           theme: parseThemeImport(await file.text()),
         });
       } catch (cause) {
-        failures.push(
-          `${file.name}: ${cause instanceof Error ? (thrownErrorMessage(cause, m) ?? cause.message) : gt`not a theme file`}`,
-        );
+        failures.push(`${file.name}: ${thrownErrorMessage(cause, m) ?? gt`not a theme file`}`);
       }
     }
     if (!isCurrentRequest(requestId)) return;
@@ -303,9 +301,7 @@ function ThemeImportBody({
       try {
         installed.push(installCustomTheme(theme));
       } catch (cause) {
-        failures.push(
-          `${theme.label}: ${cause instanceof Error ? (thrownErrorMessage(cause, m) ?? cause.message) : gt`could not install`}`,
-        );
+        failures.push(`${theme.label}: ${thrownErrorMessage(cause, m) ?? gt`could not install`}`);
       }
     }
     if (installed.length > 0) onImportedMany(installed, { updated: false });
@@ -387,7 +383,7 @@ function ThemeImportBody({
         );
       } catch (cause) {
         failures.push(
-          `${theme.label}: ${cause instanceof Error ? (thrownErrorMessage(cause, m) ?? cause.message) : gt({ context: "theme import result" })`failed`}`,
+          `${theme.label}: ${thrownErrorMessage(cause, m) ?? gt({ context: "theme import result" })`failed`}`,
         );
       }
     }
@@ -426,11 +422,7 @@ function ThemeImportBody({
       }
       onClose();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? (thrownErrorMessage(cause, m) ?? cause.message)
-          : gt`That theme file is invalid.`,
-      );
+      setError(thrownErrorMessage(cause, m) ?? gt`That theme file is invalid.`);
     }
   };
 

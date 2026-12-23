@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -113,7 +113,7 @@ export function ThreadAutomationsPanel(props: {
       stackedThreadToast({
         type: "error",
         title,
-        description: thrownErrorMessage(error, m) ?? String(error),
+        description: thrownErrorMessage(error, m) ?? undefined,
       }),
     );
   };
@@ -203,7 +203,7 @@ export function ThreadAutomationsPanel(props: {
                   </p>
                   {task.lastRunStatus === "failed" && lastRunFailure(task, m) === null ? (
                     <p className="line-clamp-6 text-muted-foreground wrap-anywhere">
-                      {task.lastRunError}
+                      {serverFailureText(task.lastRunError ?? "", m)}
                     </p>
                   ) : null}
                 </>

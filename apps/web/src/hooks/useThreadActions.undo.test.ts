@@ -204,9 +204,15 @@ describe("archive Undo", () => {
 });
 
 describe("archive navigation", () => {
-  it.each([{ type: "REPLACE", destination: "/", expected: "/draft/project" }])(
-    "ends at $expected after a $type to $destination while archiving",
+  it.each([
+    { layout: "desktop", type: "REPLACE", destination: "/", expected: "/draft/project" },
+    // The list, which offers the undo, already covers the page there.
+    { layout: "phone", type: "REPLACE", destination: "/", expected: "/" },
+  ])(
+    "ends at $expected on a $layout after a $type to $destination while archiving",
     async (route) => {
+      vi.stubGlobal("window", { matchMedia: () => ({ matches: route.layout === "phone" }) });
+      using _window = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
       router.state.location.href = "/undo-env/thread";
       router.state.matches[0]!.params = {
         environmentId: target.environmentId,

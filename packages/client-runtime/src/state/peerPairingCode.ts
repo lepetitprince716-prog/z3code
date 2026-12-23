@@ -13,8 +13,10 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
 import type { Atom } from "effect/reactivity";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import { msg } from "gt-i18n";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 import type { PreparedConnection } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -33,10 +35,17 @@ export class PeerPairingCodeError extends Schema.TaggedError<PeerPairingCodeErro
     cause: Schema.Defect(),
   },
 ) {
+  get i18nMessage(): MarkedText {
+    return [
+      this.reason === "not_allowed"
+        ? msg("Your sign-in there cannot create pairing codes.")
+        : msg("Couldn't get a pairing code there."),
+      msg("Paste a code from there instead."),
+    ];
+  }
+
   override get message(): string {
-    return this.reason === "not_allowed"
-      ? "Your session there cannot create pairing codes. Paste a code from there instead."
-      : "Could not get a pairing code from there. Paste a code from there instead.";
+    return markedTextEnglish(this.i18nMessage);
   }
 }
 

@@ -3,12 +3,14 @@ import { WebSocket } from "@effect/platform-node/NodeWS";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Bind an isolated WebSocket negotiation fixture.
 import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthSessionId,
@@ -78,6 +80,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -101,6 +104,7 @@ import * as Statement from "effect/sql/Statement";
 import { vi } from "vite-plus/test";
 
 import * as AssetSigner from "./assets/AssetSigner.ts";
+import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
@@ -119,6 +123,7 @@ import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import { layerAssetRoute } from "./http.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
@@ -4112,6 +4117,94 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
       { threadId: crossProject, workspaceRoot: "/workspace/acp" },
     ]);
   }).pipe(Effect.provide(Layer.mergeAll(EventSink.layer.pipe(Layer.provideMerge(acpStores))))),
+);
+
+const assetRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      typeof WS_METHODS.assetsCreateUrl
+    > => tag !== WS_METHODS.assetsCreateUrl,
+  ),
+);
+
+it.live("lets the page a session is bound to frame that session's HTML files, and no other", () =>
+  Effect.gen(function* () {
+    const shared = yield* Layer.build(
+      Layer.mergeAll(
+        layerUnusedConfigRpcServices,
+        WorkspacePaths.layer.pipe(Layer.provide(NodeServices.layer)),
+        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+        Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+        Layer.mock(NativeAppIconResolver.NativeAppIconResolver)({}),
+        NodeHttpPlatform.layer.pipe(Layer.provide(NodeServices.layer)),
+      ).pipe(Layer.provideMerge(Layer.fresh(layerConfigSources))),
+    );
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-framed-page-" });
+    yield* fs.writeFileString(`${cwd}/report.html`, "<h1>Report</h1>");
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+
+    // The file is asked for from a third page, which names itself in every way a request can.
+    const framePolicy = Effect.fn(function* (session: { readonly pageOrigin?: string }) {
+      const client = yield* RpcTest.makeClient(assetRpcs).pipe(
+        Effect.provide(
+          layerWsRpc({
+            sessionId: AuthSessionId.make("asset-test"),
+            subject: "asset-test",
+            method: "dpop-access-token",
+            scopes: [],
+            ...session,
+          }).pipe(
+            Layer.provide(Layer.succeedContext(shared)),
+            Layer.merge(RpcAuthorization.layer([AuthFilesystemReadScope])),
+          ),
+        ),
+      );
+      const { relativeUrl } = yield* client[WS_METHODS.assetsCreateUrl]({
+        resource: { _tag: "draft-workspace-file", cwd, path: "report.html" },
+      });
+      const response = yield* Effect.promise(() =>
+        handler(
+          new Request(`http://localhost${relativeUrl}?pageOrigin=https://third.test`, {
+            headers: { origin: "https://third.test", referer: "https://third.test/" },
+          }),
+        ),
+      );
+      assert.equal(response.status, 200);
+      return response.headers
+        .get("content-security-policy")
+        ?.split("; ")
+        .filter((directive) => /^(frame-ancestors|sandbox) /.test(directive));
+    });
+
+    const sandbox = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+    assert.deepEqual(yield* framePolicy({ pageOrigin: "https://one.test" }), [
+      "frame-ancestors 'self' https://one.test",
+      sandbox,
+    ]);
+    // An origin that is no address, or that would write its own directive, allows no frame.
+    for (const session of [
+      {},
+      { pageOrigin: "null" },
+      { pageOrigin: "*" },
+      { pageOrigin: "https://one.test; sandbox allow-same-origin" },
+    ]) {
+      assert.deepEqual(yield* framePolicy(session), ["frame-ancestors 'self'", sandbox]);
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 const layerRpcClientTest = Layer.fresh(layerConfigSources);

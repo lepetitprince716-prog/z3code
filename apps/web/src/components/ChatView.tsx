@@ -1,6 +1,6 @@
 import { m } from "../i18n/messages";
 import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { YourTurnCard, type ApprovalAnswerHandle } from "./chat/YourTurnCard";
 import { approvalKeyHints } from "./chat/approvalRequest";
@@ -3571,7 +3571,9 @@ export default function ChatView(props: ChatViewProps) {
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             {errorShownInline && (
               <span role="alert" className="sr-only">
-                {lastItem?.title ? serverTextLabel(lastItem.title, messages) : visibleThreadError}
+                {lastItem?.title
+                  ? serverTextLabel(lastItem.title, messages)
+                  : serverFailureText(visibleThreadError ?? "", messages)}
               </span>
             )}
             <ChatBannerLane

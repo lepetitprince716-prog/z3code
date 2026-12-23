@@ -118,7 +118,7 @@ export function DevReplayHost() {
       toastManager.add({
         type: "error",
         title: gt`Replay failed`,
-        description: thrownErrorMessage(error, m) ?? String(error),
+        description: thrownErrorMessage(error, m) ?? undefined,
       }),
     );
   };

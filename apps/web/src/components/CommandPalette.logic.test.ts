@@ -3,6 +3,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
+  buildNestedSearchItems,
   buildProjectActionItems,
   buildRootGroups,
   buildThreadActionItems,
@@ -11,8 +12,41 @@ import {
   resolveAddProjectEntry,
   createCommandPaletteSearchState,
   reduceCommandPaletteSearchState,
+  type CommandPaletteActionItem,
   type CommandPaletteUiState,
 } from "./CommandPalette.logic";
+
+describe("buildNestedSearchItems", () => {
+  const option = (title: string, rootTitle?: string): CommandPaletteActionItem => ({
+    kind: "action",
+    value: title,
+    searchTerms: [title],
+    title,
+    ...(rootTitle ? { rootTitle } : {}),
+    icon: null,
+    run: async () => {},
+  });
+  const submenu = (title: string, items: CommandPaletteActionItem[]) => ({
+    kind: "submenu" as const,
+    value: title,
+    searchTerms: [title],
+    title,
+    icon: null,
+    addonIcon: null,
+    groups: [{ value: title, label: title, items }],
+  });
+
+  it("names an option by what it does once it is listed outside its menu", () => {
+    const items = buildNestedSearchItems(
+      [
+        submenu("New thread in", [option("docs", "New thread in docs")]),
+        submenu("Change theme", [option("Rose")]),
+      ],
+      "o",
+    );
+    expect(items.map((item) => item.title)).toEqual(["New thread in docs", "Change theme: Rose"]);
+  });
+});
 
 describe("reduceCommandPaletteUiState", () => {
   it("starts a new session when a shortcut replaces the active mode", () => {

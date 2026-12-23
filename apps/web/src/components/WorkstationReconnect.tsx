@@ -1,6 +1,6 @@
 import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
 import { useGT, useMessages } from "gt-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { environmentCatalog } from "../connection/catalog";
 import type { EnvironmentPresentation } from "../state/environments";
@@ -21,6 +21,16 @@ export function WorkstationAwayReason({
   return diagnosis?.headline ?? connectionStatusTitle(environment.connection, m);
 }
 
+/**
+ * Whether the page still waits for the attempt that ran when it opened, which usually succeeds
+ * within a moment. Once a page has offered Reconnect, the button stays while it tries.
+ */
+export function useOpeningAttempt(connecting: boolean) {
+  const [isOpening, setIsOpening] = useState(connecting);
+  if (isOpening && !connecting) setIsOpening(false);
+  return isOpening && connecting;
+}
+
 /** Tries the connection again at once, or switches a workstation that is off back on. */
 export function ReconnectButton({
   environment,
@@ -35,15 +45,12 @@ export function ReconnectButton({
   const { connection, entry, environmentId } = environment;
   // Trying again cannot help a workstation that is too old or too new for this page.
   if (connection.phase === "unsupported") return null;
+  const reconnect = () =>
+    void (entry.enabled ? retryNow(environmentId) : setEnabled({ environmentId, enabled: true }));
+  // Aria-disabled while it tries, so a press from the keyboard keeps its place on the page.
+  const trying = connection.phase === "connecting";
   return (
-    <Button
-      {...props}
-      onClick={() =>
-        void (entry.enabled
-          ? retryNow(environmentId)
-          : setEnabled({ environmentId, enabled: true }))
-      }
-    >
+    <Button {...props} aria-disabled={trying} onClick={trying ? undefined : reconnect}>
       {gt`Reconnect`}
     </Button>
   );

@@ -1,4 +1,7 @@
-import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
+import {
+  providerCompatibilityText,
+  providerStatusText,
+} from "@t3tools/client-runtime/contract-labels";
 import type { ServerProvider } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -31,7 +34,7 @@ export function ProviderUnavailableNotice(props: {
   const m = useMessages();
   const detail =
     (props.status.auth.status !== "unauthenticated" &&
-      props.status.compatibilityAdvisory?.message) ||
+      providerCompatibilityText(props.status.compatibilityAdvisory, m)) ||
     (props.status.message && providerStatusText(props.status.message, m));
   return (
     <div className="flex flex-col items-start gap-2 text-sm">

@@ -2,6 +2,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 import { type WorktreeSetupSnapshot, type WorktreeSetupStage } from "@t3tools/contracts";
 import { worktreeSetupStageLabel } from "@t3tools/client-runtime/contract-labels";
+import { serverFailureText } from "@t3tools/client-runtime/errors";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import {
   CheckIcon,
@@ -308,6 +309,7 @@ export function WorktreeSetupCard({
   embedded?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const running = snapshot.phase === "running";
   const [detailsOpen, setDetailsOpen] = useState(false);
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
@@ -352,7 +354,9 @@ export function WorktreeSetupCard({
       )}
 
       {snapshot.phase === "failed" && snapshot.error ? (
-        <p className="ms-8 text-sm wrap-anywhere text-foreground">{snapshot.error}</p>
+        <p className="ms-8 text-sm wrap-anywhere text-foreground">
+          {serverFailureText(snapshot.error, m)}
+        </p>
       ) : null}
 
       <div className="mt-0.5 ms-[calc(--spacing(8)-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5">

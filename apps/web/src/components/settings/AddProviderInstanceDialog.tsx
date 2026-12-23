@@ -296,10 +296,7 @@ export function AddProviderInstanceDialog({
       toastManager.add({
         type: "error",
         title: gt`Couldn't add provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt`The settings update failed.`,
+        description: thrownErrorMessage(error, resolveMessage) ?? gt`The settings update failed.`,
       });
       return;
     }

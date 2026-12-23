@@ -12,6 +12,7 @@ import {
 import {
   AVAILABLE_CONNECTION_STATE,
   presentConnectionState,
+  presentUnsupported,
   type EnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
@@ -145,9 +146,9 @@ const environmentConnectionsAtom = Atom.make((get) => {
     );
     environments.set(environmentId, {
       connection:
-        entry.unsupportedReason === undefined
+        entry.unsupported === undefined
           ? presentConnectionState(state)
-          : { phase: "unsupported", error: entry.unsupportedReason, traceId: null },
+          : presentUnsupported(entry.unsupported),
       serverConfig: get(serverEnvironment.configValueAtom(environmentId)),
     });
   }

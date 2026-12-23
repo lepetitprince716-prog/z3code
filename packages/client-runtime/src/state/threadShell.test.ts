@@ -668,7 +668,7 @@ describe("v2 thread shell lists", () => {
         const entries = new Map(catalog.entries);
         entries.set(remoteEnvironmentId, {
           ...entries.get(remoteEnvironmentId)!,
-          ...(paused ? state : { enabled: true, unsupportedReason: undefined }),
+          ...(paused ? state : { enabled: true, unsupported: undefined }),
         });
         registry.set(catalogValueAtom, { ...catalog, entries });
       };

@@ -616,7 +616,7 @@ describe("EnvironmentRegistry", () => {
         });
         yield* registry.setCompatibility(environmentId, error);
         const entry = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
-        expect(entry).toMatchObject({ enabled: false, unsupportedReason: error.message });
+        expect(entry).toMatchObject({ enabled: false, unsupported: error });
         expect(yield* Ref.get(harness.sessions)).toHaveLength(0);
         yield* registry.setCompatibility(environmentId, null);
         expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)?.enabled).toBe(
@@ -650,7 +650,7 @@ describe("EnvironmentRegistry", () => {
         yield* registry.start;
         yield* SubscriptionRef.changes(registry.entries).pipe(
           Stream.filter(
-            (entries) => entries.get(REMOTE_TARGET.environmentId)?.unsupportedReason !== undefined,
+            (entries) => entries.get(REMOTE_TARGET.environmentId)?.unsupported !== undefined,
           ),
           Stream.take(1),
           Stream.runDrain,
@@ -658,7 +658,7 @@ describe("EnvironmentRegistry", () => {
         expect(yield* Ref.get(harness.storedDisabled)).toEqual(new Set());
         expect(
           (yield* SubscriptionRef.get(registry.entries)).get(REMOTE_TARGET.environmentId),
-        ).toMatchObject({ enabled: true, unsupportedReason: error.message });
+        ).toMatchObject({ enabled: true, unsupported: error });
         yield* awaitConnectionState(
           registry,
           REMOTE_TARGET.environmentId,
@@ -689,7 +689,7 @@ describe("EnvironmentRegistry", () => {
           REMOTE_TARGET.environmentId,
         );
         expect(entry?.enabled).toBe(true);
-        expect(entry?.unsupportedReason).toBeUndefined();
+        expect(entry?.unsupported).toBeUndefined();
         yield* registry.start;
         yield* awaitConnectionState(
           registry,
@@ -730,7 +730,7 @@ describe("EnvironmentRegistry", () => {
         const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
         yield* registry.start;
         const awaitUnsupported = SubscriptionRef.changes(registry.entries).pipe(
-          Stream.filter((entries) => entries.get(environmentId)?.unsupportedReason !== undefined),
+          Stream.filter((entries) => entries.get(environmentId)?.unsupported !== undefined),
           Stream.take(1),
           Stream.runDrain,
         );
@@ -739,7 +739,7 @@ describe("EnvironmentRegistry", () => {
         expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject({
           target: BEARER_TARGET,
           enabled: true,
-          unsupportedReason: error.message,
+          unsupported: error,
         });
         expect(yield* Ref.get(attempts)).toBe(1);
 
@@ -747,7 +747,7 @@ describe("EnvironmentRegistry", () => {
         yield* Deferred.await(retryStarted);
         const retrying = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
         expect(retrying?.enabled).toBe(true);
-        expect(retrying?.unsupportedReason).toBeUndefined();
+        expect(retrying?.unsupported).toBeUndefined();
         expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
 
         yield* Deferred.succeed(retryResult, compatible ? undefined : error);
@@ -762,7 +762,7 @@ describe("EnvironmentRegistry", () => {
           yield* awaitUnsupported;
           expect((yield* SubscriptionRef.get(registry.entries)).get(environmentId)).toMatchObject({
             enabled: true,
-            unsupportedReason: error.message,
+            unsupported: error,
           });
           expect((yield* Ref.get(harness.storedDisabled)).has(environmentId)).toBe(false);
           expect(yield* Ref.get(harness.sessions)).toHaveLength(0);

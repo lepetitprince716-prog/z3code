@@ -2,7 +2,7 @@ import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 
-import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { m, type MessageResolver } from "../../i18n/messages";
 import {
   formatDateTimeTimestamp,
@@ -90,29 +90,6 @@ export function formatAccessTimestamp(value: string, timestampFormat: TimestampF
   return formatDateTimeTimestamp(value, timestampFormat) || value;
 }
 
-export function parsePairingUrlFields(
-  input: string,
-): { readonly host: string; readonly pairingCode: string } | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-
-  try {
-    const urlLikeInput =
-      /^[a-zA-Z][a-zA-Z\d+.-]*:\/\//u.test(trimmed) || trimmed.startsWith("//")
-        ? trimmed
-        : `https://${trimmed}`;
-    const url = new URL(urlLikeInput, window.location.origin);
-    const pairingCode = getPairingTokenFromUrl(url);
-    if (!pairingCode) return null;
-    return {
-      host: url.origin,
-      pairingCode,
-    };
-  } catch {
-    return null;
-  }
-}
-
 export function parseRemotePairingFields(
   input: {
     readonly host: string;
@@ -123,9 +100,6 @@ export function parseRemotePairingFields(
   readonly host: string;
   readonly pairingCode: string;
 } {
-  const parsedPairingUrl = parsePairingUrlFields(input.host);
-  if (parsedPairingUrl) return parsedPairingUrl;
-
   const host = input.host.trim();
   const pairingCode = input.pairingCode.trim();
   if (!host) {

@@ -215,10 +215,7 @@ export function QueuedRunsControl({
       toastManager.add({
         type: "error",
         title: m(msg("Couldn't send queued message")),
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : m(msg("An error occurred.")),
+        description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
       });
     }
   };

@@ -38,7 +38,9 @@ const selectTriggerVariants = cva(
       size: {
         compact:
           "h-7 gap-1 rounded-md px-[calc(--spacing(2)-1px)] text-xs [&_svg:not([class*='size-'])]:size-3.5",
-        default: "min-h-10 px-[calc(--spacing(3)-1px)] sm:min-h-8",
+        // Stands in forms beside an Input, whose text size it shares.
+        default:
+          "min-h-10 px-[calc(--spacing(3)-1px)] text-base sm:min-h-8 sm:text-sm pointer-coarse:text-base",
         sm: "min-h-9 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:min-h-7",
         xs: "h-7 gap-1 rounded-md px-[calc(--spacing(2)-1px)] sm:h-6 sm:text-xs [&_svg:not([class*='size-'])]:size-3.5",
       },

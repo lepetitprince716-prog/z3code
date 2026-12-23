@@ -1,4 +1,5 @@
 import type { LegendListRef } from "@legendapp/list/react";
+import type { MarkedText } from "@t3tools/client-runtime/errors";
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import type { ThreadFindMatch } from "./threadFind";
 import { useThreadFindHighlights } from "./threadFindHighlights";
@@ -15,7 +16,7 @@ interface RevealInputs {
   readonly entries: FindEntries;
   readonly listReady: boolean;
   readonly historyLoading: boolean;
-  readonly historyError: string | null;
+  readonly historyError: MarkedText | null;
   readonly contentInsetEndAdjustment: number;
   readonly container: HTMLElement | null;
 }
@@ -208,7 +209,7 @@ export function useThreadFindNavigation({
         readonly hasMoreHistory: boolean;
         readonly gaps?: ReadonlyArray<unknown>;
         readonly loading: boolean;
-        readonly error: string | null;
+        readonly error: MarkedText | null;
         readonly onLoadEarlier: (throughEntryId?: string, runId?: ThreadFindMatch["runId"]) => void;
       }
     | undefined;

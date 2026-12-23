@@ -2,7 +2,12 @@ import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { BearerConnectionTarget, PrimaryConnectionTarget, type ConnectionTarget } from "./model.ts";
+import {
+  BearerConnectionTarget,
+  type ConnectionBlockedError,
+  PrimaryConnectionTarget,
+  type ConnectionTarget,
+} from "./model.ts";
 
 const ConnectionProfileBase = {
   connectionId: Schema.String,
@@ -39,7 +44,8 @@ export interface ConnectionCatalogEntry {
   readonly alternateRoutes?: ReadonlyArray<ConnectionRoute>;
   readonly enabled: boolean;
   readonly pinned?: boolean;
-  readonly unsupportedReason?: string;
+  /** Why this client and the server cannot work together. */
+  readonly unsupported?: ConnectionBlockedError;
 }
 
 export class BearerConnectionCredential extends Schema.TaggedClass<BearerConnectionCredential>()(

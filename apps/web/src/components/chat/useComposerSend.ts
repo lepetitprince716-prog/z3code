@@ -634,7 +634,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(started);
         setThreadError(
           activeThread.id,
-          error instanceof Error ? error.message : m(msg("Couldn't start a side chat.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't start a side chat.")),
         );
       }
       if (sendsDraft) {

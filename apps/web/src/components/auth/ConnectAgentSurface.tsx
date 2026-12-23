@@ -5,7 +5,9 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
 } from "@t3tools/contracts";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
+import { readPairingCode } from "@t3tools/shared/remote";
 import { EyeIcon, type LucideIcon } from "lucide-react";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -83,7 +85,8 @@ function runApproval<A>(
       Effect.catch((error) =>
         Effect.succeed<McpApprovalAnswer<A>>({
           kind: "error",
-          message: isApprovalError(error) ? error.message : m(UNREACHABLE),
+          message:
+            (isApprovalError(error) ? errorDisplayMessage(error, m) : null) ?? m(UNREACHABLE),
         }),
       ),
     ),
@@ -261,7 +264,7 @@ export function ConnectAgentSurface() {
             autoCorrect="off"
             disabled={pending !== null}
             nativeInput
-            onChange={(event) => setPairingCode(event.currentTarget.value)}
+            onChange={(event) => setPairingCode(readPairingCode(event.currentTarget.value))}
             aria-describedby="connect-agent-pairing-hint"
             spellCheck={false}
             value={pairingCode}

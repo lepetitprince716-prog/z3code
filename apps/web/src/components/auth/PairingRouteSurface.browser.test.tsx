@@ -9,12 +9,14 @@ import { PairingRouteSurface } from "./PairingRouteSurface";
 const auth = vi.hoisted(() => ({
   linkCode: null as string | null,
   submit: vi.fn<(code: string) => Promise<void>>(),
+  signedIn: false,
 }));
 vi.mock(import("../../environments/primary"), async (original) => ({
   ...(await original()),
   peekPairingTokenFromUrl: () => auth.linkCode,
   stripPairingTokenFromUrl: () => auth.linkCode,
   submitServerAuthCredential: auth.submit as never,
+  isSignedInDespite: async () => auth.signedIn,
 }));
 
 const code = () => page.getByRole("textbox", { name: "Pairing code" });
@@ -53,4 +55,22 @@ it("takes the code from the keyboard alone, also after a wrong one", async () =>
   // The wrong code is selected, so typing replaces it.
   await userEvent.keyboard("RIGHT");
   await expect.element(code()).toHaveValue("RIGHT");
+});
+
+it("opens the app with a link that was used before, but not with a wrong code", async () => {
+  auth.signedIn = true;
+  auth.submit.mockReset().mockRejectedValue(new Error("That pairing code did not work."));
+  const onAuthenticated = vi.fn();
+  auth.linkCode = "USED-CODE";
+  await using link = await render(<PairingRouteSurface onAuthenticated={onAuthenticated} />);
+  await vi.waitFor(() => expect(onAuthenticated).toHaveBeenCalledOnce());
+  await link.unmount();
+
+  auth.linkCode = null;
+  await using _form = await render(<PairingRouteSurface onAuthenticated={onAuthenticated} />);
+  await userEvent.fill(code(), "http://localhost/pair#token=WRONG");
+  await expect.element(code()).toHaveValue("WRONG");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  expect(onAuthenticated).toHaveBeenCalledOnce();
 });

@@ -628,7 +628,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         description: m(
           msg`Couldn't save on ${{ label }}: ${{
             error:
-              (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
+              thrownErrorMessage(error, m) ??
               m(msg("The save failed. Try reconnecting and saving again.")),
           }}`,
         ),
@@ -746,7 +746,7 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
                 m(
                   msg`Couldn't save on ${{ label }}: ${{
                     error:
-                      (error instanceof Error ? thrownErrorMessage(error, m) : null) ??
+                      thrownErrorMessage(error, m) ??
                       m(msg("The save failed. Try reconnecting and saving again.")),
                   }}`,
                 ),

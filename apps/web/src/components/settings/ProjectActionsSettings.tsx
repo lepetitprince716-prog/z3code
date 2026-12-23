@@ -107,10 +107,7 @@ export function ProjectActionsSettings() {
         scriptId: null,
         initial: payload,
         ...(createdScriptId ? { createdScriptId } : {}),
-        error:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Couldn't import script.`,
+        error: thrownErrorMessage(error, m) ?? gt`Couldn't import script.`,
       });
     }
   };

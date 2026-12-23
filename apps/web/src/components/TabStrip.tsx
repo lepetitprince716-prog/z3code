@@ -22,13 +22,15 @@ function scrollViewport(strip: HTMLElement | null): HTMLDivElement | null {
 }
 
 /**
- * One row of tabs. When they outgrow it, the row fades at its ends, scrolls with the wheel and by
- * two arrows, and keeps the tab marked `data-active-tab="true"` in view.
+ * One row of tabs with its actions after them. When the tabs outgrow it, they fade at their ends,
+ * scroll with the wheel and by two arrows, and the tab marked `data-active-tab="true"` stays in
+ * view. The actions never scroll.
  */
 export function TabStrip({
   activeTabId,
   scrollLabel,
   listRef,
+  actions,
   children,
   ...listProps
 }: {
@@ -36,6 +38,7 @@ export function TabStrip({
   /** Names the pair of arrows. */
   readonly scrollLabel: string;
   readonly listRef?: RefObject<HTMLDivElement | null>;
+  readonly actions: ReactNode;
   readonly children: ReactNode;
 } & Pick<ComponentProps<typeof ScrollArea>, "onKeyDown">) {
   const gt = useGT();
@@ -113,39 +116,42 @@ export function TabStrip({
   };
 
   return (
-    <div ref={attach} className="flex h-full min-w-0 flex-1 items-center gap-1">
-      <ScrollArea
-        ref={listRef}
-        radius="none"
-        hideScrollbars
-        scrollFade
-        className="min-w-0 flex-1"
-        {...listProps}
-      >
-        <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
-          {children}
-        </div>
-      </ScrollArea>
-      {hasOverflow ? (
-        <div
-          className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
-          role="group"
-          aria-label={scrollLabel}
+    <div className="flex h-full min-w-0 flex-1 items-center gap-1">
+      <div ref={attach} className="flex h-full min-w-0 items-center gap-1">
+        <ScrollArea
+          ref={listRef}
+          radius="none"
+          hideScrollbars
+          scrollFade
+          className="min-w-0 flex-1"
+          {...listProps}
         >
-          <ScrollButton
-            icon={ChevronLeft}
-            label={gt`Scroll tabs left`}
-            disabled={!scrollState.canScrollLeft}
-            onClick={() => scroll(-1)}
-          />
-          <ScrollButton
-            icon={ChevronRight}
-            label={gt`Scroll tabs right`}
-            disabled={!scrollState.canScrollRight}
-            onClick={() => scroll(1)}
-          />
-        </div>
-      ) : null}
+          <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+            {children}
+          </div>
+        </ScrollArea>
+        {hasOverflow ? (
+          <div
+            className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+            role="group"
+            aria-label={scrollLabel}
+          >
+            <ScrollButton
+              icon={ChevronLeft}
+              label={gt`Scroll tabs left`}
+              disabled={!scrollState.canScrollLeft}
+              onClick={() => scroll(-1)}
+            />
+            <ScrollButton
+              icon={ChevronRight}
+              label={gt`Scroll tabs right`}
+              disabled={!scrollState.canScrollRight}
+              onClick={() => scroll(1)}
+            />
+          </div>
+        ) : null}
+      </div>
+      {actions}
     </div>
   );
 }

@@ -69,7 +69,8 @@ export type RemotePairingTargetError = typeof RemotePairingTargetError.Type;
 const hasSupportedRemoteBackendProtocol = (url: URL): boolean =>
   SUPPORTED_REMOTE_BACKEND_PROTOCOLS.has(url.protocol);
 
-const normalizeRemoteBaseUrl = (rawValue: string): URL => {
+/** Reads an address as people write it, so its scheme may be missing. */
+const parseRemoteUrl = (rawValue: string): URL => {
   const trimmed = rawValue.trim();
   if (!trimmed) {
     throw new RemoteBackendUrlMissingError();
@@ -90,6 +91,11 @@ const normalizeRemoteBaseUrl = (rawValue: string): URL => {
       protocol: url.protocol,
     });
   }
+  return url;
+};
+
+const normalizeRemoteBaseUrl = (rawValue: string): URL => {
+  const url = parseRemoteUrl(rawValue);
   url.pathname = "/";
   url.search = "";
   url.hash = "";
@@ -137,6 +143,23 @@ export const getPairingTokenFromUrl = (url: URL): string | null => {
   const searchToken = url.searchParams.get(PAIRING_TOKEN_PARAM)?.trim() ?? "";
   return searchToken.length > 0 ? searchToken : null;
 };
+
+/** Splits a whole pairing link into its parts. Anything else, such as a bare code, is null. */
+export const parsePairingLink = (
+  value: string,
+): { readonly host: string; readonly pairingCode: string } | null => {
+  try {
+    const url = parseRemoteUrl(value);
+    const pairingCode = getPairingTokenFromUrl(url);
+    return pairingCode === null ? null : { host: url.origin, pairingCode };
+  } catch {
+    return null;
+  }
+};
+
+/** The code in a code field, where people also paste the whole link that carries it. */
+export const readPairingCode = (value: string): string =>
+  parsePairingLink(value)?.pairingCode ?? value;
 
 export const stripPairingTokenFromUrl = (url: URL): URL => {
   const next = new URL(url.toString());

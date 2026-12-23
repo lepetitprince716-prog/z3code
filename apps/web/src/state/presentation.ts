@@ -62,7 +62,7 @@ export const environmentUnreachableAtom = Atom.family((environmentId: Environmen
       return false;
     }
     const entry = catalog.entries.get(environmentId);
-    return !entry?.enabled || entry.unsupportedReason !== undefined;
+    return !entry?.enabled || entry.unsupported !== undefined;
   }),
 );
 

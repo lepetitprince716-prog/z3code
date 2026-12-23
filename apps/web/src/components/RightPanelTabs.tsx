@@ -874,6 +874,46 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           activeTabId={props.activeSurfaceId}
           scrollLabel={gt`Scroll panel tabs`}
           listRef={tabListRef}
+          actions={
+            props.open !== false && canAddSurface ? (
+              <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
+                <MenuTrigger
+                  ref={addSurfaceTriggerRef}
+                  render={
+                    <Button
+                      aria-label={gt`Add a panel`}
+                      className="shrink-0"
+                      size="icon-xs"
+                      variant="ghost-muted"
+                    />
+                  }
+                >
+                  <Plus className="size-3.5" />
+                </MenuTrigger>
+                <MenuPopup
+                  align="start"
+                  side="bottom"
+                  sideOffset={6}
+                  onKeyDownCapture={handleAddSurfaceMenuKeyDown}
+                >
+                  {addSurfaceActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <MenuItem
+                        key={action.shortcut}
+                        onClick={action.onClick}
+                        aria-keyshortcuts={action.shortcut}
+                      >
+                        <Icon />
+                        {action.label}
+                        <MenuShortcut>{action.shortcut}</MenuShortcut>
+                      </MenuItem>
+                    );
+                  })}
+                </MenuPopup>
+              </Menu>
+            ) : null
+          }
           onKeyDown={(event) => {
             if (!hasSelection || event.key !== "Escape" || event.defaultPrevented) return;
             event.preventDefault();
@@ -910,44 +950,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               );
             })}
           </SortableTabList>
-          {props.open !== false && canAddSurface ? (
-            <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-              <MenuTrigger
-                ref={addSurfaceTriggerRef}
-                render={
-                  <Button
-                    aria-label={gt`Add a panel`}
-                    className="shrink-0"
-                    size="icon-xs"
-                    variant="ghost-muted"
-                  />
-                }
-              >
-                <Plus className="size-3.5" />
-              </MenuTrigger>
-              <MenuPopup
-                align="start"
-                side="bottom"
-                sideOffset={6}
-                onKeyDownCapture={handleAddSurfaceMenuKeyDown}
-              >
-                {addSurfaceActions.map((action) => {
-                  const Icon = action.icon;
-                  return (
-                    <MenuItem
-                      key={action.shortcut}
-                      onClick={action.onClick}
-                      aria-keyshortcuts={action.shortcut}
-                    >
-                      <Icon />
-                      {action.label}
-                      <MenuShortcut>{action.shortcut}</MenuShortcut>
-                    </MenuItem>
-                  );
-                })}
-              </MenuPopup>
-            </Menu>
-          ) : null}
         </TabStrip>
       </div>
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>

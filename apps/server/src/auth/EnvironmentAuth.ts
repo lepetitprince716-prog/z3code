@@ -1388,6 +1388,7 @@ export const make = Effect.gen(function* () {
             ...(session.proofKeyThumbprint
               ? { proofKeyThumbprint: session.proofKeyThumbprint }
               : {}),
+            ...(session.pageOrigin ? { pageOrigin: session.pageOrigin } : {}),
             ...(session.expiresAt ? { expiresAt: session.expiresAt } : {}),
           };
         }

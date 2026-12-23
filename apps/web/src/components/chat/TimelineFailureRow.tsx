@@ -1,3 +1,4 @@
+import { serverFailureText } from "@t3tools/client-runtime/errors";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2ProviderFailure,
@@ -11,6 +12,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button, InlineButton } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineWorkEntry } from "./timelineRowContext";
 import { DisclosureChevron, WorkLogRow } from "./WorkLog";
@@ -72,11 +74,16 @@ export function TimelineFailureRow({
         : !limited && ctx.retryableRunId === runId
           ? ctx.onRetryRun
           : null;
-  const original = entry.detail?.trim() || failure.message;
-  const repeatsTitle = [reason, item.title ?? "", NO_REASON].some(
-    (said) => comparable(said) === comparable(original),
-  );
-  const explanation = limited || repeatsTitle ? null : original;
+  const message = serverFailureText(failure.message, m);
+  // A retry adds its delay to the message.
+  const detail = entry.detail?.trim() || message;
+  const repeatsTitle =
+    comparable(detail) === comparable(reason) ||
+    (detail === message &&
+      [item.title ?? "", NO_REASON].some(
+        (said) => comparable(said) === comparable(failure.message),
+      ));
+  const explanation = limited || repeatsTitle ? null : detail;
   const opens = explanation !== null && (cutOff || expanded);
   const tone = limited ? "text-warning-foreground" : "text-error-foreground";
   return (
@@ -174,7 +181,7 @@ function FailureExplanation({
         !expanded && "line-clamp-2",
       )}
     >
-      {text}
+      <CodeMarks text={text} />
     </p>
   );
 }

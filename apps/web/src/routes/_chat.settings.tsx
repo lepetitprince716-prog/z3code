@@ -7,7 +7,7 @@ import {
   useLocation,
   useRouter,
 } from "@tanstack/react-router";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
@@ -192,7 +192,7 @@ function SettingsContentLayout() {
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
-  const { search, environment, environments } = useSettingsScope();
+  const { search, environment, environments, connectedEnvironments } = useSettingsScope();
   // Lives here so that moving between pages does not start the wait over.
   const connecting = useSettingsConnecting(environments);
   const contentScopeKey =
@@ -244,10 +244,16 @@ function SettingsContentLayout() {
             ) : null
           ) : (
             <SettingsPageFrame pathname={pathname} close={<AppRouteModalClose />}>
-              <div key={contentScopeKey} className="flex min-h-0 flex-1 flex-col">
-                <SettingsScopeBoundary pathname={pathname} connecting={connecting}>
-                  <Outlet />
-                </SettingsScopeBoundary>
+              <div
+                // Reconnect gives way to the page it brings back.
+                data-workspace-focus-place={connectedEnvironments.length === 0 ? true : undefined}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <Fragment key={contentScopeKey}>
+                  <SettingsScopeBoundary pathname={pathname} connecting={connecting}>
+                    <Outlet />
+                  </SettingsScopeBoundary>
+                </Fragment>
               </div>
             </SettingsPageFrame>
           )}

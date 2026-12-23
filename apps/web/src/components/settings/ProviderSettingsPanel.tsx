@@ -402,10 +402,7 @@ export function EnvironmentProviderSettings({
       toastManager.add({
         type: "error",
         title: gt`Couldn't update provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-            : gt`The settings update failed.`,
+        description: thrownErrorMessage(error, resolveNow) ?? gt`The settings update failed.`,
       });
       return false;
     }
@@ -463,10 +460,7 @@ export function EnvironmentProviderSettings({
         toastManager.add({
           type: "error",
           title: gt`Couldn't delete provider instance`,
-          description:
-            error instanceof Error
-              ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-              : gt`The settings update failed.`,
+          description: thrownErrorMessage(error, resolveNow) ?? gt`The settings update failed.`,
         });
         return;
       }
@@ -495,10 +489,7 @@ export function EnvironmentProviderSettings({
       toastManager.add({
         type: "error",
         title: gt`Couldn't reset provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-            : gt`The settings update failed.`,
+        description: thrownErrorMessage(error, resolveNow) ?? gt`The settings update failed.`,
       });
     }
   });

@@ -53,13 +53,13 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { toastManager } from "~/components/ui/toast";
 import { type DraftId } from "~/composerDraftStore";
 import { useFileDownload } from "./useFileDownload";
-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
+import { usePrimaryEnvironmentId } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame, isFrameableDocument } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
@@ -79,7 +79,6 @@ import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { projectFileCacheKey } from "./fileContentRevision";
 import {
-  filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
   resolveFilePreviewPath,
   workspaceAssetResource,
@@ -236,9 +235,13 @@ export function WorkspaceBrowserPreview(props: {
   const assetUrl = useAssetUrlState(props.environmentId, resource, assetRevision);
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, resource);
   // Servers that report the file's revision let an unchanged page stay loaded; older ones only
-  // offer the workspace mutation, which changes after every command.
+  // offer the workspace mutation, which changes after every command. A manual refresh loads even an
+  // unchanged page again, since a link may have taken the frame elsewhere.
   const fileRevision = assetUrl._tag === "Success" ? assetUrl.fileRevision : undefined;
-  const latestRevision = fileRevision ?? assetRevision;
+  const latestRevision = withRefreshRevision(
+    fileRevision ?? props.workspaceMutationId,
+    props.refreshRevision ?? 0,
+  );
   // The HTML frame keeps the URL it loaded, so it moves only once a re-minted URL has arrived.
   const [frame, setFrame] = useState<HtmlPreviewFrame | null>(null);
   const [endingGrant, setEndingGrant] = useState<string | null>(null);
@@ -780,11 +783,7 @@ function FilePreviewPanelContent({
   const isImage =
     !isDocument && relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
   const isMedia = isImage || isVideo || isAudio;
-  const serverUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const isHtml =
-    relativePath !== null &&
-    /\.html?$/i.test(relativePath) &&
-    (serverUrl === null || isFrameableDocument(new URL("/", serverUrl).href));
+  const isHtml = relativePath !== null && /\.html?$/i.test(relativePath);
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
   const fileAccess = useFilesystemReadAccess(environmentId, m);
@@ -952,7 +951,7 @@ function FilePreviewPanelContent({
             {relativePath}
           </span>
           <FileSurfaceAction
-            label={gt`Refresh workspace files`}
+            label={gt`Reload file`}
             onPress={() => {
               if (!isDocument && !isMedia) file.refresh();
               setFileRefreshRevision((value) => value + 1);
@@ -1051,7 +1050,7 @@ function FilePreviewPanelContent({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           // The file fills the panel, so its code sits on the panel's own surface.
-          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-workspace-keyboard-focus:focus:after:ring-2 data-workspace-keyboard-focus:focus:after:ring-ring data-workspace-keyboard-focus:focus:after:ring-inset"
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-[workspace-keyboard-focus=moved]:focus:after:ring-2 data-[workspace-keyboard-focus=moved]:focus:after:ring-ring data-[workspace-keyboard-focus=moved]:focus:after:ring-inset"
           data-workspace-focus-default
           tabIndex={-1}
         >
@@ -1139,9 +1138,7 @@ function FilePreviewPanelContent({
               className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
             >
               <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-sm">
-                <p className="text-foreground">
-                  {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
-                </p>
+                <p className="text-foreground">{file.error}</p>
                 <p className="font-mono text-xs text-muted-foreground select-all">
                   <PathText path={attemptedPath ?? absolutePath ?? relativePath} />
                 </p>

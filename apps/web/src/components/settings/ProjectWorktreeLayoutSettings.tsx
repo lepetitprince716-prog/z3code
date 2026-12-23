@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthTerminalOperateScope,
@@ -100,7 +101,7 @@ function CheckoutWorktreeLayout({
       toastManager.add({
         type: "error",
         title: approved ? gt`Couldn't approve the command` : gt`Couldn't revoke the approval`,
-        ...(error instanceof Error ? { description: error.message } : {}),
+        description: thrownErrorMessage(error, m) ?? undefined,
       });
     }
     query.refresh();

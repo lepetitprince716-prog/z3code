@@ -25,7 +25,7 @@ export function* enabledEnvironmentIds(
   catalog: EnvironmentCatalogState,
 ): Generator<EnvironmentIdType> {
   for (const [environmentId, entry] of catalog.entries) {
-    if (entry.enabled && entry.unsupportedReason === undefined) {
+    if (entry.enabled && entry.unsupported === undefined) {
       yield environmentId;
     }
   }

@@ -4,13 +4,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
+import type { MarkedText } from "../errors/translatable.ts";
 import { threadKey } from "./entities.ts";
 
 export type ThreadHistoryLoadEarlierResult =
   | { readonly _tag: "loaded" }
   | { readonly _tag: "noop" }
   | { readonly _tag: "busy" }
-  | { readonly _tag: "error"; readonly message: string };
+  | { readonly _tag: "error"; readonly error: MarkedText };
 
 /** How a load may leave or fill a gap in the timeline. Only a client that draws gaps asks. */
 export type ThreadHistoryRangeRequest = {

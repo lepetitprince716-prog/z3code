@@ -29,7 +29,7 @@ There is no offline mode. With the server stopped, the window shows the browser'
 
 ## If the window asks you to pair
 
-Some browsers keep an installed app's data apart from their tabs. If the window shows **Pair with this workstation**, run `z3code pair` on the workstation and enter the code it prints as **Pairing code**. Treat the code like a password.
+Some browsers keep an installed app's data apart from their tabs. If the window shows **Pair with this workstation**, run `z3code pair` on the workstation and paste the code or the whole link it prints as **Pairing code**. Treat both like a password.
 
 ## Remove it
 

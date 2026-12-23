@@ -102,8 +102,9 @@ export function createWorkspaceFocusController(doc: Document) {
   const lastFocused = new Map<string, HTMLElement>();
   let lastArea: string | undefined;
   // An area that took focus itself from the keyboard, or the non-tabbable default (the
-  // conversation's scroller) standing in for it. Chromium's :focus-visible also matches a
-  // clicked area after any later key press, so the ring and window return read this mark.
+  // conversation's scroller, an open file) standing in for it. Chromium's :focus-visible also
+  // matches a clicked area after any later key press, so window return reads this mark, and the
+  // ring is drawn for its value "moved", which F6 sets.
   let keyboardArea: HTMLElement | undefined;
   let previousTarget: EventTarget | null = null;
   const unmarkKeyboardArea = () => {
@@ -286,12 +287,15 @@ export function createWorkspaceFocusController(doc: Document) {
           : areas.length - 1
         : (current + direction + areas.length) % areas.length;
     const area = areas[index]!;
-    return focusArea(area, true, false);
+    const moved = focusArea(area, true, false);
+    keyboardArea?.setAttribute("data-workspace-keyboard-focus", "moved");
+    return moved;
   };
 
-  // Focus that drops to the body because its element was hidden, made inert, disabled, or removed
-  // returns to a remounted control, else its area, or the composer for a finished timeline prompt.
-  // Under a finger the composer would raise the keyboard, so the conversation takes it instead.
+  // Focus that drops to the body goes to the control mounted again, else the nearest one in the
+  // list or `data-workspace-focus-place` it stood in, else its area. A finished timeline prompt
+  // returns it to the composer, or to the conversation under a finger, where the composer would
+  // raise the keyboard.
   const recover = (event: FocusEvent) => {
     const lost = event.target;
     if (!(lost instanceof HTMLElement) || event.relatedTarget) return;
@@ -301,9 +305,25 @@ export function createWorkspaceFocusController(doc: Document) {
     const recoveryArea =
       touch && inChat ? "conversation" : areaName === "conversation" ? "composer" : areaName;
     const label = lost.getAttribute("aria-label");
-    // Removal fires focusout while the row is still laid out, so its list and place are known.
+    // Removal fires focusout while the control is still laid out, so its place is known.
+    const place = lost.closest<HTMLElement>("[data-workspace-focus-place]");
     const list = scrollingAncestors(lost)[0];
     const lostTop = lost.getBoundingClientRect().top;
+    const distance = (element: HTMLElement) =>
+      Math.abs(element.getBoundingClientRect().top - lostTop);
+    const focusNearest = (container: HTMLElement) => {
+      const nearest = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+        .filter(
+          (element) =>
+            element.tabIndex >= 0 && isWorkspaceElementVisible(element) && isInScrollView(element),
+        )
+        .reduce<HTMLElement | undefined>(
+          (best, element) => (!best || distance(element) < distance(best) ? element : best),
+          undefined,
+        );
+      nearest?.focus({ preventScroll: true });
+      return nearest !== undefined;
+    };
     requestAnimationFrame(() => {
       if (
         doc.activeElement !== doc.body ||
@@ -321,25 +341,15 @@ export function createWorkspaceFocusController(doc: Document) {
           isWorkspaceElementVisible(element) &&
           !element.matches(":disabled"),
       );
-      const distance = (element: HTMLElement) =>
-        Math.abs(element.getBoundingClientRect().top - lostTop);
-      const neighbour =
-        !lost.isConnected && list?.isConnected && recoveryArea === areaName
-          ? Array.from(list.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
-              .filter(
-                (element) =>
-                  element.tabIndex >= 0 &&
-                  isWorkspaceElementVisible(element) &&
-                  isInScrollView(element),
-              )
-              .reduce<HTMLElement | undefined>(
-                (best, element) => (!best || distance(element) < distance(best) ? element : best),
-                undefined,
-              )
-          : undefined;
+      const staysInList = !lost.isConnected && list?.isConnected && recoveryArea === areaName;
       if (remounted) remounted.focus({ preventScroll: true });
-      else if (neighbour) neighbour.focus({ preventScroll: true });
-      else if (!recoveryArea || !focus(recoveryArea, true, undefined, true)) {
+      else if (place?.isConnected) {
+        // The place can still be loading. Until then the next Tab goes on from there by itself.
+        if (!pending) retry(() => doc.activeElement !== doc.body || focusNearest(place));
+      } else if (
+        !(staysInList && focusNearest(list)) &&
+        (!recoveryArea || !focus(recoveryArea, true, undefined, true))
+      ) {
         // A popup belongs to no area. The dialog it opened from, such as a phone's list, may
         // still cover the page.
         const dialog = Array.from(doc.querySelectorAll<HTMLElement>(DIALOG_SELECTOR))
@@ -355,7 +365,7 @@ export function createWorkspaceFocusController(doc: Document) {
 
   // A request names a destination React has not committed yet, so it retries as the
   // DOM changes. User input cancels it, and it gives up after two seconds.
-  let pending: WorkspaceFocusTarget | undefined;
+  let pending: (() => boolean) | undefined;
   let frame = 0;
   let deadline = 0;
   let cancelOnInput = false;
@@ -370,15 +380,15 @@ export function createWorkspaceFocusController(doc: Document) {
   const schedule = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
-      if (pending && focus(pending.area, pending.restore, pending.selector)) cancelRequest();
+      if (pending?.()) cancelRequest();
     });
   };
-  const request = (target: WorkspaceFocusTarget) => {
+  const retry = (attempt: () => boolean) => {
     cancelRequest();
-    pending = target;
+    pending = attempt;
     // The key or click that made the request may still be propagating.
     queueMicrotask(() => {
-      if (pending === target) cancelOnInput = true;
+      if (pending === attempt) cancelOnInput = true;
     });
     observer.observe(doc.body, {
       childList: true,
@@ -389,6 +399,8 @@ export function createWorkspaceFocusController(doc: Document) {
     deadline = window.setTimeout(cancelRequest, 2000);
     schedule();
   };
+  const request = (target: WorkspaceFocusTarget) =>
+    retry(() => focus(target.area, target.restore, target.selector));
   const onUserInput = () => {
     if (cancelOnInput) cancelRequest();
   };

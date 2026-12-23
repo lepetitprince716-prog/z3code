@@ -1,4 +1,5 @@
 export {
+  isSignedInDespite,
   peekPairingTokenFromUrl,
   PrimaryEnvironmentPairingCredentialRejectedError,
   PrimaryEnvironmentRequestError,

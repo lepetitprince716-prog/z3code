@@ -120,10 +120,7 @@ export function ResourceTelemetryDiagnostics({
         toastManager.add({
           type: "error",
           title: gt`Couldn't restart resource monitor`,
-          description:
-            error instanceof Error
-              ? (thrownErrorMessage(error, m) ?? error.message)
-              : gt`The resource monitor retry failed.`,
+          description: thrownErrorMessage(error, m) ?? gt`The resource monitor retry failed.`,
         });
       })
       .finally(() => {

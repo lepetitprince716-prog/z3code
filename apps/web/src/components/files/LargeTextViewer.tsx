@@ -145,7 +145,7 @@ export default function LargeTextViewer(props: {
           copyPending.current?.resolve(result.text);
           copyPending.current = null;
         } else if (result.type === "error") {
-          copyPending.current?.reject(new Error(previewFailureText(result)));
+          copyPending.current?.reject(new Error(previewFailureText(result.code)));
           copyPending.current = null;
           if (result.operation !== "copy") setError(result);
         } else if (result.type === "meta") {
@@ -190,11 +190,7 @@ export default function LargeTextViewer(props: {
         if (controller.signal.aborted) return;
         copyPending.current?.reject(new Error(m(msg("The text viewer stopped."))));
         copyPending.current = null;
-        setError({
-          type: "error",
-          operation: "open",
-          message: m(msg("Couldn't load the text viewer. Close the file and try again.")),
-        });
+        setError({ type: "error", operation: "open", code: "viewer-failed" });
       });
       engine.postMessage(
         {
@@ -337,7 +333,7 @@ export default function LargeTextViewer(props: {
   if (error)
     return (
       <FileSurfaceFailure
-        message={previewFailureText(error, messages)}
+        message={previewFailureText(error.code, messages)}
         onRetry={error.code === "document-too-large" ? undefined : props.onRetry}
         downloadSize={{ src: props.src, sizeBytes: error.sizeBytes }}
         onLoadAnyway={

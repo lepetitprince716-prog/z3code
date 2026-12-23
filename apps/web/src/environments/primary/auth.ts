@@ -110,6 +110,8 @@ export class PrimaryEnvironmentPairingCredentialRequiredError extends Schema.Tag
   }
 }
 
+const isPairingCredentialRejected = Schema.is(PrimaryEnvironmentPairingCredentialRejectedError);
+
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
 
 export interface ServerPairingLinkRecord {
@@ -345,6 +347,11 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   bootstrapPromise = null;
   explicitPairingRequested = false;
   stripPairingTokenFromUrl();
+}
+
+/** Whether a pairing failed only for its code, on a device that has a session of its own. */
+export async function isSignedInDespite(pairingError: unknown): Promise<boolean> {
+  return isPairingCredentialRejected(pairingError) && (await fetchSessionState()).authenticated;
 }
 
 export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGateState> {

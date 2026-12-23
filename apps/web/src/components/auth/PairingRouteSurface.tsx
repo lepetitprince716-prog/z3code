@@ -1,7 +1,10 @@
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { readPairingCode } from "@t3tools/shared/remote";
 import { msg, T, useGT } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
+  isSignedInDespite,
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
@@ -51,10 +54,12 @@ export function PairingRouteSurface({
     setIsSubmitting(true);
     setErrorMessage("");
 
-    const submitError = await submitServerAuthCredential(nextCredential).then(
-      () => null,
-      (error) => errorMessageFromUnknown(error),
-    );
+    const submitError = await submitServerAuthCredential(nextCredential)
+      .catch(async (error: unknown) => {
+        // A link works once and gets opened again, so where it did its work it opens the app.
+        if (!linkPending || !(await isSignedInDespite(error))) throw error;
+      })
+      .then(() => null, errorMessageFromUnknown);
 
     if (submitError) {
       setIsSubmitting(false);
@@ -117,7 +122,7 @@ export function PairingRouteSurface({
             autoCorrect="off"
             nativeInput
             readOnly={isSubmitting}
-            onChange={(event) => setCredential(event.currentTarget.value)}
+            onChange={(event) => setCredential(readPairingCode(event.currentTarget.value))}
             aria-describedby={errorMessage ? "pairing-error" : undefined}
             aria-invalid={errorMessage ? true : undefined}
             spellCheck={false}
@@ -147,13 +152,5 @@ export function PairingRouteSurface({
 }
 
 function errorMessageFromUnknown(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-
-  if (typeof error === "string" && error.trim().length > 0) {
-    return error;
-  }
-
-  return m(msg("Pairing did not work. Try again."));
+  return errorDisplayMessage(error, m) ?? m(msg("Pairing did not work. Try again."));
 }

@@ -138,14 +138,14 @@ export function UsagePage() {
             />
           </div>
         </div>
-        <div className="absolute end-3 top-3.5">
+        <div className="absolute end-2 top-0 flex h-14 items-center md:end-3">
           <AppRouteModalClose />
         </div>
       </header>
 
       <ScrollArea className="min-h-0 flex-1" observeContent>
         <div className={COLUMN_CLASS}>
-          <div className="flex flex-col gap-8 pt-2 pb-12">
+          <div data-workspace-focus-place className="flex flex-col gap-8 pt-2 pb-12">
             <div ref={limitsRef} className="empty:hidden">
               <UsageLimits selectedEnvironmentIds={selectedIds} />
             </div>

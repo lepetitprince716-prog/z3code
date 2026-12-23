@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   MousePointer2Icon,
   PaintbrushIcon,
@@ -978,11 +978,8 @@ export function ThemeEditorPanel({
       onOpenChange(false);
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
-          : isEditing
-            ? gt`Couldn't save the theme.`
-            : gt`Couldn't create the theme.`,
+        thrownErrorMessage(cause, m) ??
+          (isEditing ? gt`Couldn't save the theme.` : gt`Couldn't create the theme.`),
       );
     }
   };

@@ -304,10 +304,7 @@ export function usePaginatedBranches(target: VcsRefTarget, resolve: MessageResol
     failed?._tag === "Failure"
       ? (() => {
           const cause = Cause.squash(failed.cause);
-          return (
-            (cause instanceof Error ? errorDisplayMessage(cause, resolve) : null) ??
-            resolve(msg("Couldn't load branches."))
-          );
+          return errorDisplayMessage(cause, resolve) ?? resolve(msg("Couldn't load branches."));
         })()
       : null;
   const refresh = () => {

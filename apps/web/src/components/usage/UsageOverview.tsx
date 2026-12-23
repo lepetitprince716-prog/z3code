@@ -129,15 +129,18 @@ function useCoverageNotices(
     usage.selectedEnvironments.map((environment) => [environment.environmentId, environment.label]),
   );
   return [
-    ...(isAway ? [] : usage.selectedEnvironments).flatMap((environment) =>
-      environment.error !== null
-        ? [gt`${{ environment: environment.label }}: ${{ error: environment.error }}`]
-        : environment.isConnected
+    ...usage.selectedEnvironments.flatMap((environment) => {
+      if (environment.isConnected) {
+        return environment.error === null
           ? []
-          : [
-              gt`${{ environment: environment.label }} is not connected, so its use is missing here.`,
-            ],
-    ),
+          : [gt`${{ environment: environment.label }}: ${{ error: environment.error }}`];
+      }
+      // The notice above the figures speaks for each workstation that is away.
+      if (isAway) return [];
+      return [
+        gt`${{ environment: environment.label }} is not connected, so its use is missing here.`,
+      ];
+    }),
     ...failedTurns.map(
       (id) =>
         gt`${{ environment: labels.get(id) }} could not report its turns, so they are missing here.`,
@@ -183,7 +186,7 @@ export function UsageOverview({
 }: {
   readonly turns: ShownTurnMeters<UsageSummaryInput>;
   readonly usage: UsageView;
-  /** No selected workstation is connected; the figures are those it reported before. */
+  /** No selected workstation can report; the figures are those that some of them reported before. */
   readonly isAway: boolean;
   /** The chosen window. What is shown can still belong to the one before. */
   readonly window: UsageSummaryInput;
@@ -317,7 +320,12 @@ export function UsageOverview({
   return (
     <>
       <section className="flex flex-col gap-4">
-        {isAway ? <UsageAwayNotice environments={selectedEnvironments} /> : null}
+        {isAway ? (
+          <UsageAwayNotice
+            environments={selectedEnvironments}
+            includedIds={new Set(turns.read.answers.map(({ environmentId }) => environmentId))}
+          />
+        ) : null}
         <UsageHeading period={period}>
           <UsageTotals
             label={gt`Usage metric`}
