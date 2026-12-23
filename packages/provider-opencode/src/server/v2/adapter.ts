@@ -2721,9 +2721,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (
         threadId: turn.input.threadId,
         runId: turn.input.runId,
         parentNodeId:
-          stepId !== undefined &&
-          turn.tools.has(stepId) &&
-          threads.get(sessionId)?.active === turn
+          stepId !== undefined && turn.tools.has(stepId) && threads.get(sessionId)?.active === turn
             ? idAllocator.derive.nodeFromProviderItem({
                 driver,
                 nativeItemId: `${turn.scope}${stepId}`,

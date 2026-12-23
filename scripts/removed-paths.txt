@@ -648,7 +648,6 @@ apps/web/src/components/ThreadStatusIndicators.test.ts
 apps/web/src/components/WorkspacePageContainer.tsx
 apps/web/src/components/WorkspacePageHeader.tsx
 apps/web/src/components/auth/ApproveAgentSurface.tsx
-apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx
 apps/web/src/components/changeRequestTerm.ts
 apps/web/src/components/chat/ChatGptSharingControl.tsx
 apps/web/src/components/chat/ChildThreadApprovals.browser.test.tsx

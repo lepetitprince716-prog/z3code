@@ -61,6 +61,11 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
+/** The current answer for code outside React. False where there is no page, as in a unit test. */
+export function matchesMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})) {
+  return typeof window !== "undefined" && window.matchMedia(parseQuery(query)).matches;
+}
+
 export type MediaQueryInput = {
   min?: Breakpoint | number;
   max?: Breakpoint | number;
@@ -77,10 +82,5 @@ export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string
     return () => mql.removeEventListener("change", callback);
   };
 
-  const getSnapshot = () => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia(mediaQuery).matches;
-  };
-
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, () => matchesMediaQuery(mediaQuery), getServerSnapshot);
 }

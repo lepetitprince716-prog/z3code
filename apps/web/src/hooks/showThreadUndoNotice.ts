@@ -14,6 +14,7 @@ import { announce, cancelAnnouncement } from "../lib/announce";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import { matchesMediaQuery } from "./useMediaQuery";
 
 type UndoOptions = {
   action: "Settled" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
@@ -145,7 +146,7 @@ function setNotice(notice: UndoNotice | null) {
     const label =
       threadUndoKeyLabel(
         appAtomRegistry.get(primaryServerKeybindingsAtom),
-        window.matchMedia("(pointer: coarse)").matches,
+        matchesMediaQuery({ pointer: "coarse" }),
       ) ?? m(msg("Undo"));
     announce(m(msg`${{ summary }}, ${{ label }}`), "thread-undo-notice");
   } else {
