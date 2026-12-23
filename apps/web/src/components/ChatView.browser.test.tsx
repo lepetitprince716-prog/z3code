@@ -26,6 +26,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { emulatePhone } from "../../test/phone";
 import { act, render } from "../../test/render";
 
 const PNG = Uint8Array.from(
@@ -548,6 +549,52 @@ it("/side sends the draft's attachments and context, and keeps them when it does
     ]),
   );
 });
+
+it.each([
+  { pointer: "a mouse", touch: false },
+  { pointer: "touch", touch: true },
+])(
+  "goes back to the message box after a picker, except after a choice on touch: $pointer",
+  async ({ touch }) => {
+    using stack = new DisposableStack();
+    if (touch) stack.use(emulatePhone());
+    using _environment = installFakeEnvironment([]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const draftId = DraftId.make(`draft-picker-${touch ? "touch" : "mouse"}`);
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: ThreadId.make(`thread-picker-${touch ? "touch" : "mouse"}`),
+      });
+    const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    const editor = page.getByTestId("composer-editor");
+    const permissions = page.getByRole("button", { name: /^Permissions/ });
+    await expect.element(permissions).toBeVisible();
+
+    const choices = page.getByRole("menuitemradio");
+    const shortcut = "{ControlOrMeta>}{Shift>}a{/Shift}{/ControlOrMeta}";
+    await userEvent.keyboard(shortcut);
+    await expect.element(choices.first()).toBeVisible();
+    await userEvent.keyboard(shortcut);
+    await expect.element(choices.first()).not.toBeInTheDocument();
+    await expect.element(editor).toHaveFocus();
+
+    await permissions.click();
+    await choices.filter({ hasText: "Supervised" }).click();
+    await expect.element(choices.first()).not.toBeInTheDocument();
+    // On touch the focused message box would open the on-screen keyboard.
+    if (touch) await expect.element(editor).not.toHaveFocus();
+    else await expect.element(editor).toHaveFocus();
+  },
+);
 
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
