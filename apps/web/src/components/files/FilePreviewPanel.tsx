@@ -236,9 +236,13 @@ export function WorkspaceBrowserPreview(props: {
   const assetUrl = useAssetUrlState(props.environmentId, resource, assetRevision);
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, resource);
   // Servers that report the file's revision let an unchanged page stay loaded; older ones only
-  // offer the workspace mutation, which changes after every command.
+  // offer the workspace mutation, which changes after every command. A manual refresh loads even an
+  // unchanged page again, since a link may have taken the frame elsewhere.
   const fileRevision = assetUrl._tag === "Success" ? assetUrl.fileRevision : undefined;
-  const latestRevision = fileRevision ?? assetRevision;
+  const latestRevision = withRefreshRevision(
+    fileRevision ?? props.workspaceMutationId,
+    props.refreshRevision ?? 0,
+  );
   // The HTML frame keeps the URL it loaded, so it moves only once a re-minted URL has arrived.
   const [frame, setFrame] = useState<HtmlPreviewFrame | null>(null);
   const [endingGrant, setEndingGrant] = useState<string | null>(null);
@@ -948,7 +952,7 @@ function FilePreviewPanelContent({
             {relativePath}
           </span>
           <FileSurfaceAction
-            label={gt`Refresh workspace files`}
+            label={gt`Reload file`}
             onPress={() => {
               if (!isDocument && !isMedia) file.refresh();
               setFileRefreshRevision((value) => value + 1);

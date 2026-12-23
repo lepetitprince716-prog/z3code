@@ -7035,6 +7035,7 @@
   "073cb4b17f74d4c5": "Couldn't load audio.",
   "45f66a6c25648e9e": "Couldn't load video.",
   "516b62bc2668a2d5": "Attachment",
+  "9267c11000828f1e": "Reload file",
   "2986641f41a54a69": "Disable word wrap",
   "cd5b9b44450869c0": "Enable word wrap",
   "ee361b7450085f83": "Copy preview",
@@ -7070,7 +7071,6 @@
   "4cc1d2d2e5caa9b5": "Loading code…",
   "d3712f31ab236465": "This file is unavailable.",
   "d59c4f18db6d68d8": "This connection cannot read files on this workstation.",
-  "b1ea9792207b9ce6": "Refresh workspace files",
   "9e2ee18abaf3ec2a": [
     [
       "count",

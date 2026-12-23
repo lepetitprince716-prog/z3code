@@ -13,6 +13,7 @@ import {
   DownloadIcon,
   FolderOpenIcon,
   MessageSquarePlusIcon,
+  RefreshCw,
   Trash2Icon,
   WrapTextIcon,
   XIcon,
@@ -434,6 +435,14 @@ export function AttachmentFilePreview(props: {
   );
   const actions = (
     <>
+      {kind === "html" && rendered && url ? (
+        <FileSurfaceAction
+          label={gt`Reload file`}
+          onPress={() => setRevision((value) => value + 1)}
+        >
+          <RefreshCw className="size-3.5" />
+        </FileSurfaceAction>
+      ) : null}
       {showsRawText ? (
         <FileSurfaceAction
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}

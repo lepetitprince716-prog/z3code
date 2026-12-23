@@ -6,20 +6,22 @@ import { render } from "../../../test/render";
 
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 
+const onLoad = (script: string) => `<script>addEventListener("load",()=>${script})</script>`;
+const pageUrl = (body: string) =>
+  `data:text/html;base64,${btoa(`<div style="height:5000px">report</div>${body}${FILE_PREVIEW_SCROLL_SCRIPT}`)}`;
+// This page scrolls itself, as a reader would.
+const scrolledPage = pageUrl(onLoad("scrollTo(0,1200)"));
+
 describe("BrowserDocumentFrame", () => {
-  it("opens the next revision where the reader left the page", async () => {
-    // The first page scrolls itself, as a reader would; the second is served without scrolling.
-    const tall = '<div style="height:5000px">report</div>';
-    using pages = (() => {
-      const urls = [
-        `${tall}<script>addEventListener("load",()=>scrollTo(0,1200))</script>`,
-        tall,
-      ].map((body) =>
-        URL.createObjectURL(new Blob([body + FILE_PREVIEW_SCROLL_SCRIPT], { type: "text/html" })),
-      );
-      return { urls, [Symbol.dispose]: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
-    })();
-    const [first, second] = pages.urls as [string, string];
+  it.each([
+    { label: "where the reader left the page", first: scrolledPage, restored: [1200] },
+    {
+      label: "at its top when a link had led the reader to another page",
+      first: pageUrl(onLoad(`location.href=${JSON.stringify(scrolledPage)}`)),
+      restored: [],
+    },
+  ])("opens the next revision $label", async ({ first, restored }) => {
+    const second = pageUrl("");
     const reports: Array<{ source: MessageEventSource | null; y: number }> = [];
     const onMessage = (event: MessageEvent) => {
       const scroll = readFilePreviewScroll(event.data);
@@ -46,7 +48,7 @@ describe("BrowserDocumentFrame", () => {
     const shown = iframes()[0]!.contentWindow;
     expect(
       reports.filter((report) => report.source === shown).map((report) => report.y),
-      "the next revision was uncovered before it took the reader's position",
-    ).toContain(1200);
+      "the position the next revision had taken when it was uncovered",
+    ).toEqual(restored);
   });
 });

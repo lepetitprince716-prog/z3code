@@ -459,9 +459,15 @@ describe("workspace browser preview refresh", () => {
       label: "reloads a rendered HTML preview on refresh when fileRevision advances",
       relativePath: "page.html",
       workspaceMutationId: null as string | null,
-      withFileRevision: true,
+      refreshedRevision: "rev-2",
     },
-  ])("$label", async ({ relativePath, workspaceMutationId, withFileRevision }) => {
+    {
+      label: "reloads an unchanged HTML preview on refresh, whose frame may have followed a link",
+      relativePath: "page.html",
+      workspaceMutationId: null as string | null,
+      refreshedRevision: "rev-1",
+    },
+  ])("$label", async ({ relativePath, workspaceMutationId, refreshedRevision }) => {
     using _settings = setup();
 
     const mediaType = "text/html";
@@ -483,7 +489,7 @@ describe("workspace browser preview refresh", () => {
         _tag: "Success",
         url: refreshed ? v2Url : v1Url,
         expiresAt: Number.MAX_SAFE_INTEGER,
-        ...(withFileRevision ? { fileRevision: refreshed ? "rev-2" : "rev-1" } : {}),
+        fileRevision: refreshed ? refreshedRevision : "rev-1",
       };
     };
 
@@ -492,7 +498,7 @@ describe("workspace browser preview refresh", () => {
       screen.container.querySelector('iframe:not([aria-hidden="true"])')?.getAttribute("src");
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v1Url)).toBe(true));
 
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reload file" }));
 
     await vi.waitFor(() => expect(shownIframeSrc()?.startsWith(v2Url)).toBe(true));
     expect(seenRevisions.at(-1)).not.toBe(workspaceMutationId);

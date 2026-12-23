@@ -68,13 +68,21 @@ function FileDocument(props: {
   // The page reports its scroll position (see FILE_PREVIEW_SCROLL_SCRIPT); the next revision
   // scrolls there before it is uncovered.
   const scroll = useRef<FilePreviewScroll | null>(null);
+  // Whether a frame still shows the file, once loaded. Loading again means a link led elsewhere,
+  // where the reader's position says nothing about the file.
+  const showsFile = useRef(new WeakMap<FileDocumentRevision, boolean>());
   // Two frames let the browser paint the incoming page before it is uncovered.
   const reveal = (revision: FileDocumentRevision) =>
     requestAnimationFrame(() => requestAnimationFrame(() => setFrames(showRevision(revision))));
   const onFrameMessage = useEffectEvent((event: MessageEvent) => {
     const position = readFilePreviewScroll(event.data);
     if (position !== undefined) {
-      if (event.source === shownFrame.current?.contentWindow) scroll.current = position;
+      if (
+        event.source === shownFrame.current?.contentWindow &&
+        showsFile.current.get(frames.shown) !== false
+      ) {
+        scroll.current = position;
+      }
     } else if (
       next !== null &&
       event.source === nextFrame.current?.contentWindow &&
@@ -110,20 +118,20 @@ function FileDocument(props: {
             sandbox="allow-scripts allow-forms allow-popups allow-downloads"
             inert={revision === next}
             aria-hidden={revision === next ? true : undefined}
-            onLoad={
-              revision === next
-                ? (event) => {
-                    if (scroll.current === null) {
-                      reveal(revision);
-                      return;
-                    }
-                    event.currentTarget.contentWindow?.postMessage(
-                      filePreviewRestoreScrollMessage(scroll.current),
-                      "*",
-                    );
-                  }
-                : undefined
-            }
+            onLoad={(event) => {
+              const isFile = !showsFile.current.has(revision);
+              showsFile.current.set(revision, isFile);
+              if (!isFile) scroll.current = null;
+              if (revision !== next) return;
+              if (scroll.current === null) {
+                reveal(revision);
+                return;
+              }
+              event.currentTarget.contentWindow?.postMessage(
+                filePreviewRestoreScrollMessage(scroll.current),
+                "*",
+              );
+            }}
           />
         ),
       )}
