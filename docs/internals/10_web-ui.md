@@ -41,7 +41,10 @@ colors, because the theme editor, the previews and the server need them without 
   and the saved theme keeps the value its author wrote. Use `attention` only for what waits for the
   user.
 - A block painted in sidebar colors outside the sidebar, such as the settings navigation, carries
-  `data-sidebar-palette`, so its text is solved against those colors.
+  `data-sidebar-palette`, so its text is solved against those colors. A theme's sidebar can be dark
+  beside a light page, so a color that differs by appearance there uses `light-dark()`, not `dark:`.
+- A theme that names only a few colors gets the rest from its canvas and accent, and what stands on a
+  sidebar it names from that sidebar. No derived action color is red, which means failure and deletion.
 - A gray accent leaves actions in ink. A colored accent colors them.
 - A panel gives or takes its room in one commit, so the conversation is laid out once and its text
   wraps once. [`PanelGlide`](../../apps/web/src/components/chat/PanelGlide.tsx) then moves what the
@@ -55,7 +58,10 @@ colors, because the theme editor, the previews and the server need them without 
 - In a high contrast mode the system replaces every fill and drops shadows. The `forced-colors` rules at
   the end of `index.css` outline whatever carries `aria-current`, `aria-pressed`, `aria-selected` or
   `data-highlighted`, and leave empty elements such as dots and bars their own color. State shown by a
-  fill needs one of those attributes.
+  fill needs one of those attributes. Text on a filled action needs `bg-primary` or
+  `forced-color-adjust-none`, or the system puts a box behind it that hides it.
+- Toasts keep off the controls of whatever is in front: a dialog, a sheet or the actions over a file,
+  which `toastPlacement.ts` finds by `data-surface-subheader`.
 - Text is at least 11px (`text-2xs`). Lower emphasis with a text token, not with opacity.
 - Chips and links in prose keep the color of the text around them. A chip has its icon and a link
   its underline, so an answer full of either stays readable.

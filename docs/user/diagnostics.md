@@ -14,7 +14,7 @@ Configure under **Settings → Maintenance** (per workstation):
 
 Open **Settings → Maintenance → Diagnostics** and choose a workstation.
 
-The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report.
+The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. When the server's log cannot be read, the line says so, because failures may then be missing. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report. While the workstation is not connected, the page says why and offers **Reconnect**.
 
 Below it:
 

@@ -40,6 +40,7 @@ Configure worktrees in **Settings → Worktrees** (workstation default or projec
 
 Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by default; runs on startup, on change, and hourly). Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
 
+- **Turning a rule on**: Rules that wait a number of days ask for that number first. Nothing is deleted until you choose **Turn on**.
 - **Triggers**: Inactive days, days after settlement (`0` = next cleanup), or settled/archived threads with no commits beyond the default branch.
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`) or **Edited tracked files** (protects tracked edits only).
 - **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to delete a worktree once its last thread is deleted. **Keep worktrees with local changes** decides which ones stay; by default a worktree whose only local files are ignored ones, such as `.env`, is deleted.

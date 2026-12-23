@@ -38,7 +38,7 @@ The sidebar, the right panel and the terminal drawer slide open and closed. On a
 
 ## Custom themes
 
-Choose **Create theme** in **Settings → Appearance** to edit a palette, and **Import theme…** beside it to add a z3code or VS Code theme. A theme you made can be exported as JSON. An imported VS Code theme also colors code with its syntax colors.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, and **Import theme…** beside it to add a z3code or VS Code theme. A theme made for light or dark is used only for that appearance; the other keeps its theme. A theme you made can be exported as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 ### Custom CSS
 
@@ -67,7 +67,7 @@ z3code theme show            # List the default and all published themes
 
 Save an exported theme JSON into `~/.z3code/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `z3code theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
-You can also use a minimal palette format. z3code generates the remaining tokens:
+You can also use a minimal palette format. z3code generates the remaining colors from the canvas and the accent, and the text and rows of the sidebar from `sidebar` if you set it:
 
 ```json
 {

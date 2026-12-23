@@ -17,6 +17,10 @@ In a web browser, plain `F6` may focus the browser toolbar. Use `mod+F6` and `mo
 - `F2`: Renames the focused thread.
 - `Shift+F10` (or Context Menu key): Opens the focused thread's menu (`Esc` closes it).
 
+## Resize panels
+
+Move focus to the left edge of the right panel or the top edge of the terminal drawer with `Tab`. The arrow keys move the edge a step at a time, `Home` makes the panel as small as it gets and `End` as large.
+
 ## Focus behavior
 
 - Closing the command palette returns focus to the composer in chat (or the previous control elsewhere).
