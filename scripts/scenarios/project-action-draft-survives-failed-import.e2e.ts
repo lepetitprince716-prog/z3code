@@ -84,7 +84,7 @@ test(
       return null;
     });
 
-    await screen.getByText("Server settings write-file failed at settings.json.").waitFor();
+    await screen.getByText(/^Couldn't save the settings in settings\.json\./).waitFor();
     await app.screenshot("action-draft-after-import-fails");
     const name = await browser.evaluate(
       () => document.querySelector<HTMLInputElement>("#script-name")?.value ?? null,

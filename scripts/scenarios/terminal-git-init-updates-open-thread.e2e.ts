@@ -32,10 +32,11 @@ test(
 
       const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
       await git("init", "--initial-branch=main");
-      // Initialization alone must reach the thread; the commit and switch below change only `.git`.
+      // Initialization alone must reach the thread; the switch and commit below change only `.git`.
       await app.screenshot("after-initializing-git-in-terminal");
       await expect(workspacePicker).toBeVisible();
 
+      await git("switch", "-c", "topic");
       await git(
         "-c",
         "user.name=Scenario",
@@ -46,9 +47,7 @@ test(
         "-m",
         "Initial commit",
       );
-      await git("switch", "-c", "topic");
-
-      await app.screenshot("after-switching-branch-in-terminal");
+      await app.screenshot("after-committing-in-terminal");
       // The composer and thread details each show the branch.
       await expect(
         screen.getByRole("combobox", "Branch: From topic", { exact: true }).first(),

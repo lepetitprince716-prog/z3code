@@ -54,7 +54,9 @@ test(
     try {
       await writeKeybindings("{invalid JSON");
       await save.tap();
-      await editor.getByText(/Unable to parse keybindings config/).waitFor();
+      await editor
+        .getByText(/^Couldn't read the keyboard shortcuts because .* is not a valid list/)
+        .waitFor();
       firstSettings = (await readConfig(origin)).settings;
     } finally {
       await writeKeybindings(original);

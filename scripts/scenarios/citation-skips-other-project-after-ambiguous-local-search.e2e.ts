@@ -25,7 +25,7 @@ test(
       await expect(
         browser
           .locator("[data-right-panel-surface-content]")
-          .getByText("The file could not be accessed or read. It may be missing or inaccessible."),
+          .getByText("Couldn't read handoff.txt. It may have been moved or deleted."),
       ).toBeVisible();
     } finally {
       await app.screenshot("ambiguous-local-handoff-citation");

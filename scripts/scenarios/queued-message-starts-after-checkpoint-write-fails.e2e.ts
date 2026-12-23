@@ -49,6 +49,8 @@ test(
           WHERE thread_id = ? AND effect_type = 'checkpoint.capture'
           ORDER BY created_at LIMIT 1
         `);
+        // A request ignores what is pressed in its first half second.
+        await runPromise(Effect.sleep("1 second"));
         await screen.getByRole("button", "Approve", { exact: true }).tap();
         await expect.poll(() => capture.get(thread.threadId)?.status).toBe("failed");
         try {

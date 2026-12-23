@@ -4,9 +4,9 @@ import { withFailingCodex } from "./failing-codex.ts";
 import { test, WEB } from "./t3.ts";
 
 const PREFIX = "Codex CLI command failed: ";
-const KEPT = `${PREFIX}${"The title model refused this request. ".repeat(10)}`.slice(0, 298);
+const KEPT = "The title model refused this request. ".repeat(10).slice(0, 298 - PREFIX.length);
 // The emoji's two UTF-16 units straddle unit 299, where the server cuts the failure message.
-const CODEX_ERROR = `${KEPT.slice(PREFIX.length)}😀 and the rest of the error`;
+const CODEX_ERROR = `${KEPT}😀 and the rest of the error`;
 
 test(
   "A long title regeneration failure ends without a broken character",
@@ -24,7 +24,7 @@ test(
       // Read the toast once: it closes by itself, and its four-line clamp hides the cut.
       const message = await browser.locator('[data-slot="toast-description"]').textContent();
       await app.screenshot("regenerate-failed");
-      expect(message).toBe(`${KEPT}…`);
+      expect(message).toBe(`Codex stopped with an error: ${KEPT}…`);
     });
   },
 );

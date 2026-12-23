@@ -15,7 +15,7 @@ test(
 
       await expect(screen.getByText("first fixture turn complete", { exact: false })).toBeVisible();
       await screen.getByRole("button", "Fork from this response").first().tap();
-      const forkActions = screen.getByRole("button", "Thread actions for Earlier work fork");
+      const forkActions = screen.getByRole("button", "Thread actions for Earlier work (fork)");
       await expect(forkActions).toBeVisible();
 
       await forkActions.tap();
@@ -23,7 +23,7 @@ test(
       await screen.getByRole("menuitem", "Regenerate title").tap();
       await expect(screen.getByText("Couldn't regenerate thread title")).toBeVisible();
       await app.screenshot("regenerate-result");
-      await expect(screen.getByText("Codex CLI command", { exact: false })).toBeVisible();
+      await expect(screen.getByText("Codex stopped with an error", { exact: false })).toBeVisible();
     });
   },
 );
