@@ -138,7 +138,7 @@ export function UsagePage() {
             />
           </div>
         </div>
-        <div className="absolute end-3 top-3.5">
+        <div className="absolute end-2 top-0 flex h-14 items-center md:end-3">
           <AppRouteModalClose />
         </div>
       </header>

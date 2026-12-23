@@ -269,7 +269,7 @@ export function DraftHeroHeadline({
                   // A combobox takes no name from its content.
                   aria-label={pickedProjectName}
                   className={cn(
-                    "pointer-events-auto inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-lg px-1 align-bottom outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent",
+                    "pointer-events-auto inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-lg px-1 align-bottom outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent",
                     // Inside the sentence the hover box reaches into the spaces around the name.
                     !isScratchDraft && "-mx-1",
                   )}
