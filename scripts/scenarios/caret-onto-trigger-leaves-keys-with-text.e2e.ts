@@ -1,4 +1,6 @@
+/// <reference lib="dom" />
 import { expect } from "e2e";
+
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -65,6 +67,13 @@ test(
     await composer.pressSequentially("d");
     await expect(screen.getByRole("listbox")).toBeHidden();
     await composer.press("Home");
+    // The browser reports a caret move after the key, and only the last of two moves made at once.
+    await browser.evaluate(
+      () =>
+        new Promise<null>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+        ),
+    );
     await composer.press("End");
     await expect(screen.getByRole("listbox")).toBeHidden();
     await composer.pressSequentially("e");
