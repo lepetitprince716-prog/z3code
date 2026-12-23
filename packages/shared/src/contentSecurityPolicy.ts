@@ -32,7 +32,8 @@ export function appContentSecurityPolicy(
     ["script-src 'self' 'wasm-unsafe-eval'", ...scripts].join(" "),
     "style-src 'self' 'unsafe-inline'",
     ["connect-src 'self'", ...destinations].join(" "),
-    ["frame-src 'self'", ...workstationOrigins].join(" "),
+    // An HTML file not sent yet is shown from a data: address, which has no origin.
+    ["frame-src 'self' data:", ...workstationOrigins].join(" "),
     "worker-src 'self'",
     "manifest-src 'self'",
     ["img-src 'self' data: blob:", ...destinations].join(" "),

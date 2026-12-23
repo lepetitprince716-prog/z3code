@@ -96,7 +96,7 @@ the page's own folder and the folders below it. It serves no hidden file, and no
 in that folder points to outside it. That HTML may be framed by a page of the same server and by the
 page the session is bound to, whose origin the signed URL carries. Its sandbox gives it an origin of
 its own, runs none of its scripts and lets it load nothing from elsewhere
-([`contentSecurityPolicy.ts`](../../packages/shared/src/contentSecurityPolicy.ts)). A file still in
-the browser opens as source.
+([`contentSecurityPolicy.ts`](../../packages/shared/src/contentSecurityPolicy.ts)). A file not
+sent yet is shown from a `data:` URL, which has no origin either; a `blob:` URL would have the app's.
 Because `filesystem:read` is checked only at mint time, an
 issued URL remains valid until it expires even if the session or grant is revoked.

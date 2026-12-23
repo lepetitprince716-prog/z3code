@@ -37,8 +37,19 @@ import type { TextPreviewResult } from "./largeTextProtocol";
 import { ToastProvider } from "~/components/ui/toast";
 
 describe("page files", () => {
-  it("shows the source of a page file in the draft", async () => {
-    const source = "<h1>Report</h1>";
+  it("runs a page file in the draft without the app's origin, in and out of its frame", async () => {
+    localStorage.setItem("page-file-test", "secret");
+    using _storage = { [Symbol.dispose]: () => localStorage.removeItem("page-file-test") };
+    // The test page has no content policy, so the script runs and only its origin holds it back.
+    const source = `<script>
+      let read;
+      try { read = localStorage.getItem("page-file-test"); } catch (error) { read = error.name; }
+      parent.postMessage({ read, origin: self.origin }, "*");
+    </script>`;
+    const received: unknown[] = [];
+    const onMessage = (event: MessageEvent) => received.push(event.data);
+    window.addEventListener("message", onMessage);
+    using _listener = { [Symbol.dispose]: () => window.removeEventListener("message", onMessage) };
     await using screen = await render(
       <AttachmentFilePreview
         name="page.html"
@@ -47,7 +58,29 @@ describe("page files", () => {
         file={new Blob([source], { type: "text/html" })}
       />,
     );
-    await expect.element(screen.getByText(source)).toBeVisible();
+    const isolated = { read: "SecurityError", origin: "null" };
+    await vi.waitFor(() => expect(received).toEqual([isolated]));
+
+    // The same address outside the sandbox must hold the page back as well.
+    const bare = document.createElement("iframe");
+    bare.src = screen.container.querySelector("iframe")!.src;
+    screen.container.append(bare);
+    await vi.waitFor(() => expect(received).toEqual([isolated, isolated]));
+  });
+
+  it("shows the source of a draft page too large for a frame's address", async () => {
+    const source = `<h1>Report</h1><!--${"x".repeat(1_500_000)}-->`;
+    await using screen = await render(
+      <AttachmentFilePreview
+        name="page.html"
+        mimeType="text/html"
+        sizeBytes={source.length}
+        file={new Blob([source], { type: "text/html" })}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("pre")?.textContent).toMatch(/^<h1>Report<\/h1>/),
+    );
     expect(screen.container.querySelector("iframe")).toBeNull();
     await expect
       .element(screen.getByRole("button", { name: "Show rendered page" }))

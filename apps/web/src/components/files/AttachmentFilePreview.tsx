@@ -38,7 +38,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useFileContextMenu } from "~/fileContextMenu";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
-import { localFileUrl } from "./archiveImageUrl";
+import { LOCAL_PAGE_MAX_BYTES, localFileUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
@@ -179,7 +179,7 @@ export function AttachmentFilePreview(props: {
     setError(null);
     let revoke: (() => void) | undefined;
     let disposed = false;
-    void localFileUrl(file, props.name).then(
+    void localFileUrl(file, { name: props.name, mimeType: props.mimeType }).then(
       (local) => {
         if (disposed) return local.revoke();
         revoke = local.revoke;
@@ -195,7 +195,7 @@ export function AttachmentFilePreview(props: {
       setLocalUrl(null);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must read the local file again.
-  }, [props.file, props.name, revision]);
+  }, [props.file, props.name, props.mimeType, revision]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
   useEffect(() => {
     if (props.file) return;
@@ -226,7 +226,7 @@ export function AttachmentFilePreview(props: {
       : kind === "markdown"
         ? "markdown"
         : kind === "html"
-          ? props.file
+          ? props.file && props.file.size > LOCAL_PAGE_MAX_BYTES
             ? null
             : "html"
           : delimiter

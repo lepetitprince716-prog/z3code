@@ -378,6 +378,8 @@ The web UI shows an HTML file in a frame. The file can be on the workstation tha
 - The page's policy lets a frame load from the origins of the workstations the user added. They are the ones it already allows for connections, in HTTP form only, so the page can reach no new destination.
 - The answer that carries the file may be framed by its own origin and by the page the session was paired from. The server recorded that page's origin when it issued the session, accepts the session from no other page, and writes the origin into the signed link to the file. It takes nothing from the request for the file: a `Referer`, an `Origin` or a query parameter can't add a page, and there is no wildcard. A session without a page, such as one paired from the command line, gets a link that only the file's own workstation may frame.
 
+An HTML file attached to a message that is not sent yet is only in the browser. The page shows it from a `data:` address, and the policy allows those in frames. A `data:` document has no origin, in a frame or in a tab of its own. A `blob:` document has the app's origin once it is opened outside a sandboxed frame, so frames may not use one. A file over 1.5 MB is too long for a `data:` address and opens as source.
+
 The rest stays forbidden. No page, the app's own included, may frame the app: it answers with `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The file keeps its sandbox wherever it is shown. It has an origin of its own, runs none of its scripts and loads nothing from elsewhere, so it can reach neither the app around it nor the workstation it came from.
 
 ## Out of scope by design
