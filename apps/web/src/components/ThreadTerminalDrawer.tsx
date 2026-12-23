@@ -1781,8 +1781,37 @@ export default function ThreadTerminalDrawer({
     >
       {resizeHandle}
 
-      <div className="flex h-9 shrink-0 items-center gap-2 bg-(--terminal-background) pr-1.5 pl-2 pointer-coarse:h-12">
-        <TabStrip activeTabId={resolvedActiveTerminalId} scrollLabel={gt`Scroll terminal tabs`}>
+      <div className="flex h-9 shrink-0 items-center bg-(--terminal-background) pr-1.5 pl-2 pointer-coarse:h-12">
+        <TabStrip
+          activeTabId={resolvedActiveTerminalId}
+          scrollLabel={gt`Scroll terminal tabs`}
+          actions={
+            // Sits above the taller touch resize handle so its buttons keep their taps.
+            <div className="relative z-30 ms-auto flex shrink-0 items-center gap-0.5 ps-1 pointer-coarse:gap-3">
+              <TerminalActionButton
+                disabled={!canOperateTerminal || hasReachedSplitLimit}
+                onClick={onSplitTerminalAction}
+                label={splitTerminalActionLabel}
+              >
+                <SquareSplitHorizontal />
+              </TerminalActionButton>
+              <TerminalActionButton
+                disabled={!canOperateTerminal || hasReachedSplitLimit}
+                onClick={onSplitTerminalVerticalAction}
+                label={splitTerminalVerticalActionLabel}
+              >
+                <SquareSplitVertical />
+              </TerminalActionButton>
+              <TerminalActionButton
+                disabled={!canOperateTerminal}
+                onClick={onNewTerminalAction}
+                label={newTerminalActionLabel}
+              >
+                <Plus />
+              </TerminalActionButton>
+            </div>
+          }
+        >
           {showTabs &&
             resolvedTerminalGroups.map((terminalGroup) => {
               const isSplit = terminalGroup.terminalIds.length > 1;
@@ -1808,30 +1837,6 @@ export default function ThreadTerminalDrawer({
               );
             })}
         </TabStrip>
-        {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
-        <div className="relative z-30 flex shrink-0 items-center gap-0.5 pointer-coarse:gap-3">
-          <TerminalActionButton
-            disabled={!canOperateTerminal || hasReachedSplitLimit}
-            onClick={onSplitTerminalAction}
-            label={splitTerminalActionLabel}
-          >
-            <SquareSplitHorizontal />
-          </TerminalActionButton>
-          <TerminalActionButton
-            disabled={!canOperateTerminal || hasReachedSplitLimit}
-            onClick={onSplitTerminalVerticalAction}
-            label={splitTerminalVerticalActionLabel}
-          >
-            <SquareSplitVertical />
-          </TerminalActionButton>
-          <TerminalActionButton
-            disabled={!canOperateTerminal}
-            onClick={onNewTerminalAction}
-            label={newTerminalActionLabel}
-          >
-            <Plus />
-          </TerminalActionButton>
-        </div>
       </div>
 
       <div className="min-h-0 w-full flex-1">
