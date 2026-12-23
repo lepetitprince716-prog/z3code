@@ -6,12 +6,6 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-/**
- * The page's policy frames documents of its own server only. A page file on a workstation at
- * another address, or one that is still in this browser, can be read as source but not shown.
- */
-export const isFrameableDocument = (url: string) => url.startsWith(`${window.location.origin}/`);
-
 export function BrowserDocumentFrame(props: {
   readonly src: string;
   readonly title: string;

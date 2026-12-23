@@ -53,13 +53,13 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { toastManager } from "~/components/ui/toast";
 import { type DraftId } from "~/composerDraftStore";
 import { useFileDownload } from "./useFileDownload";
-import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
+import { usePrimaryEnvironmentId } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame, isFrameableDocument } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
@@ -780,11 +780,7 @@ function FilePreviewPanelContent({
   const isImage =
     !isDocument && relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
   const isMedia = isImage || isVideo || isAudio;
-  const serverUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const isHtml =
-    relativePath !== null &&
-    /\.html?$/i.test(relativePath) &&
-    (serverUrl === null || isFrameableDocument(new URL("/", serverUrl).href));
+  const isHtml = relativePath !== null && /\.html?$/i.test(relativePath);
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
   const fileAccess = useFilesystemReadAccess(environmentId, m);

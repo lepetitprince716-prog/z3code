@@ -1072,7 +1072,8 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Literal("unlimited"),
 ]);
 
-const WorkstationOrigin = TrimmedNonEmptyString.check(
+/** The origin of a workstation's page, in a form that can stand in a content policy. */
+export const WorkstationOrigin = TrimmedNonEmptyString.check(
   Schema.makeFilter((value) => {
     const url = URL.parse(value);
     return (

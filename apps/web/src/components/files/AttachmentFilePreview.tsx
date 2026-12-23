@@ -41,7 +41,7 @@ import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame, isFrameableDocument } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import {
   FILE_SURFACE_SUBHEADER_CLASS,
@@ -226,13 +226,13 @@ export function AttachmentFilePreview(props: {
       : kind === "markdown"
         ? "markdown"
         : kind === "html"
-          ? url !== null && !isFrameableDocument(url)
+          ? props.file
             ? null
             : "html"
           : delimiter
             ? "table"
             : null;
-  const rendered = renderedPreferred && !(kind === "html" && renderedMode === null);
+  const rendered = renderedPreferred && renderedMode !== null;
   const streamsText =
     kind === "text" &&
     (props.sizeBytes > FILE_TEXT_PREVIEW_MAX_BYTES ||

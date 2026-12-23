@@ -32,7 +32,7 @@ export function appContentSecurityPolicy(
     ["script-src 'self' 'wasm-unsafe-eval'", ...scripts].join(" "),
     "style-src 'self' 'unsafe-inline'",
     ["connect-src 'self'", ...destinations].join(" "),
-    "frame-src 'self'",
+    ["frame-src 'self'", ...workstationOrigins].join(" "),
     "worker-src 'self'",
     "manifest-src 'self'",
     ["img-src 'self' data: blob:", ...destinations].join(" "),
@@ -45,7 +45,11 @@ export function appContentSecurityPolicy(
   ].join("; ");
 }
 
-export function attachmentContentSecurityPolicy(scriptHashes: readonly string[]): string {
+/** `pageOrigin` is the page that paired the session the file's link was issued to. */
+export function attachmentContentSecurityPolicy(
+  scriptHashes: readonly string[],
+  pageOrigin?: string,
+): string {
   return [
     "default-src 'none'",
     scriptHashes.length === 0
@@ -55,8 +59,8 @@ export function attachmentContentSecurityPolicy(scriptHashes: readonly string[])
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
-    // The app shows the page in a frame of its own.
-    "frame-ancestors 'self'",
+    // The app shows the page in a frame of its own, from this workstation or the one it is open on.
+    pageOrigin === undefined ? "frame-ancestors 'self'" : `frame-ancestors 'self' ${pageOrigin}`,
     "sandbox allow-scripts allow-forms allow-popups allow-downloads",
   ].join("; ");
 }

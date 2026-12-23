@@ -36,22 +36,15 @@ import { MermaidFilePreview } from "./MermaidFilePreview";
 import type { TextPreviewResult } from "./largeTextProtocol";
 import { ToastProvider } from "~/components/ui/toast";
 
-describe("pages the app cannot frame", () => {
-  it.each([
-    { label: "a page file in the draft", file: true, url: null },
-    { label: "a page on another workstation", file: false, url: "https://other.test/page.html" },
-  ])("shows the source of $label", async ({ file, url }) => {
+describe("page files", () => {
+  it("shows the source of a page file in the draft", async () => {
     const source = "<h1>Report</h1>";
-    refresh.mockResolvedValue(url);
-    using _fetch = stubGlobal("fetch", async () => new Response(source));
     await using screen = await render(
       <AttachmentFilePreview
         name="page.html"
         mimeType="text/html"
         sizeBytes={source.length}
-        {...(file
-          ? { file: new Blob([source], { type: "text/html" }) }
-          : { asset: { environmentId: EnvironmentId.make("other"), attachmentId: "page" } })}
+        file={new Blob([source], { type: "text/html" })}
       />,
     );
     await expect.element(screen.getByText(source)).toBeVisible();
@@ -59,6 +52,24 @@ describe("pages the app cannot frame", () => {
     await expect
       .element(screen.getByRole("button", { name: "Show rendered page" }))
       .not.toBeInTheDocument();
+  });
+
+  it("shows a page attached on another workstation, in a frame without its origin", async () => {
+    refresh.mockResolvedValue("https://other.test/page.html");
+    await using screen = await render(
+      <AttachmentFilePreview
+        name="page.html"
+        mimeType="text/html"
+        sizeBytes={15}
+        asset={{ environmentId: EnvironmentId.make("other"), attachmentId: "page" }}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(screen.container.querySelector("iframe")?.src).toBe("https://other.test/page.html"),
+    );
+    expect(screen.container.querySelector("iframe")?.sandbox.contains("allow-same-origin")).toBe(
+      false,
+    );
   });
 });
 

@@ -2959,12 +2959,16 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
                 path.isAbsolute(input.resource.path) &&
                 !isNetworkPath(input.resource.path))
             ) {
-              return yield* issueAssetUrl({ resource: input.resource });
+              return yield* issueAssetUrl({
+                resource: input.resource,
+                pageOrigin: currentSession.pageOrigin,
+              });
             }
             if (input.resource._tag === "draft-workspace-file") {
               return yield* issueAssetUrl({
                 resource: input.resource,
                 workspaceRoot: input.resource.cwd,
+                pageOrigin: currentSession.pageOrigin,
               });
             }
             if (input.resource._tag === "project-favicon") {
@@ -3019,6 +3023,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
             return yield* issueAssetUrl({
               resource: input.resource,
               workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot,
+              pageOrigin: currentSession.pageOrigin,
             });
           }),
         [WS_METHODS.assetsPersistChatAttachments]: (input) =>
