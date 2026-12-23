@@ -93,5 +93,9 @@ identity on serve ([`AssetAccess.ts`](../../apps/server/src/assets/AssetAccess.t
 grant access to sibling files, with one exception: the URL of an HTML page opened from a workspace
 also serves the files that page loads (styles, scripts, images, media, fonts and other pages) from
 the page's own folder and the folders below it. It serves no hidden file, and no file that a link
-in that folder points to outside it. Because `filesystem:read` is checked only at mint time, an
+in that folder points to outside it. Only a page of the same server may frame that HTML, in a sandbox
+that gives it an origin of its own, runs none of its scripts and lets it load nothing from elsewhere
+([`contentSecurityPolicy.ts`](../../packages/shared/src/contentSecurityPolicy.ts)). A file on a
+workstation at another address, or one still in the browser, therefore opens as source.
+Because `filesystem:read` is checked only at mint time, an
 issued URL remains valid until it expires even if the session or grant is revoked.

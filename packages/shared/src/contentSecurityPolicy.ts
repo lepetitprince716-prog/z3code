@@ -55,7 +55,8 @@ export function attachmentContentSecurityPolicy(scriptHashes: readonly string[])
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
-    "frame-ancestors 'none'",
+    // The file view frames these pages. The sandbox still keeps them on an origin of their own.
+    "frame-ancestors 'self'",
     "sandbox allow-scripts allow-forms allow-popups allow-downloads",
   ].join("; ");
 }
