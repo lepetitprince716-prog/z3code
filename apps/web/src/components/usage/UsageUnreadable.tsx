@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useEnvironments } from "../../state/environments";
 import type { EnvironmentUsageStatus } from "../../state/usage";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
-import { ReconnectButton, WorkstationAwayReason } from "../WorkstationReconnect";
+import { ReconnectButton, useOpeningAttempt, WorkstationAwayReason } from "../WorkstationReconnect";
 
 function useAwayWorkstations(statuses: readonly EnvironmentUsageStatus[]) {
   const { environments } = useEnvironments();
@@ -54,8 +54,10 @@ export function UsageUnreadable({
   const gt = useGT();
   const away = useAwayWorkstations(environments);
   const refused = environments.filter(({ isConnected, error }) => isConnected && error !== null);
-  const isFirstTry = away.every(({ connection }) => connection.phase === "connecting");
-  if (isFirstTry && refused.length < environments.length) return skeleton;
+  const isOpening = useOpeningAttempt(
+    away.every(({ connection }) => connection.phase === "connecting"),
+  );
+  if ((isOpening || away.length === 0) && refused.length < environments.length) return skeleton;
   return (
     <Empty>
       {away.map((environment) => (

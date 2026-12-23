@@ -125,6 +125,22 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(expected));
   });
 
+  it("keeps its place where a pressed control gives way to what it brought", async () => {
+    using fixture = setup();
+    const settings = fixture.area("settings", 1);
+    const place = document.createElement("div");
+    place.dataset.workspaceFocusPlace = "";
+    place.innerHTML = "<button>Reconnect</button>";
+    settings.element.append(place);
+    place.querySelector("button")!.focus();
+    using _timers = fakeTimers();
+    place.textContent = "Loading";
+    vi.advanceTimersToNextFrame();
+    expect(document.activeElement).toBe(document.body);
+    place.innerHTML = "<button>Refresh</button>";
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Refresh"));
+  });
+
   it("stays in the dialog a popup was opened from, not behind it", async () => {
     using fixture = setup();
     fixture.area("composer", 2);

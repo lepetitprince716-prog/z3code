@@ -145,7 +145,7 @@ export function UsagePage() {
 
       <ScrollArea className="min-h-0 flex-1" observeContent>
         <div className={COLUMN_CLASS}>
-          <div className="flex flex-col gap-8 pt-2 pb-12">
+          <div data-workspace-focus-place className="flex flex-col gap-8 pt-2 pb-12">
             <div ref={limitsRef} className="empty:hidden">
               <UsageLimits selectedEnvironmentIds={selectedIds} />
             </div>

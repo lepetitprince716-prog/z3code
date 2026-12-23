@@ -25,4 +25,5 @@ Move focus to the left edge of the right panel or the top edge of the terminal d
 
 - Closing the command palette returns focus to the composer in chat (or the previous control elsewhere).
 - While the command palette or model picker is open, number shortcuts select its entries instead of switching threads.
+- When a button gives way to what it brought, as **Reconnect** and **Find my projects** do, focus stays at that place on the page.
 - If you resume typing in the composer while a terminal is starting, the composer keeps focus when the terminal finishes loading.

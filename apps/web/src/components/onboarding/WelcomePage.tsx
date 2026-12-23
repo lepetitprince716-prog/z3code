@@ -273,7 +273,7 @@ export function WelcomePage({
               onImportSourceEnabled={() => scans[0]?.refresh()}
             />
             {projectsOpen ? (
-              <div id={`projects:${environmentId}`}>
+              <div id={`projects:${environmentId}`} data-workspace-focus-place>
                 {scanRequested ? (
                   <ProjectsSection
                     environmentId={environmentId}

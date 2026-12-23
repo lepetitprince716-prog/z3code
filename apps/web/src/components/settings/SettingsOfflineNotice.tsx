@@ -1,6 +1,7 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useEnvironmentStateHeldFor } from "../../hooks/useEnvironmentDisconnectDelay";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -60,7 +61,15 @@ export function useSettingsConnecting(environments: readonly EnvironmentPresenta
     trying?.environmentId ?? null,
     ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   );
-  return trying !== null && !tryingTooLong;
+  const waiting = trying !== null && !tryingTooLong;
+  // Once the notice has offered Reconnect it stays until the workstation is back, so that the
+  // button is still there if the attempt fails.
+  const [offeredFor, setOfferedFor] = useState<EnvironmentId | null>(null);
+  const offers =
+    only !== null && phase !== "connected" && (!waiting || offeredFor === only.environmentId);
+  const nextOfferedFor = offers ? only.environmentId : null;
+  if (nextOfferedFor !== offeredFor) setOfferedFor(nextOfferedFor);
+  return waiting && !offers;
 }
 
 /** Stands above a settings page while no workstation it applies to is connected. */
