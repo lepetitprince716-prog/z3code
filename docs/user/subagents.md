@@ -17,4 +17,5 @@ z3code supports running parallel agents, either spawned natively by a provider o
 - **Right panel or main view**: Subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
+- **Structured results**: An agent can give `delegate_task` a JSON Schema (`outputSchema`). z3code checks the subagent's result against it and returns the result as JSON along with the subagent's last message. Tasks sent to another workstation don't support this.
 - **Workstations**: A [dispatch](./remote-access.md#send-work) starts a thread on the other workstation. The result wakes the parent. Pair your browser with that workstation if you also want to open its threads.

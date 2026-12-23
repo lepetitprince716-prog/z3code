@@ -1183,6 +1183,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   progress: Schema.optional(Schema.String),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
+  /** Set once an app-owned task that was asked for structured output ends; null when it gave none. */
+  output: Schema.optional(Schema.NullOr(OrchestrationV2RunOutput)),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   updatedAt: Schema.DateTimeUtc,
@@ -4123,6 +4125,7 @@ export const OrchestrationV2Command = Schema.Union([
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
+    outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

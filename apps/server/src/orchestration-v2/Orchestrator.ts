@@ -89,7 +89,7 @@ import {
 } from "./contextBoundary.ts";
 import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { outputRequestProblem } from "./runOutput.ts";
+import { delegatedTaskOutput, outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
@@ -150,6 +150,7 @@ import {
   continuationStartRetryDelayMs,
   delegatedTaskAwaitsWork,
   delegatedTaskResultRun,
+  delegatedTaskRun,
   delegatedTaskRuns,
   isRestartContinuationSource,
   latestRestartContinuation,
@@ -879,16 +880,21 @@ function delegatedCompletionWakeDetail(
       // A follow-up gets a fresh task id; the child thread links it to the task delegate_task returned.
       const thread = task?.childThreadId == null ? "" : ` in child thread ${task.childThreadId}`;
       const label = `Delegated task ${taskId}${task?.title == null ? "" : ` (${task.title})`}${thread}${task === undefined ? " reached a terminal state" : ` [${task.status}]`}`;
-      if (task?.result != null) {
+      const missing = task?.output === null ? " It did not submit the output you asked for." : "";
+      const reply = [
+        ...(task?.output == null ? [] : [`Output: ${JSON.stringify(task.output.value)}`]),
+        ...(task?.result == null ? [] : [task.result]),
+      ].join("\n\n");
+      if (task !== undefined && reply !== "") {
         const model = task.model == null ? "" : `/${task.model}`;
-        const detail = `${label}. Quoted from ${task.providerInstanceId}${model}. Keep your own style.\n\n${task.result}`;
+        const detail = `${label}.${missing} Quoted from ${task.providerInstanceId}${model}. Keep your own style.\n\n${reply}`;
         const bytes = Buffer.byteLength(detail);
         if (bytes <= remainingBytes) {
           remainingBytes -= bytes;
           return detail;
         }
       }
-      return `${label}. Use task_status with taskId ${taskId} to read the result.`;
+      return `${label}.${missing} Use task_status with taskId ${taskId} to read the result.`;
     })
     .join("\n\n");
 }
@@ -9764,6 +9770,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.workspaceStrategy === undefined
             ? { type: "start_immediately" }
             : { type: "defer_start", workspaceStrategy: command.workspaceStrategy },
+        ...(command.outputSchema === undefined ? {} : { outputSchema: command.outputSchema }),
       } satisfies Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
       yield* dispatchMessage(childMessageCommand, events, effects);
 
@@ -9952,6 +9959,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       progress: undefined,
       cancelledRunId: undefined,
       result: null,
+      output: undefined,
       startedAt: now,
       completedAt: null,
       updatedAt: now,
@@ -15413,6 +15421,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
       const now = yield* DateTime.now;
       const result = subagentResultForRun(childProjection, { ...childRun, status: outcome });
+      // A follow-up's runs are all read by its id; the original's first run can precede the window.
+      const outputRuns =
+        taskRuns.length === 0 && childControls.runsFloor !== undefined
+          ? (yield* projectionStore.getThreadRecords(childThreadId, ["runs"])).runs
+          : childControls.runs;
+      const output = delegatedTaskOutput(
+        outputRuns,
+        delegatedTaskRun(
+          { runs: outputRuns, contextTransfers: childTransfers.contextTransfers },
+          task,
+        ),
+      );
       const { parentRun, ...parentProjection } = yield* readDelegatedCompletionPlanRecords(
         parentThreadId,
         task,
@@ -15426,6 +15446,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
+        ...(output === undefined ? {} : { output }),
         completedAt: now,
         updatedAt: now,
         // The cancelling parent gets no wake, and the task records the run it settled from.

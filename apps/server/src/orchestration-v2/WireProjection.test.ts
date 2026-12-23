@@ -755,7 +755,9 @@ describe("compactItemBodies wire projection", () => {
       runs: [],
       attempts: [],
       nodes: [],
-      subagents: [makeSubagentRecord()],
+      subagents: [
+        makeSubagentRecord({ output: { value: "x", submittedAt: "2026-12-23T00:00:00.000Z" } }),
+      ],
       providerSessions: [],
       providerThreads: [],
       providerTurns: [],
@@ -792,6 +794,7 @@ describe("compactItemBodies wire projection", () => {
       promptOmitted: true,
       resultOmitted: true,
     });
+    expect(projected.subagents[0]).not.toHaveProperty("output");
 
     const page = compactHistoryPageForWire({
       items: [
