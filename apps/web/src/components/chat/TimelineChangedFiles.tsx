@@ -1,5 +1,6 @@
 import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { buildFileLinkParentSuffixByPath } from "@t3tools/shared/fileLinks";
 import { repositoryFilePath } from "@t3tools/shared/path";
 import { T, Var, useGT } from "gt-react";
 import { use, useState } from "react";
@@ -7,6 +8,7 @@ import { use, useState } from "react";
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
 import type { TurnDiffSummary } from "../../types";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { findRevealRef } from "./markdownFindContext";
 import { TimelineFindStepsCtx, TimelineRowCtx } from "./timelineRowContext";
 import { DisclosureChevron, timelineCardClassName } from "./WorkLog";
@@ -37,6 +39,7 @@ export function TimelineChangedFiles({
       })),
     ),
   ];
+  const suffixByPath = buildFileLinkParentSuffixByPath(files.map((file) => file.path));
   // One hidden file would take the row that says so.
   const folds = files.length > COLLAPSED_FILE_COUNT + 1;
   const shownCount = folds && !expanded ? COLLAPSED_FILE_COUNT : files.length;
@@ -81,8 +84,17 @@ export function TimelineChangedFiles({
                     {path.slice(slash + 1)}
                   </span>{" "}
                   {slash > 0 ? (
-                    <span className="min-w-0 truncate text-xs text-secondary-label">
-                      {path.slice(0, slash)}
+                    <span className="flex min-w-0 text-xs text-secondary-label">
+                      {finding ? (
+                        <span className="min-w-0 wrap-anywhere">{path.slice(0, slash)}</span>
+                      ) : (
+                        <MiddleTruncate
+                          value={path.slice(0, slash)}
+                          // Where a name repeats, the part that tells its folders apart stays.
+                          tail={suffixByPath.get(path)?.length}
+                          showTitle={false}
+                        />
+                      )}
                     </span>
                   ) : null}
                 </span>

@@ -12,7 +12,7 @@ export function MiddleTruncate({
   ...props
 }: Omit<ComponentProps<"span">, "children"> & {
   value: string;
-  tail?: number;
+  tail?: number | undefined;
   showTitle?: boolean;
   variant?: "default" | "cap-aligned";
 }) {

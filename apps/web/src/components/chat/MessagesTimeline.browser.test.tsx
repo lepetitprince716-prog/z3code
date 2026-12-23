@@ -1945,6 +1945,38 @@ describe("MessagesTimeline attachments", () => {
     await expect.element(card.getByRole("button", { name: "Show fewer" })).toBeVisible();
   });
 
+  it("tells changed files of one name apart by folder in a narrow window", async () => {
+    const runId = RunId.make("run-same-names");
+    await using screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "same-names-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("same-names-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: ["parser", "writer"].map((folder) => ({
+              path: `packages/client-runtime/src/state/orchestration/${folder}/index.ts`,
+              kind: "modified",
+              additions: 1,
+              deletions: 0,
+            })),
+          },
+        ],
+      },
+    );
+    screen.container.style.width = "360px";
+    const card = page.getByRole("region", { name: "Changed files" });
+    for (const folder of ["orchestration/parser", "orchestration/writer"]) {
+      await expect
+        .poll(() => card.getByText(folder, { exact: true }).element().getBoundingClientRect().right)
+        .toBeLessThan(card.element().getBoundingClientRect().right);
+    }
+  });
+
   it("unfolds the changed files when find is at one of the folded ones", async () => {
     const runId = RunId.make("run-folded-changes");
     await using screen = await renderTimeline(
