@@ -277,7 +277,8 @@ export const ChatHeader = memo(function ChatHeader({
     >
       <nav
         aria-label={gt`Thread breadcrumb`}
-        className="min-w-0 flex-1 overflow-clip [overflow-clip-margin:2px]"
+        // Reaches past its text as far as the rename field does, which it would cut off otherwise.
+        className="-mx-1.5 min-w-0 flex-1 overflow-clip px-1.5 [overflow-clip-margin:2px]"
       >
         <ol className="m-0 flex min-w-0 list-none items-center gap-3 p-0 text-sm phone:flex-col-reverse phone:items-stretch phone:gap-0">
           {activeProject ? (
