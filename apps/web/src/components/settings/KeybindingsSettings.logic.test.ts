@@ -37,6 +37,10 @@ describe("KeybindingsSettings.logic", () => {
         (row) => row.command,
       ),
     ).toEqual(["chat.new"]);
+    // The key caps stand side by side without a plus sign.
+    expect(
+      filterKeybindingRows(rows, "ctrl k", undefined, "Linux x86_64").map((row) => row.command),
+    ).toEqual(["commandPalette.toggle"]);
   });
 
   it("finds an accented label from an unaccented or decomposed query", () => {

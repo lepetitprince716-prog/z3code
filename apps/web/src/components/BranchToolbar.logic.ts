@@ -308,8 +308,7 @@ export function isBranchHoldCurrent(
 /**
  * The base a New worktree thread gets without the user picking one. Only a listed ref qualifies:
  * during a clone the status names an unborn HEAD that no ref backs.
- */
-/**
+ *
  * The list keeps the branch that was checked out when it was read, so without a default branch the
  * checkout's live status names the base.
  */

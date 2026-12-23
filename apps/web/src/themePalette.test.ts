@@ -59,6 +59,35 @@ function contrastRatio(first: string, second: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function channelsOf(value: string): [number, number, number] {
+  return [1, 3, 5].map((index) => Number.parseInt(asHex(value).slice(index, index + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
+}
+
+const channelSpread = (value: string) =>
+  Math.max(...channelsOf(value)) - Math.min(...channelsOf(value));
+
+/** The HSL hue, where pure red is 0. */
+function hueOf(value: string): number {
+  const [red, green, blue] = channelsOf(value);
+  const highest = Math.max(red, green, blue);
+  const sector =
+    highest === red
+      ? (green - blue) / channelSpread(value)
+      : highest === green
+        ? (blue - red) / channelSpread(value) + 2
+        : (red - green) / channelSpread(value) + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+function hueDistance(first: string, second: string): number {
+  const distance = Math.abs(hueOf(first) - hueOf(second));
+  return Math.min(distance, 360 - distance);
+}
+
 describe("theme files", () => {
   it("gives canonically equivalent names the same id", () => {
     expect(themeIdFromName("Cafe\u0301 Noir")).toBe(themeIdFromName("Caf\u00e9 Noir"));
@@ -314,6 +343,74 @@ describe("theme files", () => {
         }
       }
     }
+  });
+
+  const BUILT_IN = [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME].flatMap(
+    (theme) =>
+      (["light", "dark"] as const).map(
+        (mode) => [`${theme.id} ${mode}`, getThemeColorsForMode(theme, mode)!] as const,
+      ),
+  );
+
+  it.each(BUILT_IN)("keeps failures red and apart from the action colour in %s", (_, colors) => {
+    const failure = hueOf(colors.error);
+    expect(Math.min(failure, 360 - failure)).toBeLessThan(15);
+    expect(hueDistance(colors.error, colors.messageAction)).toBeGreaterThan(20);
+  });
+
+  it.each(BUILT_IN)("keeps quiet text quieter than titles in %s", (_, colors) => {
+    for (const quiet of [colors.textMuted, colors.mutedForeground, colors.secondaryLabel]) {
+      expect(contrastRatio(quiet, colors.canvas)).toBeLessThan(
+        contrastRatio(colors.text, colors.canvas) * 0.8,
+      );
+    }
+  });
+
+  it.each(BUILT_IN)("gives popups and code their own ground in %s", (_, colors) => {
+    expect(contrastRatio(colors.codeBackground, colors.canvas)).toBeGreaterThan(1.02);
+    expect(channelSpread(colors.surfaceOverlay)).toBeGreaterThan(0);
+    const [popup, page] = [colors.surfaceOverlay, colors.canvas].map((color) =>
+      contrastRatio(color, "#000000"),
+    ) as [number, number];
+    expect(popup).toBeGreaterThan(page);
+  });
+
+  it("keeps a light theme's large fills close to its page", () => {
+    for (const [canvas, accent] of [
+      ["#fbfaf6", "#0f766e"],
+      ["#ffffff", "#c2187a"],
+      ["#fff4e8", "#e0561b"],
+      ["#f4f9f2", "#1d8a4e"],
+    ] as const) {
+      const colors = createVividThemeColors("light", canvas, accent);
+      for (const role of ["surface", "muted", "secondary", "codeBackground"] as const) {
+        expect(contrastRatio(colors[role], canvas)).toBeLessThan(1.2);
+        expect(channelSpread(colors[role])).toBeLessThan(channelSpread(canvas) + 20);
+      }
+    }
+  });
+
+  it("never derives an action colour that looks like deleting something", () => {
+    for (const accent of ["#c2187a", "#7c3aed", "#e11d48", "#a3004c", "#e0561b", "#0f766e"]) {
+      const action = hueOf(createVividThemeColors("light", "#ffffff", accent).messageAction);
+      expect(Math.min(action, 360 - action)).toBeGreaterThan(12);
+    }
+  });
+
+  it("builds the rest of a theme on the canvas, accent and sidebar it names", () => {
+    const named = { canvas: "#fbfaf6", accent: "#0f766e", sidebar: "#17232b" };
+    const { colors } = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      name: "Few",
+      appearance: "light",
+      colors: named,
+    });
+    expect(colors.muted).toBe(createVividThemeColors("light", named.canvas, named.accent).muted);
+    expect(contrastRatio(colors.sidebarForeground, named.sidebar)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(colors.sidebarMutedForeground, named.sidebar)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colors.sidebarForeground, colors.sidebarRowActive)).toBeGreaterThanOrEqual(
+      4.5,
+    );
   });
 
   it("keeps optional light and dark palettes under one theme id", () => {

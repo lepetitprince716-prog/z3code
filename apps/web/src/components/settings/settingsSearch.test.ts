@@ -5,6 +5,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
+  settingsSearchTargetStep,
   movedSettingsPath,
   searchSettings,
   settingsNavGroups,
@@ -134,6 +135,8 @@ describe("searchSettings", () => {
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
+      "worktree-fast-checkout",
+      "lid-sleep",
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
@@ -168,6 +171,15 @@ describe("searchSettings", () => {
       .map((item) => item.id);
 
     expect(blockedInAllScope).toEqual(["worktree-fast-checkout"]);
+  });
+
+  it("never asks where a setting applies when there is one workstation", () => {
+    for (const scope of ["environment", "environment-defaults"] as const) {
+      expect(settingsSearchTargetStep(scope, "all", true)).toBe("open");
+      expect(settingsSearchTargetStep(scope, "project", true)).toBe("open-for-all-projects");
+      expect(settingsSearchTargetStep(scope, "project", false)).toBe("choose-scope");
+    }
+    expect(settingsSearchTargetStep("environment", "all", false)).toBe("choose-scope");
   });
 
   it("opens commit writing targets from project and checkout scopes", () => {

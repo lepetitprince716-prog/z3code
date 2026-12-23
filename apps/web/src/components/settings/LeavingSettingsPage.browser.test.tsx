@@ -71,6 +71,12 @@ it.each([
       expect(list.getAnimations().length).toBeGreaterThan(0);
       expect(pages()[1]!.matches("[inert][aria-hidden=true]")).toBe(true);
       expect(scroller(pages()[1]!)?.scrollTop).toBe(120);
+
+      await row.click();
+      await vi.waitFor(() => expect(getComputedStyle(list).display).toBe("none"));
+      expect(pages()).toHaveLength(1);
+      await page.getByRole("button", { name: "Back" }).click();
+      await vi.waitFor(() => expect(pages()).toHaveLength(2));
     }
     await vi.waitFor(() => expect(pages()).toHaveLength(1));
   },
