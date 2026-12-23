@@ -795,7 +795,7 @@ describe("MessagesTimeline messages", () => {
       <MessagesTimeline {...props} timelineEntries={thread("A")} />,
     );
     const turnsInDomOrder = () =>
-      [...screen.container.querySelectorAll("h3")].map((heading) =>
+      [...screen.container.querySelectorAll("h2")].map((heading) =>
         Number(/turn (\d+):/.exec(heading.parentElement?.textContent ?? "")?.[1]),
       );
     const expectItemOrder = () => {

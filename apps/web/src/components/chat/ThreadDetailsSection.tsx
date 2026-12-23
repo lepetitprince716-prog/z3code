@@ -35,12 +35,12 @@ export function ThreadDetailsSection({
           !showHeading && "hidden",
         )}
       >
-        <h3
+        <h2
           id={headingId}
           className="min-w-0 truncate text-xs font-medium text-secondary-label select-none"
         >
           {title}
-        </h3>
+        </h2>
         {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
       </div>
       {children}

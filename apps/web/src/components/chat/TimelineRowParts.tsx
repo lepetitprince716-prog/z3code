@@ -5,10 +5,10 @@ import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export const MESSAGE_HEADING_LEVEL = 3;
+export const MESSAGE_HEADING_LEVEL = 2;
 
 export function MessageAuthorHeading({ children }: { children: string }) {
-  return <h3 className="sr-only select-none">{children}</h3>;
+  return <h2 className="sr-only select-none">{children}</h2>;
 }
 
 const MESSAGE_STATUS_WORDS: Partial<
