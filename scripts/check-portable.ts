@@ -160,7 +160,7 @@ async function checkPortable(archive: string) {
       let token: string | undefined;
       for await (const chunk of server.stdout.iterator({ destroyOnReturn: false })) {
         output += String(chunk);
-        token = /^Token: (\S+)\r?\n/m.exec(output)?.[1];
+        token = /^Pairing code: (\S+)\r?\n/m.exec(output)?.[1];
         if (token) break;
       }
       server.stdout.resume();
