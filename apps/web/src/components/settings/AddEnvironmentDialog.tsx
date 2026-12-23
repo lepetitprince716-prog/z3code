@@ -1,5 +1,5 @@
 import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { parsePairingLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { ConnectionTransientError } from "@t3tools/client-runtime/connection";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import * as Schema from "effect/Schema";
@@ -44,7 +44,7 @@ export interface AddEnvironmentPrefill {
 }
 import { useAtomCommand } from "../../state/use-atom-command";
 
-import { parsePairingUrlFields, parseRemotePairingFields } from "./ConnectionsSettings.logic";
+import { parseRemotePairingFields } from "./ConnectionsSettings.logic";
 import { SettingsFoldedText } from "./SettingsFold";
 import { useWorkstationDirectory } from "./useWorkstationDirectory";
 
@@ -254,13 +254,15 @@ export function AddEnvironmentDialog({
   }, [canPair, directory.ready, restored]);
 
   const handleSavedBackendHostChange = (value: string) => {
-    const parsedPairingUrl = parsePairingUrlFields(value);
-    if (parsedPairingUrl) {
-      setSavedBackendHost(parsedPairingUrl.host);
-      setSavedBackendPairingCode(parsedPairingUrl.pairingCode);
-      return;
-    }
-    setSavedBackendHost(value);
+    const link = parsePairingLink(value);
+    setSavedBackendHost(link?.host ?? value);
+    if (link) setSavedBackendPairingCode(link.pairingCode);
+  };
+  const handleSavedBackendPairingCodeChange = (value: string) => {
+    const link = parsePairingLink(value);
+    setSavedBackendPairingCode(link?.pairingCode ?? value);
+    // An address that was already entered may be the only one this browser reaches.
+    if (link && savedBackendHost.trim() === "") setSavedBackendHost(link.host);
   };
   const canSubmit = canPair && directory.ready && !isAddingSavedBackend;
   const renderRemoteFields = () => (
@@ -286,7 +288,7 @@ export function AddEnvironmentDialog({
           <Input
             ref={pairingCodeInput}
             value={savedBackendPairingCode}
-            onChange={(event) => setSavedBackendPairingCode(event.target.value)}
+            onChange={(event) => handleSavedBackendPairingCodeChange(event.target.value)}
             placeholder={gt`PAIRCODE`}
             disabled={isAddingSavedBackend}
             spellCheck={false}

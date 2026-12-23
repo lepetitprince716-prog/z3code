@@ -207,6 +207,7 @@ describe("resolveInitialServerAuthGateState", () => {
     });
     const testWindow = installTestBrowser("http://localhost/");
     const {
+      isSignedInDespite,
       resolveInitialServerAuthGateState,
       submitServerAuthCredential,
       takePairingTokenFromUrl,
@@ -240,7 +241,8 @@ describe("resolveInitialServerAuthGateState", () => {
       expect(history.location.state).toEqual(pairingHistoryState);
       expect(gateLoads).toHaveLength(1);
       await expect(gateLoads[0]).resolves.toEqual(requiresAuth);
-      const rejected = expect(submitServerAuthCredential(token!)).rejects.toMatchObject({
+      const submitted = submitServerAuthCredential(token!);
+      const rejected = expect(submitted).rejects.toMatchObject({
         _tag: "PrimaryEnvironmentPairingCredentialRejectedError",
         message: "That pairing code did not work. It may be used or expired, so get a new one.",
       });
@@ -248,6 +250,7 @@ describe("resolveInitialServerAuthGateState", () => {
       await expect(resolveInitialServerAuthGateState()).resolves.toEqual(requiresAuth);
       finishExchange.resolve();
       await rejected;
+      await expect(submitted.catch(isSignedInDespite)).resolves.toBe(true);
       await expect(resolveInitialServerAuthGateState()).resolves.toEqual(requiresAuth);
       expect(testApi.calls.browserSession).toEqual([{ credential: "invalid-replacement" }]);
       await expect(fetchSessionState()).resolves.toEqual(existingSession);

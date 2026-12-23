@@ -55,7 +55,7 @@ node apps/server/dist/bin.mjs serve
 
 ## Start a conversation
 
-Leave the terminal running and open the **Pairing URL** it prints in your browser. Treat the link like a password. If it expires, run `z3code pair` in a second terminal.
+Leave the terminal running and open the **Pairing URL** it prints in your browser. Treat the link like a password. It works once. Opened again in a browser that is already paired, it just opens z3code. If it expires, run `z3code pair` in a second terminal.
 
 In this guide, `z3code` means `./z3code` or `.\z3code.cmd` from the extracted folder. For a source build use `node apps/server/dist/bin.mjs` from the repository root.
 
