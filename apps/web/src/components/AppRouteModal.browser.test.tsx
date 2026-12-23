@@ -12,15 +12,22 @@ function CommitOnBlurField({ onCommit }: { onCommit: (next: string) => void }) {
   return <input aria-label="Instructions" {...useCommitOnBlur("", onCommit)} />;
 }
 
+/** As in the app, the window is there for as long as the address is a settings page. */
+function SettingsRoute({ onCommit }: { onCommit: (next: string) => void }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  return pathname.startsWith("/settings") ? (
+    <AppRouteModal label="Settings">
+      <CommitOnBlurField onCommit={onCommit} />
+    </AppRouteModal>
+  ) : null;
+}
+
 describe("AppRouteModal", () => {
   it("gives a changed field back on the first Esc and closes on the second", async () => {
     const onCommit = vi.fn();
-    await using _screen = await render(
-      <AppRouteModal label="Settings">
-        <CommitOnBlurField onCommit={onCommit} />
-      </AppRouteModal>,
-      { router: "/settings/general" },
-    );
+    await using _screen = await render(<SettingsRoute onCommit={onCommit} />, {
+      router: "/settings/general",
+    });
     const settings = page.getByRole("dialog", { name: "Settings" });
 
     await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
@@ -51,15 +58,7 @@ describe("AppRouteModal", () => {
   // regression: #42075. Navigation: Back (mod+[) leaves the Settings route without closing the dialog.
   it("commits a focused field when the route goes back", async () => {
     const onCommit = vi.fn();
-    function SettingsRoute() {
-      const pathname = useLocation({ select: (location) => location.pathname });
-      return pathname.startsWith("/settings") ? (
-        <AppRouteModal label="Settings">
-          <CommitOnBlurField onCommit={onCommit} />
-        </AppRouteModal>
-      ) : null;
-    }
-    await using screen = await render(<SettingsRoute />, { router: "/" });
+    await using screen = await render(<SettingsRoute onCommit={onCommit} />, { router: "/" });
     // The app redirects /settings, and the router skips onBeforeNavigate after a redirect.
     screen.router!.routeTree.update({
       beforeLoad: ({ location }: { location: { pathname: string } }) => {

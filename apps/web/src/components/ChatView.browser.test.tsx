@@ -707,7 +707,7 @@ it("shows the attachment limit when pasting an oversized file", async () => {
     .not.toBeInTheDocument();
 });
 
-it("leaves a deleted thread's link when the environment has no other threads", async () => {
+it("says that a deleted thread's link leads nowhere, and leads home from it", async () => {
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
   using _environment = installFakeEnvironment([deleted]);
   __setClientSettingsForTests({
@@ -730,6 +730,9 @@ it("leaves a deleted thread's link when the environment has no other threads", a
     router: false,
   });
 
+  await expect.element(page.getByRole("heading", { name: "Thread not found" })).toBeVisible();
+  expect(router.history.location.pathname).toBe(deletedPath);
+  await page.getByRole("link", { name: "Go home" }).click();
   expect(await leftDeletedThread).toBe("/");
 });
 

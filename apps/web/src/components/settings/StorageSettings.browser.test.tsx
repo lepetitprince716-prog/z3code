@@ -192,6 +192,8 @@ it.each([
 it("discards an unsaved edit to a saved retention age on Escape without closing Settings", async () => {
   setup();
   withSavedAge(30);
+  // Wide enough for Settings to be a window that closes by itself; a phone leaves the page instead.
+  await page.viewport(1280, 900);
   await using _screen = await render(
     <RegistryProvider>
       <AppRouteModal label="Settings">

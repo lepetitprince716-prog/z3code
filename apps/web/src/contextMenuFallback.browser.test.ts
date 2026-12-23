@@ -136,7 +136,7 @@ it("names what it acts on over every level on a phone, and not beside the row wi
   await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(width, height) };
   using _fixture = setup();
   const title = "Stop sessions from dropping after an hour, whatever the number of open tabs is";
-  const heading = page.getByText(title, { exact: true });
+  const heading = page.getByRole("menu", { name: title }).getByText(title, { exact: true });
   await page.viewport(1280, 844);
   void showContextMenuFallback(items, { x: 80, y: 80 }, "mouse", title);
   await expect.element(page.getByRole("menuitem", { name: "Copy" })).toBeVisible();
@@ -149,8 +149,9 @@ it("names what it acts on over every level on a phone, and not beside the row wi
   // One line, however long the title.
   expect(heading.element().getBoundingClientRect().height).toBeLessThan(40);
   await page.getByRole("menuitem", { name: "Copy" }).click();
-  await expect.element(page.getByRole("menuitem", { name: "Branch" })).toBeVisible();
-  await expect.element(heading).toBeVisible();
+  const submenu = page.getByRole("menu", { name: "Copy" });
+  await expect.element(submenu.getByRole("menuitem", { name: "Branch" })).toBeVisible();
+  await expect.element(submenu.getByText(title, { exact: true })).toBeVisible();
 });
 
 it("takes the tap beside it on a phone", async () => {
