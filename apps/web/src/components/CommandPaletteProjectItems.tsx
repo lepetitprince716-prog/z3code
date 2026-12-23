@@ -85,6 +85,11 @@ export function buildProjectSearchItems(input: ProjectItemsInput, resolve: Messa
   });
 }
 
+const NEW_THREAD_IN_PREFIX = "new-thread-in";
+
+export const newThreadInValue = (project: Pick<CommandPaletteProject, "environmentId" | "id">) =>
+  `${NEW_THREAD_IN_PREFIX}:${project.environmentId}:${project.id}`;
+
 /** Projects as targets of the "New thread in…" submenu. */
 export function buildNewThreadInProjectItems(
   input: ProjectItemsInput & { readonly currentProjectKey: string | null },
@@ -92,7 +97,7 @@ export function buildNewThreadInProjectItems(
 ) {
   return buildProjectActionItems({
     projects: input.projects,
-    valuePrefix: "new-thread-in",
+    valuePrefix: NEW_THREAD_IN_PREFIX,
     searchTerms: (project) => {
       const group = input.projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
       const location = input.locationByEnvironmentId.get(project.environmentId);
@@ -109,6 +114,7 @@ export function buildNewThreadInProjectItems(
         ? resolve(msg({ context: "this project is the current one" })`Current`)
         : projectPlace(input, project),
     icon: projectFaviconIcon(input),
+    rootTitle: (project) => resolve(msg`New thread in ${{ project: project.displayName }}`),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
   });

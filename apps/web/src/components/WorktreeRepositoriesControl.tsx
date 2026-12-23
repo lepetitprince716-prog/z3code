@@ -98,14 +98,14 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
       <MenuTrigger
         render={<ComposerControl size="strip" />}
         className={cn(
-          "min-w-0 flex-initial justify-start",
+          "min-w-0 shrink-999 justify-start",
           selection.needsChoice && "text-warning-foreground",
         )}
         aria-label={gt`Repositories in the new worktree: ${{ selection: selection.label }}`}
         data-composer-context-control
       >
         <FolderGitIcon aria-hidden />
-        <ComposerContextLabel>{selection.label}</ComposerContextLabel>
+        <ComposerContextLabel kind="branch">{selection.label}</ComposerContextLabel>
       </MenuTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
         {filterable ? (

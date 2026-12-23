@@ -182,6 +182,7 @@ import {
 import {
   buildNewThreadInProjectItems,
   buildProjectSearchItems,
+  newThreadInValue,
 } from "./CommandPaletteProjectItems";
 import { CommandPaletteSubmitButton, NewProjectSummary } from "./CommandPaletteAddProject";
 import { useCommandPaletteThreadActions } from "./CommandPaletteThreadActions";
@@ -1227,12 +1228,13 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (projects.length > 0) {
-    const activeProjectTitle =
-      projectPickerEntries.find((entry) => entry.isPreferred)?.group.displayName ??
-      currentProject?.title ??
-      null;
+    const activeEntry = projectPickerEntries.find((entry) => entry.isPreferred);
+    const activeProjectTitle = activeEntry?.group.displayName ?? currentProject?.title ?? null;
+    // Rows of their own in the root list, so a root search doesn't find them here again.
+    const rootValues = [NEW_THREAD_NO_PROJECT_VALUE];
 
     if (activeProjectTitle && !currentProject?.isScratch) {
+      if (activeEntry) rootValues.push(newThreadInValue(activeEntry.targetProject));
       startItems.push({
         kind: "action",
         value: "action:new-thread",
@@ -1261,8 +1263,7 @@ function OpenCommandPaletteDialog(props: {
         {
           value: NEW_THREAD_IN_GROUP,
           label: gt`New thread in`,
-          // What a root search finds. "New thread without a project" is a root item of its own.
-          items: projectThreadItems.filter((item) => item.value !== NEW_THREAD_NO_PROJECT_VALUE),
+          items: projectThreadItems.filter((item) => !rootValues.includes(item.value)),
         },
       ],
     });
@@ -1605,7 +1606,11 @@ function OpenCommandPaletteDialog(props: {
         ? {
             allOptions: {
               rootGroups,
-              nestedItems: buildNestedSearchItems([...startItems, ...actionItems], deferredQuery),
+              nestedItems: buildNestedSearchItems(
+                [...startItems, ...actionItems],
+                deferredQuery,
+                messages,
+              ),
             },
           }
         : {}),

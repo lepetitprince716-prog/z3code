@@ -83,7 +83,7 @@ export function ComposerContextPermissions(props: {
         }
       >
         <Icon aria-hidden="true" />
-        <ComposerContextLabel>{label}</ComposerContextLabel>
+        <ComposerContextLabel kind="permissions">{label}</ComposerContextLabel>
       </SharedTooltipTrigger>
       <MenuPopup align="end" {...composerMenuProps}>
         <RuntimeModeLimitsTargetContext value={limitsFor}>

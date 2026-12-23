@@ -269,7 +269,7 @@ export function DraftHeroHeadline({
                   // A combobox takes no name from its content.
                   aria-label={pickedProjectName}
                   className={cn(
-                    "pointer-events-auto inline-flex max-w-full cursor-pointer items-center gap-1 rounded-lg px-1 align-bottom outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent",
+                    "pointer-events-auto inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-lg px-1 align-bottom outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-accent",
                     // Inside the sentence the hover box reaches into the spaces around the name.
                     !isScratchDraft && "-mx-1",
                   )}
@@ -363,6 +363,8 @@ export function DraftHeroHeadline({
   );
   const [beforeProject = "", afterProject = ""] =
     gt`What should we build in ${{ project: PROJECT_SLOT }}?`.split(PROJECT_SLOT);
+  // A long name fills its line; the mark after it would then stand alone on the next one.
+  const closingMark = /^\p{P}+/u.exec(afterProject)?.[0] ?? "";
 
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-center gap-2 px-4">
@@ -372,8 +374,11 @@ export function DraftHeroHeadline({
         ) : hasResolvedProject ? (
           <>
             {beforeProject}
-            {projectSelector}
-            {afterProject}
+            <span className="inline-flex max-w-full align-bottom">
+              {projectSelector}
+              {closingMark}
+            </span>
+            {afterProject.slice(closingMark.length)}
           </>
         ) : canChooseProject ? (
           <T>

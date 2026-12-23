@@ -922,6 +922,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               toggleSubProviderSection(modelKey);
               return;
             }
+            // A tap sends no mousemove, so the highlight would stay on the model picked before.
+            if (details.event.target instanceof Element) {
+              details.event.target
+                .closest("[data-slot=combobox-item]")
+                ?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+            }
             const model = parseModelPickerModelKey(modelKey);
             if (model) {
               handleModelSelect(
