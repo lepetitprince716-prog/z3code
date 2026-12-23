@@ -12,6 +12,7 @@ import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button, InlineButton } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineWorkEntry } from "./timelineRowContext";
 import { DisclosureChevron, WorkLogRow } from "./WorkLog";
@@ -180,7 +181,7 @@ function FailureExplanation({
         !expanded && "line-clamp-2",
       )}
     >
-      {text}
+      <CodeMarks text={text} />
     </p>
   );
 }

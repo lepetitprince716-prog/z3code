@@ -412,8 +412,11 @@ describe("EnvironmentProviderSettings provider page", () => {
       "Codex CLI is not signed in. Run `codex login` with CODEX_HOME set to '/path/to/work'.";
     await setProviders([{ ...signedOut(), message }]);
     await using _screen = await render(panel({ targetInstanceId: codexId }));
-    await expect.element(page.getByText(/with CODEX_HOME set to/)).toBeVisible();
-    await expect.element(page.getByText("codex login", { exact: true })).not.toBeInTheDocument();
+    const instructions = page.getByText(/with CODEX_HOME set to/);
+    await expect.element(instructions).toBeVisible();
+    // The command is code inside that sentence, and the bare one is not offered beside it.
+    await expect.element(instructions.getByRole("code")).toHaveTextContent("codex login");
+    expect(page.getByText("codex login", { exact: true }).elements()).toHaveLength(1);
   });
 
   it("says why nothing on the page can be changed", async () => {

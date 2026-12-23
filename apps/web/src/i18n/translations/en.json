@@ -9281,6 +9281,11 @@
   "6d2537bcb225589c": "Conversations",
   "957fc88aefc8dcb4": "Program",
   "746f47c3588e9f3a": "Unknown provider",
+  "14a9321e004132cb": [
+    "This version of z3code does not support ",
+    ["driver"],
+    ". Its settings are kept."
+  ],
   "90078c14e75a9abf": "Reset to defaults",
   "8692642720160391": ["Reset ", ["provider"], " provider settings to default"],
   "6e5a735c2efb8090": "Remove this provider",
@@ -9288,19 +9293,6 @@
   "68a76cecbc1e0b6d": "Add variable",
   "e141c49816ed7a1f": "Overridden for this project",
   "59f74e15abc8177e": "Name",
-  "56fc867300af6998": [
-    "This version of z3code does not support",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ". Its settings are kept."
-  ],
   "a218f42bb001e8f8": "Reset…",
   "b531135a943ee1fa": "Remove…",
   "7a011c17a2c1423b": "Fast mode",
