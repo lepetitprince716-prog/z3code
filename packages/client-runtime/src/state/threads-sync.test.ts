@@ -307,7 +307,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       historyController.loadEarlier(TARGET.environmentId, THREAD_ID, undefined, anchorId),
     loadEarlier: (
       throughEntryId?: string,
-      range?: { readonly detach?: boolean; readonly gapSeamItemId?: string },
+      range?: ThreadHistoryController.ThreadHistoryRangeRequest,
     ) =>
       historyController.loadEarlier(
         TARGET.environmentId,
@@ -1113,6 +1113,40 @@ describe("EnvironmentThreads", () => {
         ).toEqual([1, 2, 3]);
         expect(state.history.historyCursor).toBe("older");
         expect(requests).toEqual(["first", "second", "second"]);
+      }),
+    );
+
+    it.effect("jumps to a step in the deferred work of a known run", () =>
+      Effect.gen(function* () {
+        const runId = RunId.make("run-steps");
+        const anchor = {
+          ...command("anchor", "completed", 0, 1),
+          runId,
+          deferredWork: { cursor: "work", itemCount: 2, lastOrdinal: 3 },
+        };
+        const harness = yield* makeHarness({
+          cached: cachedItem(anchor),
+          cachedHistory: { historyCursor: "older", hasMoreHistory: true },
+          historyHttpClient: HttpClient.make((request, url) => {
+            expect(url.searchParams.get("cursor")).toBe("work");
+            return Effect.succeed(
+              historyPage(
+                request,
+                [2, 3].map((ordinal) =>
+                  localRow({ ...command(`step-${ordinal}`, "completed", 0, ordinal), runId }, 0),
+                ),
+                null,
+              ),
+            );
+          }),
+        });
+        expect(yield* harness.loadEarlier("step-2", { runId })).toEqual({ _tag: "loaded" });
+        const { data } = yield* SubscriptionRef.get(harness.threadState);
+        expect(Option.getOrThrow(data).visibleTurnItems.map((row) => row.sourceItemId)).toEqual([
+          "anchor",
+          "step-2",
+          "step-3",
+        ]);
       }),
     );
 

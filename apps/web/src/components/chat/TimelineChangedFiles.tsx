@@ -1,12 +1,14 @@
-import { repositoryFilePath, turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
+import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { repositoryFilePath } from "@t3tools/shared/path";
 import { T, Var, useGT } from "gt-react";
 import { use, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
 import type { TurnDiffSummary } from "../../types";
-import { TimelineRowCtx } from "./timelineRowContext";
+import { findRevealRef } from "./markdownFindContext";
+import { TimelineFindStepsCtx, TimelineRowCtx } from "./timelineRowContext";
 import { DisclosureChevron, timelineCardClassName } from "./WorkLog";
 
 const COLLAPSED_FILE_COUNT = 5;
@@ -37,12 +39,17 @@ export function TimelineChangedFiles({
   ];
   // One hidden file would take the row that says so.
   const folds = files.length > COLLAPSED_FILE_COUNT + 1;
-  const shown = folds && !expanded ? files.slice(0, COLLAPSED_FILE_COUNT) : files;
+  const shownCount = folds && !expanded ? COLLAPSED_FILE_COUNT : files.length;
+  const finding = use(TimelineFindStepsCtx) !== null;
+  const expand = (next: boolean) => {
+    if (next) workGroupViewState.expandedEntries.add(expandedKey);
+    else workGroupViewState.expandedEntries.delete(expandedKey);
+    setExpanded(next);
+  };
+  const revealRef = findRevealRef(() => expand(true));
   const toggle = () => {
     onToggleWorkEntry(rowId);
-    if (expanded) workGroupViewState.expandedEntries.delete(expandedKey);
-    else workGroupViewState.expandedEntries.add(expandedKey);
-    setExpanded(!expanded);
+    expand(!expanded);
   };
   return (
     <section
@@ -60,11 +67,16 @@ export function TimelineChangedFiles({
         </p>
         <LineCounts additions={totals.additions} deletions={totals.deletions} />
         <ul className="col-span-3 grid mt-1 grid-cols-subgrid">
-          {shown.map(({ path, additions, deletions }) => {
+          {(finding ? files : files.slice(0, shownCount)).map((file, index) => {
+            const { path, additions, deletions } = file;
+            const hidden = index >= shownCount;
             const slash = path.lastIndexOf("/");
             const row = (
               <>
-                <span className="flex min-w-0 items-baseline gap-2">
+                <span
+                  data-thread-find-text={finding ? "" : undefined}
+                  className="flex min-w-0 items-baseline gap-2"
+                >
                   <span className="max-w-full shrink-0 truncate text-muted-foreground">
                     {path.slice(slash + 1)}
                   </span>{" "}
@@ -78,7 +90,12 @@ export function TimelineChangedFiles({
               </>
             );
             return (
-              <li key={path} className="col-span-3 grid grid-cols-subgrid">
+              <li
+                key={path}
+                ref={hidden ? revealRef : undefined}
+                hidden={hidden}
+                className="col-span-3 grid grid-cols-subgrid"
+              >
                 {threadRef ? (
                   <button
                     type="button"

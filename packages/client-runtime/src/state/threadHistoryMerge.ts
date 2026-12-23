@@ -1,4 +1,5 @@
 import type {
+  OrchestrationV2Checkpoint,
   OrchestrationV2ConversationMessage,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2Subagent,
@@ -283,15 +284,30 @@ export function mergeOlderHistoryIntoProjection(
   };
 }
 
-/** Adds the records of older subagents; a record already held is newer and stays. */
+/** Puts older records first; a record already held is newer and stays. */
+function withOlderRecords<T extends { readonly id: string }>(
+  records: ReadonlyArray<T>,
+  older: ReadonlyArray<T> | undefined,
+): ReadonlyArray<T> {
+  const held = new Set(records.map((record) => record.id));
+  const added = older?.filter((record) => !held.has(record.id)) ?? [];
+  return added.length === 0 ? records : [...added, ...records];
+}
+
 export function mergeOlderSubagentsIntoProjection(
   projection: OrchestrationV2ThreadProjection,
   olderSubagents: ReadonlyArray<OrchestrationV2Subagent> | undefined,
 ): OrchestrationV2ThreadProjection {
-  const held = new Set(projection.subagents.map((agent) => agent.id));
-  const added = olderSubagents?.filter((agent) => !held.has(agent.id)) ?? [];
-  if (added.length === 0) return projection;
-  return { ...projection, subagents: [...added, ...projection.subagents] };
+  const subagents = withOlderRecords(projection.subagents, olderSubagents);
+  return subagents === projection.subagents ? projection : { ...projection, subagents };
+}
+
+export function mergeOlderCheckpointsIntoProjection(
+  projection: OrchestrationV2ThreadProjection,
+  olderCheckpoints: ReadonlyArray<OrchestrationV2Checkpoint> | undefined,
+): OrchestrationV2ThreadProjection {
+  const checkpoints = withOlderRecords(projection.checkpoints, olderCheckpoints);
+  return checkpoints === projection.checkpoints ? projection : { ...projection, checkpoints };
 }
 
 function messageFromHistoryTurnItem(

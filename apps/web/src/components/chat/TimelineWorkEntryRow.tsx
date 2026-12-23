@@ -48,7 +48,11 @@ import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuerySelector } from "../../state/query";
 import { useTurnItemDetail } from "../../state/queries";
-import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
+import {
+  workEntryDisplayLabel,
+  workEntryFindText,
+  workEntryReadOutput,
+} from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { toolPanelClassName } from "./FileToolResult";
@@ -58,6 +62,7 @@ import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
+  TimelineFindStepsCtx,
   WorkGroupViewCtx,
   type TimelineRow,
   type TimelineWorkEntry,
@@ -453,7 +458,10 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     measure();
     return observeResize(label, measure);
   }, [labelOnly, expanded, previewText]);
-  const wrapLabel = expanded && labelOnly;
+  const findSteps = use(TimelineFindStepsCtx);
+  const findText = findSteps === null ? null : workEntryFindText(workEntry, workspaceRoot);
+  // Find can be at a part of the label that one line cuts off.
+  const wrapLabel = (expanded && labelOnly) || findSteps?.activeStepId === workEntry.id;
   if (item?.type === "error" && item.status === "failed") {
     return (
       <TimelineFailureRow
@@ -645,7 +653,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               ) : threadLabel ? (
                 <ThreadReadLabel label={threadLabel} linked={ctx.threadRef !== null} />
               ) : (
-                previewText
+                <MarkedLabel text={previewText} findText={findText} />
               )}
             </span>
             {answerPreview ? (
@@ -754,6 +762,18 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         </WorkLogDetails>
       ) : null}
     </WorkLogRow>
+  );
+}
+
+function MarkedLabel({ text, findText }: { text: string; findText: string | null }) {
+  const start = findText === null ? -1 : text.indexOf(findText);
+  if (findText === null || start < 0) return text;
+  return (
+    <>
+      {text.slice(0, start)}
+      <span data-thread-find-text>{findText}</span>
+      {text.slice(start + findText.length)}
+    </>
   );
 }
 

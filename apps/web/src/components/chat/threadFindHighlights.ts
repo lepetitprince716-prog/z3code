@@ -11,6 +11,7 @@ const THREAD_FIND_TEXT_SELECTOR = "[data-thread-find-text]";
 const THREAD_FIND_IGNORE_SELECTOR = "[data-thread-find-ignore]";
 
 interface ThreadFindRange {
+  /** The timeline row, or the step inside a group's row. */
   readonly rowId: string;
   readonly occurrence: number;
   readonly range: Range;
@@ -148,7 +149,8 @@ export function collectThreadFindRanges(container: HTMLElement, query: string): 
 
   for (const scope of container.querySelectorAll(THREAD_FIND_TEXT_SELECTOR)) {
     if (scope.parentElement?.closest(THREAD_FIND_TEXT_SELECTOR)) continue;
-    const rowId = scope.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id");
+    const row = scope.closest<HTMLElement>("[data-work-entry-id], [data-timeline-row-id]");
+    const rowId = row?.dataset.workEntryId ?? row?.dataset.timelineRowId;
     if (!rowId) continue;
     for (const run of collectFindRuns(scope)) {
       const lengths: number[] = [];
@@ -285,6 +287,7 @@ export function useThreadFindHighlights(input: {
         "hidden",
         "data-thread-find-fold",
         "data-timeline-row-id",
+        "data-work-entry-id",
         "data-thread-find-text",
         "data-thread-find-ignore",
       ],

@@ -54,7 +54,7 @@ Remap **Your turn: Toggle** in **Settings → Keybindings**. The approval keys f
 
 ## Find
 
-- **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
+- **Current thread** (`chat.find`, default `mod+f` outside terminals): Searches all messages and plans in the thread, the commands and file names shown in its steps, and the changed files listed under its answers (requires an up-to-date server). A match inside a folded turn, group or list opens it. Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
 
 ## Edit the configuration file
 

@@ -4,6 +4,7 @@ import type {
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
+import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 
 export type ThreadFindStart = NonNullable<OrchestrationV2SearchThreadInput["start"]>;
 export type ThreadFindPositionReader = (query: string) => ThreadFindStart | undefined;
@@ -17,6 +18,7 @@ export function buildThreadFindInput({
   skills,
   serverSkills,
   providerInstanceId,
+  toolCallVisibility,
 }: {
   readonly threadId: ThreadId;
   readonly query: string;
@@ -29,6 +31,7 @@ export function buildThreadFindInput({
   }[];
   readonly serverSkills: boolean;
   readonly providerInstanceId?: ProviderInstanceId | null | undefined;
+  readonly toolCallVisibility?: ToolCallVisibility | undefined;
 }): OrchestrationV2SearchThreadInput {
   return {
     threadId,
@@ -36,6 +39,7 @@ export function buildThreadFindInput({
     theme,
     ...(start ? { start } : {}),
     ...(offset !== 0 ? { offset } : {}),
+    ...(toolCallVisibility === undefined ? {} : { toolCallVisibility }),
     ...(serverSkills
       ? providerInstanceId
         ? { providerInstanceId }

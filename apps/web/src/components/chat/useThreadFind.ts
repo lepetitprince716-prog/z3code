@@ -4,9 +4,11 @@ import type {
   ProviderInstanceId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { orchestrationEnvironment } from "~/state/orchestration";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useThreadProjection } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
@@ -35,6 +37,7 @@ export function useThreadFind({
   enabled,
   progressive = false,
   serverSkills = false,
+  findSteps = false,
   providerInstanceId = null,
   skills = EMPTY_SKILLS,
 }: {
@@ -42,6 +45,8 @@ export function useThreadFind({
   enabled: boolean;
   progressive?: boolean;
   serverSkills?: boolean;
+  /** Whether the server also searches steps and changed files. */
+  findSteps?: boolean;
   providerInstanceId?: ProviderInstanceId | null;
   skills?: readonly InlineSkill[];
 }) {
@@ -60,6 +65,7 @@ export function useThreadFind({
   const stored = useThreadFindStore();
   const state = isOpen ? stored : CLOSED_THREAD_FIND;
   const theme = useRenderedAppearance();
+  const toolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
   const requestId =
     state.localSelection && state.localSelection.theme !== theme
       ? state.navigationId
@@ -80,6 +86,7 @@ export function useThreadFind({
     providerInstanceId,
     progressive,
     theme,
+    findSteps ? toolCallVisibility : undefined,
   );
   const status: "loading" | "error" | null = remote.error
     ? "error"
@@ -106,6 +113,7 @@ export function useThreadFind({
     findOpen: isOpen,
     findExpanded,
     findQuery,
+    findSteps,
     activeFindMatch:
       entryId !== undefined && occurrence !== undefined
         ? { entryId, runId: runId ?? null, occurrence }
@@ -271,6 +279,7 @@ export interface TimelineFields {
   readonly findOpen: boolean;
   readonly findExpanded: boolean;
   readonly findQuery: string;
+  readonly findSteps: boolean;
   readonly activeFindMatch: ThreadFindMatch | null;
   readonly findNavigationId: number;
 }
@@ -282,6 +291,7 @@ function sameTimeline(a: TimelineFields, b: TimelineFields) {
     a.findOpen === b.findOpen &&
     a.findExpanded === b.findExpanded &&
     a.findQuery === b.findQuery &&
+    a.findSteps === b.findSteps &&
     a.findNavigationId === b.findNavigationId &&
     (aMatch === null || bMatch === null
       ? aMatch === bMatch
@@ -317,6 +327,7 @@ function useServerResults(
   providerInstanceId: ProviderInstanceId | null,
   progressive: boolean,
   theme: ThemeAppearance,
+  toolCallVisibility: ToolCallVisibility | undefined,
 ) {
   const skillLabels = serverSkills
     ? null
@@ -338,6 +349,7 @@ function useServerResults(
             skills: skillLabels ?? EMPTY_SKILLS,
             serverSkills,
             providerInstanceId,
+            toolCallVisibility,
           }),
         }
       : null;
@@ -359,6 +371,7 @@ function useServerResults(
         normalizedQuery,
         serverSkills ? providerInstanceId : skillLabels,
         theme,
+        toolCallVisibility,
       ])
     : null;
   const [previous, setPrevious] = useState({

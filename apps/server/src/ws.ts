@@ -2017,6 +2017,7 @@ export const layerWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession,
           threadFind: true,
           threadFindProgressive: true,
           threadFindServerSkills: true,
+          threadFindSteps: true,
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),

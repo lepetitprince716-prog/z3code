@@ -27,7 +27,7 @@ import {
 } from "@t3tools/shared/toolOutput";
 
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
-const MAX_WIRE_CHECKPOINT_FILES = 200;
+export const MAX_WIRE_CHECKPOINT_FILES = 200;
 const MAX_DETAIL_STRING_BYTES = 32_768;
 const MAX_DYNAMIC_VALUE_BYTES = 16_384;
 const MAX_ON_DEMAND_BYTES = 256 * 1024;
@@ -442,7 +442,7 @@ function capCheckpointFiles<T extends CheckpointFiles>(value: T): T {
 
 // Older servers interpret every runless checkpoint as ordinal zero. Only advertise a
 // positive baseline to clients when this server honors its conversation boundary.
-function projectRewindCheckpoint(checkpoint: OrchestrationV2Checkpoint) {
+export function projectRewindCheckpoint(checkpoint: OrchestrationV2Checkpoint) {
   const capped = capCheckpointFiles(checkpoint);
   return isIntermediateCheckpointBaseline(capped) && !capped.conversationOnly
     ? { ...capped, conversationOnly: true as const }

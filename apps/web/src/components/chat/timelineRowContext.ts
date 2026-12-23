@@ -93,6 +93,11 @@ export interface TimelineRowActivityState {
 
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);
 
+/** Set while find reads steps and changed files, with the step it is at. */
+export const TimelineFindStepsCtx = createContext<{
+  readonly activeStepId: string | undefined;
+} | null>(null);
+
 export const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(null!);
 
 export interface WorkGroupViewState {

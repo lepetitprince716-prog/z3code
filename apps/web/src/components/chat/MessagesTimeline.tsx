@@ -97,6 +97,7 @@ import {
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
+  workRowGroupId,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
@@ -111,7 +112,7 @@ import { TimelineEvent } from "./TimelineEvent";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
-import { ThreadFindBarSpace } from "./ThreadFindBar";
+import { THREAD_FIND_BAR_SPACE_CONTENT_STYLE, ThreadFindBarSpace } from "./ThreadFindBar";
 import { TurnFoldMotion } from "./TurnFoldMotion";
 import {
   type TimelineRowSharedState,
@@ -119,6 +120,7 @@ import {
   type TimelineRowActivityState,
   TimelineRowCtx,
   TimelineRowActivityCtx,
+  TimelineFindStepsCtx,
   type WorkGroupViewState,
   type TimelineRow,
 } from "./timelineRowContext";
@@ -357,6 +359,8 @@ interface MessagesTimelineProps {
   historyControls?: MessagesTimelineHistoryControls | undefined;
   findExpanded?: boolean;
   findQuery?: string;
+  /** Whether the matches include steps and changed files. */
+  findSteps?: boolean;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
 }
@@ -405,6 +409,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   findOpen = false,
   findExpanded = false,
   findQuery = "",
+  findSteps = false,
   activeFindMatch = null,
   findNavigationId = 0,
   latestRun,
@@ -683,9 +688,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
       ? paintedExpandedRunIds
       : new Set(paintedExpandedRunIds).add(activeFindRunId);
 
-  const activeFindAttemptId = activeFindMatch
-    ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)?.attempt?.id
+  const activeFindEntry = activeFindMatch
+    ? timelineEntries.find((entry) => entry.id === activeFindMatch.entryId)
     : undefined;
+  const activeFindStepId = activeFindEntry?.kind === "work" ? activeFindEntry.id : undefined;
+  const activeFindAttemptId = activeFindEntry?.attempt?.id;
   const [expandedFindAttemptId, setExpandedFindAttemptId] = useState<RunAttemptId | undefined>();
   if (expandedFindAttemptId !== activeFindAttemptId) {
     setExpandedFindAttemptId(activeFindAttemptId);
@@ -722,6 +729,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     worktreeSetup,
     toolCallVisibility,
     revealedMessageId,
+    revealedStepId: activeFindStepId,
   });
   const settledTurns = settleWatchedTurns(
     identityChanged ? EMPTY_RUN_IDS : watchedRunIds,
@@ -736,6 +744,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
   }
   const rows = useStableRows(projection.rows, listIdentityKey);
+  const activeFindStepRow =
+    activeFindStepId === undefined
+      ? undefined
+      : rows.find(
+          (row): row is Extract<MessagesTimelineRow, { kind: "work" }> =>
+            row.kind === "work" &&
+            row.groupedEntries.some((entry) => entry.id === activeFindStepId),
+        );
+  const activeFindGroupId = activeFindStepRow && workRowGroupId(activeFindStepRow);
+  const [expandedFindGroupId, setExpandedFindGroupId] = useState<string | undefined>();
+  if (expandedFindGroupId !== activeFindGroupId) {
+    setExpandedFindGroupId(activeFindGroupId);
+    if (activeFindGroupId) {
+      setExpandedWorkGroupIds((previous) =>
+        previous.has(activeFindGroupId) ? previous : new Set(previous).add(activeFindGroupId),
+      );
+    }
+  }
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
   const restoredRow =
@@ -1268,6 +1294,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onOpenWorktreeSetupTerminal: onOpenWorktreeSetupTerminal ?? null,
     workGroupViewState,
   };
+  const findStepsState = findActive && findSteps ? { activeStepId: activeFindStepId } : null;
   const compactionAwaitingRow =
     isCompacting &&
     !rows.some(
@@ -1444,6 +1471,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runlessWorkActive,
     toolCallVisibility,
     rows,
+    findSteps,
     contentInsetEndAdjustment,
   });
 
@@ -1454,11 +1482,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
           .flatMap((entry) => {
             if (entry.kind !== "work") return [];
             const deferredWork = entry.entry.projectedItem?.item.deferredWork;
-            if (deferredWork?.deferredTurn !== true) return [];
-            if (activeFindMatch.runId !== null && entry.entry.runId !== activeFindMatch.runId) {
-              return [];
-            }
-            return [deferredWork.cursor];
+            if (deferredWork === undefined) return [];
+            const mayHoldMatch =
+              activeFindMatch.runId === null
+                ? deferredWork.deferredTurn === true
+                : entry.entry.runId === activeFindMatch.runId;
+            return mayHoldMatch ? [deferredWork.cursor] : [];
           })
           .join("\n") || null;
 
@@ -1473,7 +1502,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     query: normalizedFindQuery,
     match: activeFindMatch,
     navigationId: findNavigationId,
-    rowIndex: activeFindMatch ? rows.findIndex((row) => row.id === activeFindMatch.entryId) : -1,
+    rowIndex: activeFindMatch
+      ? rows.findIndex((row) => row === activeFindStepRow || row.id === activeFindMatch.entryId)
+      : -1,
     listRef,
     contentInsetEndAdjustment,
   });
@@ -1586,100 +1617,108 @@ const ConversationTimeline = memo(function ConversationTimeline({
     <TooltipProvider>
       {activityAnnouncer}
       <MarkdownFindContext value={findActive}>
-        <TimelineRowActivityCtx value={activityState}>
-          <TooltipScrollDismissArea
-            ref={attachTimelineViewportElement}
-            className="relative h-full min-h-0"
-            data-assistant-citation-viewport="true"
-            // Scopes the find ::highlight rules in index.css to a timeline that is searching.
-            data-thread-find-highlights={findActive ? "" : undefined}
-          >
-            {(onCiteAssistantText || onAskAssistantTextInSideChat) && citationThreadRef ? (
-              <AssistantSelectionToolbar
-                viewport={timelineViewportElement}
-                threadRef={citationThreadRef}
-                {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
-                {...(onAskAssistantTextInSideChat
-                  ? { onAskInSideChat: onAskAssistantTextInSideChat }
+        <TimelineFindStepsCtx value={findStepsState}>
+          <TimelineRowActivityCtx value={activityState}>
+            <TooltipScrollDismissArea
+              ref={attachTimelineViewportElement}
+              className="relative h-full min-h-0"
+              data-assistant-citation-viewport="true"
+              // Scopes the find ::highlight rules in index.css to a timeline that is searching.
+              data-thread-find-highlights={findActive ? "" : undefined}
+            >
+              {(onCiteAssistantText || onAskAssistantTextInSideChat) && citationThreadRef ? (
+                <AssistantSelectionToolbar
+                  viewport={timelineViewportElement}
+                  threadRef={citationThreadRef}
+                  {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
+                  {...(onAskAssistantTextInSideChat
+                    ? { onAskInSideChat: onAskAssistantTextInSideChat }
+                    : {})}
+                />
+              ) : null}
+              <LegendList<MessagesTimelineRow>
+                ref={setTimelineList}
+                data={rows}
+                extraData={listExtraData}
+                keyExtractor={keyExtractor}
+                getItemType={getItemType}
+                renderItem={renderItem}
+                estimatedItemSize={90}
+                initialScrollAtEnd={
+                  !findActive && citationRequest === null && rememberedPosition?.atEnd !== false
+                }
+                // Legend needs a data refresh to mount new pins without a scroll event.
+                dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
+                {...(alwaysRender ? { alwaysRender } : {})}
+                onLoad={handleListLoad}
+                {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
+                contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
+                maintainScrollAtEnd={
+                  citationPositioning ||
+                  (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
+                  anchoredEndSpace ||
+                  !liveFollowEnabled
+                    ? false
+                    : isWorking &&
+                        !syncing &&
+                        !prefersReducedMotion &&
+                        settlingListIdentity === null
+                      ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
+                      : TIMELINE_MAINTAIN_SCROLL_AT_END
+                }
+                // A restore owns the scroll position until it lands. Anchoring would
+                // move it for the previous thread's header as the list swaps threads.
+                maintainVisibleContentPosition={
+                  findActive || citationPositioning || restoringThreadPosition
+                    ? false
+                    : maintainVisibleContentPosition
+                }
+                maintainScrollAtEndThreshold={1}
+                onScroll={handleScroll}
+                onItemSizeChanged={scheduleMinimapRefresh}
+                onMetricsChange={handleListMetricsChange}
+                // Keyboard scrolling only moves the focused element; F6 and clicks land here.
+                tabIndex={-1}
+                data-workspace-focus-default
+                // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
+                showsHorizontalScrollIndicator={false}
+                className={cn(
+                  "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
+                  topFadeEnabled && "topbar-scroll-fade",
+                )}
+                {...(findActive
+                  ? { contentContainerStyle: THREAD_FIND_BAR_SPACE_CONTENT_STYLE }
                   : {})}
+                ListHeaderComponent={listHeader}
+                ListFooterComponent={timelineListFooter}
+                ListFooterComponentStyle={TIMELINE_LIST_FOOTER_STYLE}
               />
-            ) : null}
-            <LegendList<MessagesTimelineRow>
-              ref={setTimelineList}
-              data={rows}
-              extraData={listExtraData}
-              keyExtractor={keyExtractor}
-              getItemType={getItemType}
-              renderItem={renderItem}
-              estimatedItemSize={90}
-              initialScrollAtEnd={
-                !findActive && citationRequest === null && rememberedPosition?.atEnd !== false
-              }
-              // Legend needs a data refresh to mount new pins without a scroll event.
-              dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
-              {...(alwaysRender ? { alwaysRender } : {})}
-              onLoad={handleListLoad}
-              {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
-              contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-              maintainScrollAtEnd={
-                citationPositioning ||
-                (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
-                anchoredEndSpace ||
-                !liveFollowEnabled
-                  ? false
-                  : isWorking && !syncing && !prefersReducedMotion && settlingListIdentity === null
-                    ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
-                    : TIMELINE_MAINTAIN_SCROLL_AT_END
-              }
-              // A restore owns the scroll position until it lands. Anchoring would
-              // move it for the previous thread's header as the list swaps threads.
-              maintainVisibleContentPosition={
-                findActive || citationPositioning || restoringThreadPosition
-                  ? false
-                  : maintainVisibleContentPosition
-              }
-              maintainScrollAtEndThreshold={1}
-              onScroll={handleScroll}
-              onItemSizeChanged={scheduleMinimapRefresh}
-              onMetricsChange={handleListMetricsChange}
-              // Keyboard scrolling only moves the focused element; F6 and clicks land here.
-              tabIndex={-1}
-              data-workspace-focus-default
-              // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
-              showsHorizontalScrollIndicator={false}
-              className={cn(
-                "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
-                topFadeEnabled && "topbar-scroll-fade",
-              )}
-              ListHeaderComponent={listHeader}
-              ListFooterComponent={timelineListFooter}
-              ListFooterComponentStyle={TIMELINE_LIST_FOOTER_STYLE}
-            />
-            <TurnFoldMotion
-              listRef={listRef}
-              threadKey={listIdentityKey}
-              isWorking={isWorking}
-              disabled={prefersReducedMotion}
-            />
-            <TimelineMinimap
-              items={minimapItems}
-              hasPersistentGutter={minimapHasPersistentGutter}
-              hitStrip={minimapHitStrip}
-              currentIndex={minimapCurrentIndex}
-              atEnd={minimapAtEnd}
-              stripMap={minimapStripMap}
-              onWheel={forwardMinimapWheel}
-              onSelect={(item) => {
-                navigateTimeline();
-                void listRef.current?.scrollToIndex({
-                  index: item.rowIndex,
-                  animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-                  viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-                });
-              }}
-            />
-          </TooltipScrollDismissArea>
-        </TimelineRowActivityCtx>
+              <TurnFoldMotion
+                listRef={listRef}
+                threadKey={listIdentityKey}
+                isWorking={isWorking}
+                disabled={prefersReducedMotion}
+              />
+              <TimelineMinimap
+                items={minimapItems}
+                hasPersistentGutter={minimapHasPersistentGutter}
+                hitStrip={minimapHitStrip}
+                currentIndex={minimapCurrentIndex}
+                atEnd={minimapAtEnd}
+                stripMap={minimapStripMap}
+                onWheel={forwardMinimapWheel}
+                onSelect={(item) => {
+                  navigateTimeline();
+                  void listRef.current?.scrollToIndex({
+                    index: item.rowIndex,
+                    animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+                    viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+                  });
+                }}
+              />
+            </TooltipScrollDismissArea>
+          </TimelineRowActivityCtx>
+        </TimelineFindStepsCtx>
       </MarkdownFindContext>
     </TooltipProvider>
   );

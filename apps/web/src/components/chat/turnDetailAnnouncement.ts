@@ -1,6 +1,6 @@
 import type { RunId, ScreenReaderAnnouncements } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { commandProgramName } from "@t3tools/client-runtime/work-log/command-label";
+import { commandProgramName } from "@t3tools/shared/commandLabel";
 import {
   genericCommandStatusLabel,
   resolveWorkEntryToolPresentation,

@@ -17,7 +17,6 @@ import {
   addableTaskFolderRepositories,
   deriveTurnRepositoryChanges,
   repositoryCheckpointScopeIds,
-  repositoryFilePath,
   repositorySectionSummary,
   resolveWorktreeRepositorySelection,
   rewindFileRestore,
@@ -311,11 +310,6 @@ describe("isRelativePathInsideFolder", () => {
   ])("%j relative to %j is inside: %j", (relativePath, folder, inside) => {
     expect(isRelativePathInsideFolder(relativePath, folder)).toBe(inside);
   });
-});
-
-it("joins file paths relative to the thread folder", () => {
-  expect(repositoryFilePath("api/client", "src/a.ts")).toBe("api/client/src/a.ts");
-  expect(repositoryFilePath("", "src/a.ts")).toBe("src/a.ts");
 });
 
 describe("worktree repository selection", () => {

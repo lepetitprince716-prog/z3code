@@ -67,6 +67,7 @@ import {
   EMPTY_THREAD_HISTORY_META,
   holdsHistoryCursor,
   mergeOlderHistoryIntoProjection,
+  mergeOlderCheckpointsIntoProjection,
   mergeOlderMessagesIntoProjection,
   mergeOlderSubagentsIntoProjection,
   mergeRestoredHistoryMessagesIntoProjection,
@@ -987,9 +988,12 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       jumping && !alreadyLoaded && gapSeamItemId === undefined
         ? current.data.value.visibleTurnItems
             .filter(
-              (row) =>
-                row.item.deferredWork?.deferredTurn === true &&
-                (targetRunId === null || row.item.runId === targetRunId),
+              ({ item }) =>
+                item.deferredWork !== undefined &&
+                // A known run holds the target in any of its deferred parts, steps included.
+                (targetRunId === null
+                  ? item.deferredWork.deferredTurn === true
+                  : item.runId === targetRunId),
             )
             .map((row) => String(row.sourceItemId))
             .reverse()
@@ -1268,20 +1272,23 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
                         : { ...applyHistoryPageMeta(history, entry), loading: keepPaging };
                   projection = mergeRestoredHistoryMessagesIntoProjection(
                     mergeOlderMessagesIntoProjection(
-                      mergeOlderSubagentsIntoProjection(
-                        mergeOlderHistoryIntoProjection(
-                          projection,
-                          entry.items,
-                          workAnchorId === undefined
-                            ? undefined
-                            : {
-                                anchorId: workAnchorId,
-                                nextCursor: entry.nextCursor,
-                                ...(entry.deferredTurn === true ? { deferredTurn: true } : {}),
-                              },
-                          placed,
+                      mergeOlderCheckpointsIntoProjection(
+                        mergeOlderSubagentsIntoProjection(
+                          mergeOlderHistoryIntoProjection(
+                            projection,
+                            entry.items,
+                            workAnchorId === undefined
+                              ? undefined
+                              : {
+                                  anchorId: workAnchorId,
+                                  nextCursor: entry.nextCursor,
+                                  ...(entry.deferredTurn === true ? { deferredTurn: true } : {}),
+                                },
+                            placed,
+                          ),
+                          entry.subagents,
                         ),
-                        entry.subagents,
+                        entry.checkpoints,
                       ),
                       entry.messages,
                     ),

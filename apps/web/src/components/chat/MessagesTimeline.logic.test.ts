@@ -36,6 +36,7 @@ import {
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
   workEntryDisplayLabel,
+  workEntryFindText,
   workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
 
@@ -1269,6 +1270,43 @@ it("shows a notice as written, with the product's name in its own case", () => {
   const label = "z3code restarted and resumed this turn";
   const entry = { id: "notice", createdAt: "2026-01-01T00:00:00Z", tone: "info", label } as const;
   expect(workEntryDisplayLabel({ ...entry, itemType: "notification" }, undefined)).toBe(label);
+});
+
+it("shows the text find reads inside each step's label", () => {
+  const entry = (structuredPayload: object, fields: object) =>
+    ({
+      id: "step",
+      createdAt: "2026-01-01T00:00:00Z",
+      tone: "tool",
+      label: "Step",
+      structuredPayload,
+      ...fields,
+    }) as unknown as Parameters<typeof workEntryFindText>[0];
+  const steps = [
+    entry(
+      { type: "command_execution", input: "bash -lc 'vp test run src/a.test.ts'" },
+      { itemType: "command_execution", command: "bash -lc 'vp test run src/a.test.ts'" },
+    ),
+    entry(
+      { type: "file_change", fileName: "/repo/src/a.ts" },
+      { itemType: "file_change", changedFiles: ["/repo/src/a.ts", "/repo/src/b.ts"] },
+    ),
+    entry(
+      { type: "dynamic_tool", toolName: "Read", input: { file_path: "/repo/src/a.ts" } },
+      {
+        itemType: "dynamic_tool_call",
+        toolData: { toolName: "Read", input: { file_path: "/repo/src/a.ts" } },
+      },
+    ),
+  ];
+  expect(steps.map((step) => workEntryFindText(step, "/repo"))).toEqual([
+    "vp test run src/a.test.ts",
+    "src/a.ts",
+    "src/a.ts",
+  ]);
+  for (const step of steps) {
+    expect(workEntryDisplayLabel(step, "/repo")).toContain(workEntryFindText(step, "/repo"));
+  }
 });
 
 describe("v2 run and attempt history", () => {

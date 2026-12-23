@@ -4,7 +4,7 @@ import {
   applyOrchestrationV2ThreadVisit,
 } from "@t3tools/contracts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
-import { projectTurnItemForWire } from "./WireProjection.ts";
+import { projectRewindCheckpoint, projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -9723,6 +9723,23 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND subagent_id IN (SELECT value FROM json_each(${encodeIdList(subagentIds)}))
             ORDER BY COALESCE(started_at, ''), subagent_id ASC
           `.pipe(Effect.flatMap(decodeRows(decodeSubagentPayload, threadId)));
+            // It keeps only recent checkpoints too, and an answer lists the files its run changed.
+            const answeredRunIds = rows.flatMap(({ sourceThreadId, item }) =>
+              item.type === "assistant_message" &&
+              sourceThreadId === threadId &&
+              item.runId !== null
+                ? [item.runId]
+                : [],
+            );
+            const checkpoints =
+              answeredRunIds.length === 0
+                ? []
+                : yield* sql<PayloadRow>`
+            SELECT payload_json FROM orchestration_v2_projection_checkpoints
+            WHERE thread_id = ${threadId}
+              AND run_id IN (SELECT value FROM json_each(${encodeIdList(answeredRunIds)}))
+            ORDER BY scope_id ASC, ordinal_within_scope ASC
+          `.pipe(Effect.flatMap(decodeRows(decodeCheckpointPayload, threadId)));
             const hasMoreHistory = bounded.hasMoreHistory || page.hasMoreHistory;
             const hasEarlierUserMessage =
               workMode === "work" || !hasMoreHistory
@@ -9757,6 +9774,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ...(isDeferredTurnWork ? { deferredTurn: true as const } : {}),
               ...(subagents.length === 0 ? {} : { subagents }),
               ...(messages.length === 0 ? {} : { messages }),
+              ...(checkpoints.length === 0
+                ? {}
+                : { checkpoints: checkpoints.map(projectRewindCheckpoint) }),
             };
           }),
         )

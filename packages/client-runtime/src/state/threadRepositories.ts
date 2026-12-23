@@ -15,7 +15,7 @@ import type {
   VcsStatusResult,
   WorkspaceFolder,
 } from "@t3tools/contracts";
-import { fileBasename, isAbsolutePath } from "@t3tools/shared/path";
+import { fileBasename, isAbsolutePath, relativeFolderPath } from "@t3tools/shared/path";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 
@@ -108,37 +108,6 @@ export function rewindFileRestore(input: {
   )
     ? "repositories"
     : null;
-}
-
-function pathSegments(path: string): { root: string; segments: string[] } | undefined {
-  // A backslash is a separator on Windows but an ordinary filename character on POSIX.
-  if (path.startsWith("/")) return { root: "/", segments: path.split("/").filter(Boolean) };
-  const segments = path.replaceAll("\\", "/").split("/").filter(Boolean);
-  if (path.startsWith("\\")) return { root: "\\", segments };
-  const drive = segments[0];
-  if (drive === undefined || !/^[a-zA-Z]:$/.test(drive)) return undefined;
-  return { root: drive.toLowerCase(), segments: segments.slice(1) };
-}
-
-function relativeFolderPath(from: string, to: string): string | undefined {
-  const source = pathSegments(from);
-  const target = pathSegments(to);
-  if (source === undefined || target === undefined || source.root !== target.root) {
-    return undefined;
-  }
-  const same = (left: string, right: string) =>
-    source.root === "/" ? left === right : left.toLowerCase() === right.toLowerCase();
-  let shared = 0;
-  while (
-    shared < source.segments.length &&
-    shared < target.segments.length &&
-    same(source.segments[shared]!, target.segments[shared]!)
-  ) {
-    shared += 1;
-  }
-  return [...source.segments.slice(shared).map(() => ".."), ...target.segments.slice(shared)].join(
-    "/",
-  );
 }
 
 /** Whether a `/`-separated path from `folder` stays inside it; `folder` decides POSIX or Windows. */
@@ -305,10 +274,6 @@ export function turnChanges(turn: TurnChangesSource): TurnChanges {
  */
 export function turnHasChanges(turn: TurnChangesSource): boolean {
   return turn.files.length > 0 || (turn.repositories?.length ?? 0) > 0;
-}
-
-export function repositoryFilePath(relativePath: string, filePath: string): string {
-  return relativePath === "" || relativePath === "." ? filePath : `${relativePath}/${filePath}`;
 }
 
 /** How many repository sections a thread shows before the rest fold behind "Show N more". */

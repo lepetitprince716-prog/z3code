@@ -18,7 +18,7 @@ Configure **Settings → Chat → Tool calls in chat** to reduce noise in the co
 | **Hide all**           | Hides every tool call and shows **Thinking** while the agent works.                                                                                       |
 | **Zen**                | Also hides intermediate agent messages, showing only your prompt and the agent's final reply once the turn ends (plus any reply finished before a steer). |
 
-Approvals, questions, and errors are always shown. Opening Find temporarily reveals hidden intermediate messages.
+Approvals, questions, and errors are always shown. Searching with Find temporarily reveals hidden intermediate messages. Find skips the steps this setting hides.
 
 ## Screen reader announcements
 

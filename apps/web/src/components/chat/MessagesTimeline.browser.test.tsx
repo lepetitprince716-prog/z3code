@@ -1534,6 +1534,44 @@ describe("MessagesTimeline agent messages", () => {
       range.startContainer.parentElement?.closest("[data-thread-find-highlights]"),
     ).not.toBeNull();
   });
+
+  it("opens the group of a step find is at, and highlights each step's command and file", async () => {
+    const runId = RunId.make("run-find-steps");
+    const step = (id: string, type: string, fields: Record<string, unknown>) =>
+      work(id, {
+        runId,
+        label: id,
+        tone: "tool",
+        itemType: type,
+        toolLifecycleStatus: "completed",
+        ...(fields.input ? { command: fields.input } : { changedFiles: [fields.fileName] }),
+        structuredPayload: { type, ...fields },
+      });
+    const entries = [
+      step("find-command", "command_execution", { input: "cat src/parser/tokens.ts" }),
+      step("find-edit", "file_change", { fileName: "/repo/src/parser/index.ts" }),
+      message("Done with src/parser/", { role: "assistant", runId }, "find-answer"),
+    ];
+    const find = {
+      workspaceRoot: "/repo",
+      findExpanded: true,
+      findSteps: true,
+      findQuery: "src/parser/",
+    };
+    await using screen = await renderTimeline(entries, {
+      ...find,
+      activeFindMatch: { entryId: "find-edit", runId, occurrence: 0 },
+    });
+    await expect.element(page.getByText("src/parser/index.ts")).toBeVisible();
+    const ranges = collectThreadFindRanges(screen.container, find.findQuery);
+    expect(
+      ranges.map(({ range }) => range.startContainer.parentElement?.closest("li, p")?.textContent),
+    ).toEqual([
+      expect.stringContaining("cat src/parser/tokens.ts"),
+      expect.stringContaining("src/parser/index.ts"),
+      "Done with src/parser/",
+    ]);
+  });
 });
 
 describe("MessagesTimeline attachments", () => {
@@ -1905,6 +1943,38 @@ describe("MessagesTimeline attachments", () => {
     await card.getByRole("button", { name: "2 more" }).click();
     expect(card.getByRole("listitem").elements()).toHaveLength(7);
     await expect.element(card.getByRole("button", { name: "Show fewer" })).toBeVisible();
+  });
+
+  it("unfolds the changed files when find is at one of the folded ones", async () => {
+    const runId = RunId.make("run-folded-changes");
+    await using screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "folded-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("folded-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({
+              path: `docs/${name}.md`,
+              kind: "added",
+              additions: 1,
+              deletions: 0,
+            })),
+          },
+        ],
+        findExpanded: true,
+        findSteps: true,
+        findQuery: "g.md docs",
+        activeFindMatch: { entryId: "entry-folded-answer", runId, occurrence: 0 },
+      },
+    );
+    await expect.element(page.getByRole("button", { name: "Show fewer" })).toBeVisible();
+    const [match] = collectThreadFindRanges(screen.container, "g.md docs");
+    expect(match?.range.getBoundingClientRect().height).toBeGreaterThan(0);
   });
 
   it("shows the quoted lines of a file comment on a .diff file", async () => {

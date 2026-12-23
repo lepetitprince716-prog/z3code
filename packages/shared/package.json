@@ -375,6 +375,10 @@
       "types": "./src/thirdPartyLicenses.ts",
       "import": "./src/thirdPartyLicenses.ts"
     },
+    "./commandLabel": {
+      "types": "./src/commandLabel.ts",
+      "import": "./src/commandLabel.ts"
+    },
     "./commandOutput": {
       "types": "./src/commandOutput.ts",
       "import": "./src/commandOutput.ts"
@@ -479,6 +483,10 @@
       "types": "./src/threadFindText.ts",
       "import": "./src/threadFindText.ts"
     },
+    "./threadFindSteps": {
+      "types": "./src/threadFindSteps.ts",
+      "import": "./src/threadFindSteps.ts"
+    },
     "./threadSearch": {
       "types": "./src/threadSearch.ts",
       "import": "./src/threadSearch.ts"
@@ -490,6 +498,10 @@
     "./markdownScriptPunctuationAutolinks": {
       "types": "./src/markdownScriptPunctuationAutolinks.ts",
       "import": "./src/markdownScriptPunctuationAutolinks.ts"
+    },
+    "./filePathDisplay": {
+      "types": "./src/filePathDisplay.ts",
+      "import": "./src/filePathDisplay.ts"
     },
     "./fileLinks": {
       "types": "./src/fileLinks.ts",

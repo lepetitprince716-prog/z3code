@@ -26,7 +26,7 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { TimelineRun, TimelineRunInput } from "./timelineRowContext";
 import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import { commandDisplayText } from "@t3tools/shared/commandLabel";
 import {
   commandlessCommandLabel,
   liveActivityToolStatus,
@@ -74,7 +74,8 @@ import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
+import { threadFindStepText } from "@t3tools/shared/threadFindSteps";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import {
@@ -216,6 +217,22 @@ export function workEntryDisplayLabel(
   // A notice is a sentence as written; it can start with a name such as z3code.
   if (entry.itemType === "notification") return heading;
   return `${heading.charAt(0).toUpperCase()}${heading.slice(1)}`;
+}
+
+/** The part of a step's label that find reads. */
+export function workEntryFindText(
+  entry: WorkLogEntry,
+  workspaceRoot: string | undefined,
+): string | null {
+  const item = entry.structuredPayload;
+  switch (item?.type) {
+    case "command_execution":
+    case "file_change":
+    case "dynamic_tool":
+      return threadFindStepText(item, workspaceRoot);
+    default:
+      return null;
+  }
 }
 
 export function workEntryReadOutput(
@@ -710,8 +727,24 @@ export interface StableMessagesTimelineRowsState {
   result: MessagesTimelineRow[];
 }
 
+const WORK_GROUP_ID_PREFIX = "work-group:";
+
 function workGroupId(timelineEntryId: string): string {
-  return `work-group:${timelineEntryId}`;
+  return `${WORK_GROUP_ID_PREFIX}${timelineEntryId}`;
+}
+
+/** The timeline entry a row starts with, or the row's own id when it stands for none. */
+export function timelineRowFirstEntryId(row: MessagesTimelineRow): string {
+  if (row.kind === "assistant-meta") return row.message.id;
+  if (row.kind === "work") return row.groupedEntries[0]!.id;
+  return "groupId" in row && row.groupId !== undefined
+    ? row.groupId.slice(WORK_GROUP_ID_PREFIX.length)
+    : row.id;
+}
+
+/** The group whose steps a row shows. */
+export function workRowGroupId(row: Extract<MessagesTimelineRow, { kind: "work" }>): string {
+  return row.isExpandedToolGroup ? row.id.slice(0, -":details".length) : workGroupId(row.id);
 }
 
 function expandedWorkGroupRow(
@@ -1830,6 +1863,8 @@ function deriveTimeline(
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
+    /** The step find is at. Its group shows its steps, and a lone edit its file. */
+    revealedStepId?: string | undefined;
   },
   resolve: MessageResolver,
 ): Pick<MessagesTimelineRowsProjection, "rows" | "openRunIds"> {
@@ -1866,6 +1901,9 @@ function deriveTimeline(
     isWorking: input.isWorking,
   });
   const runlessWorkActive = input.isWorking && input.runlessWorkActive === true;
+  const showsSteps = (groupId: string, entries: ReadonlyArray<WorkLogEntry>) =>
+    input.expandedWorkGroupIds?.has(groupId) === true ||
+    entries.some((entry) => entry.id === input.revealedStepId);
   const turnGroups =
     input.toolCallVisibility === "zen" ? null : groupTimelineEntriesByTurn(timelineEntries);
   const foldsByAnchorEntryId =
@@ -1994,6 +2032,7 @@ function deriveTimeline(
     activeWorkAnchor && latestVisibleToolEntry && !latestToolFailed
       ? (() => {
           const groupId = workGroupId(activeWorkAnchor.id);
+          const groupedEntries = visibleActiveToolEntries.map((entry) => entry.entry);
           return {
             kind: "work-live" as const,
             id: latestToolKeepsActivityLive
@@ -2001,9 +2040,9 @@ function deriveTimeline(
               : `work-live:${activeWorkAnchor.id}`,
             createdAt: activeWorkAnchor.createdAt,
             entry: (latestRunningToolEntry ?? latestVisibleToolEntry).entry,
-            groupedEntries: visibleActiveToolEntries.map((entry) => entry.entry),
+            groupedEntries,
             groupId,
-            expanded: input.expandedWorkGroupIds?.has(groupId) ?? false,
+            expanded: showsSteps(groupId, groupedEntries),
             active: latestToolKeepsActivityLive,
             ...(latestThoughtEntry ? { thought: latestThoughtEntry.entry } : {}),
           };
@@ -2345,7 +2384,7 @@ function deriveTimeline(
         const activeInProgressToolEntries = visibleGroupedEntries.filter(workEntryIsInActiveRun);
         if (activeInProgressToolEntries.length > 0) {
           const groupId = workGroupId(timelineEntry.id);
-          const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
+          const expanded = showsSteps(groupId, visibleGroupedEntries);
           const latestActiveToolEntry = activeInProgressToolEntries.at(-1)!;
           nextRows.push({
             kind: "work-live",
@@ -2369,7 +2408,8 @@ function deriveTimeline(
         ) {
           const singleEntry = visibleGroupedEntries[0]!;
           const displayLabel =
-            toolGroupAction(singleEntry) === "edit"
+            toolGroupAction(singleEntry) === "edit" &&
+            !showsSteps(workGroupId(timelineEntry.id), visibleGroupedEntries)
               ? toolGroupSummary(visibleGroupedEntries, resolve)
               : singleToolCallLabel(singleEntry, resolve);
           nextRows.push({
@@ -2382,7 +2422,7 @@ function deriveTimeline(
           });
         } else {
           const groupId = workGroupId(timelineEntry.id);
-          const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
+          const expanded = showsSteps(groupId, visibleGroupedEntries);
           const summaryKind = toolGroupSummaryKind(visibleGroupedEntries);
           const primarySourceEntry = visibleGroupedEntries.find(
             (entry) => entry.toolSource !== undefined,
@@ -2630,8 +2670,8 @@ function deriveTimeline(
     const failedGroupAnchor = latestToolFailed ? activeWorkAnchor : undefined;
     if (failedGroupAnchor) {
       const groupId = workGroupId(failedGroupAnchor.id);
-      const expanded = input.expandedWorkGroupIds?.has(groupId) ?? false;
       const groupedEntries = visibleActiveToolEntries.map((entry) => entry.entry);
+      const expanded = showsSteps(groupId, groupedEntries);
       nextRows.push({
         kind: "thinking",
         id: LIVE_ACTIVITY_ROW_ID,

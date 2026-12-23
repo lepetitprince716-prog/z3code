@@ -40,27 +40,29 @@ interface ThreadFindBarProps {
 
 export const THREAD_FIND_BAR_RESERVED_HEIGHT = 36 + THREAD_DETAILS_CARD_GAP;
 
+/** Lets a thread shorter than the window scroll the room for the bar out of view. */
+export const THREAD_FIND_BAR_SPACE_CONTENT_STYLE = {
+  minHeight: `calc(100% + ${THREAD_FIND_BAR_RESERVED_HEIGHT}px)`,
+} as const;
+
 /**
- * Room at the head of the timeline, so the bar never covers a match in the first message. Away
- * from the top the scroll position takes it up, and nothing on screen moves.
+ * Room at the head of the timeline, so the first message can scroll out from under the bar. The
+ * scroll position takes it up, and nothing on screen moves. When it goes, the list keeps the read
+ * position itself.
  */
 export function ThreadFindBarSpace({
   listRef,
 }: {
   readonly listRef: RefObject<LegendListRef | null>;
 }) {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the read position while the space above it comes and goes
+  const placed = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the read position when the space above it appears
   useLayoutEffect(() => {
     const scroller = listRef.current?.getScrollableNode();
-    if (!scroller) return;
-    if (scroller.scrollTop > THREAD_FIND_BAR_RESERVED_HEIGHT) {
-      scroller.scrollTop += THREAD_FIND_BAR_RESERVED_HEIGHT;
-    }
-    return () => {
-      if (scroller.scrollTop > THREAD_FIND_BAR_RESERVED_HEIGHT) {
-        scroller.scrollTop -= THREAD_FIND_BAR_RESERVED_HEIGHT;
-      }
-    };
+    // Strict mode runs an effect twice, and a cleanup here would add to the list's own correction.
+    if (!scroller || placed.current) return;
+    placed.current = true;
+    scroller.scrollTop += THREAD_FIND_BAR_RESERVED_HEIGHT;
   }, [listRef]);
   return <div aria-hidden style={{ height: THREAD_FIND_BAR_RESERVED_HEIGHT }} />;
 }

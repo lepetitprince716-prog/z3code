@@ -1,9 +1,5 @@
-import {
-  stripSlashPrefixedWindowsDrive,
-  isHostPath,
-  isWindowsAbsolutePath,
-} from "@t3tools/shared/path";
-import { formatFilePathPosition, splitFilePathPosition } from "@t3tools/shared/fileLinks";
+import { stripSlashPrefixedWindowsDrive, isHostPath, isWindowsAbsolutePath } from "./path.ts";
+import { formatFilePathPosition, splitFilePathPosition } from "./fileLinks.ts";
 
 function normalizePathSeparators(path: string): string {
   return path.replaceAll("\\", "/");

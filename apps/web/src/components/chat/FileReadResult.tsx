@@ -2,7 +2,7 @@ import type { FileReadExcerpt } from "@t3tools/client-runtime/work-log/item-deta
 import { useGT } from "gt-react";
 import { memo } from "react";
 
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
 import { cn } from "../../lib/utils";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {

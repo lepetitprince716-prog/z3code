@@ -79,6 +79,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX } from "./project.ts";
+import { ToolCallVisibility } from "./settings.ts";
 import {
   TurnTokenUsage,
   ToolActivitySurface,
@@ -4742,6 +4743,8 @@ export const OrchestrationV2ThreadHistoryPage = withRecordIdTable(
     subagents: Schema.optionalKey(Schema.Array(OrchestrationV2Subagent)),
     /** Records of the page's message items, which a bounded snapshot can omit. */
     messages: Schema.optionalKey(Schema.Array(OrchestrationV2ConversationMessage)),
+    /** Records of the page's answered runs, which a bounded snapshot can omit. */
+    checkpoints: Schema.optionalKey(Schema.Array(OrchestrationV2Checkpoint)),
     /** Present when a `view=work` page honored a deferred-turn (`dt`) cursor. */
     deferredTurn: Schema.optionalKey(Schema.Literal(true)),
     /** The page ends before the request's cursor: rows between them are not in it. */
@@ -5121,6 +5124,12 @@ export const OrchestrationV2SearchThreadInput = Schema.Struct({
       }),
     ).check(Schema.isMaxLength(1_000)),
   ),
+  /**
+   * Which steps the client shows. Set, the search also covers those steps and the changed files
+   * under each answer; a step's match has the step's item id as its `entryId`, a changed file's
+   * the answer's. Only servers that advertise `threadFindSteps` read it.
+   */
+  toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   query: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
   index: Schema.optionalKey(NonNegativeInt),
   offset: Schema.optionalKey(Schema.Int),

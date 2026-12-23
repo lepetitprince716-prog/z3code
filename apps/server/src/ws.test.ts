@@ -5880,6 +5880,7 @@ it.effect(
 
       const serverConfig = yield* client[WS_METHODS.serverGetConfig]({});
       assert.strictEqual(serverConfig.threadFindServerSkills, true);
+      assert.strictEqual(serverConfig.threadFindSteps, true);
 
       yield* client[ORCHESTRATION_V2_WS_METHODS.searchThread]({
         threadId,

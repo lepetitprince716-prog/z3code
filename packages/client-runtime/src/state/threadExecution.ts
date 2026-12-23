@@ -58,7 +58,7 @@ import {
   type ThreadStructureRuntime,
   type ThreadStructureTurnItem,
 } from "./models.ts";
-import { commandDisplayText } from "../work-log/commandLabel.ts";
+import { commandDisplayText } from "@t3tools/shared/commandLabel";
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import { markedTextEnglish } from "../errors/translatable.ts";

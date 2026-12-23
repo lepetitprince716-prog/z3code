@@ -19,7 +19,7 @@ import {
   turnItemHasDetail,
   turnItemNeedsDetailFetch,
 } from "./itemDetail.ts";
-import { commandDisplayText, commandProgramName } from "./commandLabel.ts";
+import { commandDisplayText, commandProgramName } from "@t3tools/shared/commandLabel";
 import {
   commandlessCommandLabel,
   contextCompactionLabel,

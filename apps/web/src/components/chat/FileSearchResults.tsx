@@ -3,7 +3,7 @@ import { groupFileSearchResults } from "@t3tools/client-runtime/work-log/item-de
 import { splitSearchText, type SearchRange } from "@t3tools/shared/paletteSearch";
 import { useGT, plural, part as gtPart } from "gt-react";
 
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
 import { cn } from "../../lib/utils";
 import {
   FileToolResultPath,

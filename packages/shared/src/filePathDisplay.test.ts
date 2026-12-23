@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { formatWorkspaceRelativePath } from "./filePathDisplay";
+import { formatWorkspaceRelativePath } from "./filePathDisplay.ts";
 
 describe("formatWorkspaceRelativePath", () => {
   it("shortens paths inside the workspace, not Windows paths outside it", () => {

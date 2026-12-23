@@ -1,7 +1,7 @@
 import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
-} from "@t3tools/client-runtime/work-log/command-label";
+} from "@t3tools/shared/commandLabel";
 import { Suspense } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";

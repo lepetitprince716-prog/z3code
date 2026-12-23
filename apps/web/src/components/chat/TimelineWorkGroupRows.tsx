@@ -40,6 +40,7 @@ import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import {
   TimelineRowCtx,
+  TimelineFindStepsCtx,
   TimelineRowActivityCtx,
   WorkGroupViewCtx,
   type WorkGroupViewedImage,
@@ -187,6 +188,7 @@ function ExpandedWorkGroupEntries({
   workspaceRoot: string | undefined;
 }) {
   const { workGroupViewState: viewState, onToggleWorkEntry } = use(TimelineRowCtx);
+  const activeStepId = use(TimelineFindStepsCtx)?.activeStepId;
   const gt = useGT();
   const [initialScrollIndex] = useState(() =>
     resolveWorkGroupScrollIndex(entries, viewState.scrollPositions.get(anchorKey)),
@@ -304,6 +306,8 @@ function ExpandedWorkGroupEntries({
           ref={listRef}
           data={entries}
           extraData={workspaceRoot}
+          // Legend needs a data refresh to mount a new pin without a scroll event.
+          dataVersion={activeStepId ?? ""}
           keyExtractor={workEntryKey}
           renderItem={renderEntry}
           estimatedItemSize={compactWorkEntryHeight}
@@ -316,9 +320,12 @@ function ExpandedWorkGroupEntries({
           maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
           // Measure the restored row even when an intra-row offset puts its
           // estimated bounds outside the list's small bootstrap render window.
-          {...(restoringPosition && initialScrollIndex
-            ? { alwaysRender: { indices: [initialScrollIndex.index] } }
-            : {})}
+          alwaysRender={{
+            ...(restoringPosition && initialScrollIndex
+              ? { indices: [initialScrollIndex.index] }
+              : {}),
+            ...(activeStepId === undefined ? {} : { keys: [activeStepId] }),
+          }}
           maintainVisibleContentPosition
           onLoad={handleLoad}
           onScroll={handleScroll}
