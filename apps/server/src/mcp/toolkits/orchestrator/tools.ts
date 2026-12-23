@@ -74,7 +74,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
-    "Start a child with task only, no history. Set target.environmentId for another workstation. Keep taskId; follow next.",
+    "Start a child with task and thread pointers, no history. Set target.environmentId for another workstation. Keep taskId; follow next.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: Schema.Union([OrchestratorMcpDelegateTaskResult, OrchestratorMcpDispatchProposal]),
   failure: OrchestratorMcpFailure,

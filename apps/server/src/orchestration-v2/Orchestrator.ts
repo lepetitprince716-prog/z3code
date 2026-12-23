@@ -89,7 +89,8 @@ import {
 } from "./contextBoundary.ts";
 import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { outputRequestProblem } from "./runOutput.ts";
+import { buildTaskReceipt, receiptItemsFilter, taskReceiptText } from "./delegatedTaskReceipt.ts";
+import { delegatedTaskOutput, outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
@@ -150,6 +151,7 @@ import {
   continuationStartRetryDelayMs,
   delegatedTaskAwaitsWork,
   delegatedTaskResultRun,
+  delegatedTaskRun,
   delegatedTaskRuns,
   isRestartContinuationSource,
   latestRestartContinuation,
@@ -872,23 +874,37 @@ function delegatedCompletionWakeDetail(
   taskIds: ReadonlyArray<string>,
   tasks: ReadonlyArray<OrchestrationV2Subagent>,
 ): string {
-  let remainingBytes = DELEGATED_RESULT_INLINE_BYTES;
-  return taskIds
-    .map((taskId) => {
-      const task = tasks.find((candidate) => candidate.id === taskId);
+  const entries = taskIds.map((taskId) => {
+    const task = tasks.find((candidate) => candidate.id === taskId);
+    const receipt = task?.receipt === undefined ? "" : `\n\n${taskReceiptText(task.receipt)}\n\n`;
+    return { taskId, task, receipt };
+  });
+  // Every receipt is kept, so results share what the receipts leave.
+  let remainingBytes = entries.reduce(
+    (bytes, { receipt }) => bytes - Buffer.byteLength(receipt),
+    DELEGATED_RESULT_INLINE_BYTES,
+  );
+  return entries
+    .map(({ taskId, task, receipt }) => {
       // A follow-up gets a fresh task id; the child thread links it to the task delegate_task returned.
       const thread = task?.childThreadId == null ? "" : ` in child thread ${task.childThreadId}`;
       const label = `Delegated task ${taskId}${task?.title == null ? "" : ` (${task.title})`}${thread}${task === undefined ? " reached a terminal state" : ` [${task.status}]`}`;
-      if (task?.result != null) {
+      const missing = task?.output === null ? " It did not submit the output you asked for." : "";
+      const lead = `${label}.${missing}${receipt || " "}`;
+      const reply = [
+        ...(task?.output == null ? [] : [`Output: ${JSON.stringify(task.output.value)}`]),
+        ...(task?.result == null ? [] : [task.result]),
+      ].join("\n\n");
+      if (task !== undefined && reply !== "") {
         const model = task.model == null ? "" : `/${task.model}`;
-        const detail = `${label}. Quoted from ${task.providerInstanceId}${model}. Keep your own style.\n\n${task.result}`;
-        const bytes = Buffer.byteLength(detail);
+        const detail = `${lead}Quoted from ${task.providerInstanceId}${model}. Keep your own style.\n\n${reply}`;
+        const bytes = Buffer.byteLength(detail) - Buffer.byteLength(receipt);
         if (bytes <= remainingBytes) {
           remainingBytes -= bytes;
           return detail;
         }
       }
-      return `${label}. Use task_status with taskId ${taskId} to read the result.`;
+      return `${lead}Use task_status with taskId ${taskId} to read the result.`;
     })
     .join("\n\n");
 }
@@ -9755,6 +9771,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: childThreadId,
         senderThreadId: command.parentThreadId,
         senderModel: agentAuthor(parentRun.modelSelection),
+        ...(command.senderBrief === undefined ? {} : { senderBrief: command.senderBrief }),
         messageId: childMessageId,
         text: command.task,
         attachments: [],
@@ -9763,6 +9780,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.workspaceStrategy === undefined
             ? { type: "start_immediately" }
             : { type: "defer_start", workspaceStrategy: command.workspaceStrategy },
+        ...(command.outputSchema === undefined ? {} : { outputSchema: command.outputSchema }),
       } satisfies Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
       yield* dispatchMessage(childMessageCommand, events, effects);
 
@@ -9951,6 +9969,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       progress: undefined,
       cancelledRunId: undefined,
       result: null,
+      output: undefined,
+      receipt: undefined,
       startedAt: now,
       completedAt: null,
       updatedAt: now,
@@ -15412,6 +15432,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
       const now = yield* DateTime.now;
       const result = subagentResultForRun(childProjection, { ...childRun, status: outcome });
+      // A follow-up's runs are all read by its id; the original's first run can precede the window.
+      const outputRuns =
+        taskRuns.length === 0 && childControls.runsFloor !== undefined
+          ? (yield* projectionStore.getThreadRecords(childThreadId, ["runs"])).runs
+          : childControls.runs;
+      const output = delegatedTaskOutput(
+        outputRuns,
+        delegatedTaskRun(
+          { runs: outputRuns, contextTransfers: childTransfers.contextTransfers },
+          task,
+        ),
+      );
+      const { turnItems: receiptItems } = yield* projectionStore.getThreadRecords(
+        childThreadId,
+        ["turnItems"],
+        receiptItemsFilter(outputRuns, taskRuns, childRun),
+      );
+      const receipt = buildTaskReceipt(receiptItems);
       const { parentRun, ...parentProjection } = yield* readDelegatedCompletionPlanRecords(
         parentThreadId,
         task,
@@ -15425,6 +15463,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
+        ...(output === undefined ? {} : { output }),
+        ...(receipt === undefined ? {} : { receipt }),
         completedAt: now,
         updatedAt: now,
         // The cancelling parent gets no wake, and the task records the run it settled from.

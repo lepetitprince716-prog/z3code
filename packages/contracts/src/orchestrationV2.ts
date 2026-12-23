@@ -749,6 +749,7 @@ export function withMessageSenderNote(
     readonly scheduledTaskId?: ScheduledTaskId | undefined;
     readonly senderThreadId?: ThreadId | undefined;
     readonly senderModel?: AgentAuthor | undefined;
+    readonly senderBrief?: string | undefined;
     readonly linkedSender?: OrchestrationV2LinkedSender | undefined;
   },
   text: string,
@@ -770,18 +771,20 @@ export function withMessageSenderNote(
     agent && author
       ? `\nQuoted from ${author.providerInstanceId}/${author.model}. Keep your own style and return a plain result.`
       : "";
-  return text === "" ? note : `${note}${quote}\n\n${text}`;
+  const brief = agent && message.senderBrief !== undefined ? `\n${message.senderBrief}` : "";
+  return text === "" ? note : `${note}${quote}${brief}\n\n${text}`;
 }
 
 export function messageSenderFields(
   message: Pick<
     OrchestrationV2ConversationMessage,
-    "senderThreadId" | "senderModel" | "linkedSender"
+    "senderThreadId" | "senderModel" | "senderBrief" | "linkedSender"
   >,
 ) {
   return {
     ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
     ...(message.senderModel === undefined ? {} : { senderModel: message.senderModel }),
+    ...(message.senderBrief === undefined ? {} : { senderBrief: message.senderBrief }),
     ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
   };
 }
@@ -1148,6 +1151,42 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
 });
 export type OrchestrationV2RemoteTaskChild = typeof OrchestrationV2RemoteTaskChild.Type;
 
+export const OrchestrationV2TurnItemStatus = Schema.Literals([
+  "idle",
+  "pending",
+  "running",
+  "waiting",
+  "completed",
+  "failed",
+  "cancelled",
+  "interrupted",
+]);
+
+export type OrchestrationV2TurnItemStatus = typeof OrchestrationV2TurnItemStatus.Type;
+
+/** What a delegated task's runs recorded: edit-tool changes and commands, bounded for the parent. */
+export const OrchestrationV2TaskReceipt = Schema.Struct({
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      additions: Schema.optional(NonNegativeInt),
+      deletions: Schema.optional(NonNegativeInt),
+    }),
+  ),
+  fileCount: NonNegativeInt,
+  /** The latest commands, oldest first. */
+  commands: Schema.Array(
+    Schema.Struct({
+      command: Schema.String,
+      status: OrchestrationV2TurnItemStatus,
+      exitCode: Schema.optional(Schema.Int),
+    }),
+  ),
+  commandCount: NonNegativeInt,
+  failedCommandCount: NonNegativeInt,
+});
+export type OrchestrationV2TaskReceipt = typeof OrchestrationV2TaskReceipt.Type;
+
 export const OrchestrationV2Subagent = Schema.Struct({
   id: NodeId,
   threadId: ThreadId,
@@ -1183,6 +1222,10 @@ export const OrchestrationV2Subagent = Schema.Struct({
   progress: Schema.optional(Schema.String),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
+  /** Set once an app-owned task that was asked for structured output ends; null when it gave none. */
+  output: Schema.optional(Schema.NullOr(OrchestrationV2RunOutput)),
+  /** Set once an app-owned task ends, unless it recorded no file change or command. */
+  receipt: Schema.optional(OrchestrationV2TaskReceipt),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   updatedAt: Schema.DateTimeUtc,
@@ -1659,6 +1702,8 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   followsThreadSelection: Schema.optional(Schema.Literal(true)),
   senderThreadId: Schema.optional(ThreadId),
   senderModel: Schema.optional(AgentAuthor),
+  /** Pointers into the sender's thread and checkout as they were at dispatch, for the model only. */
+  senderBrief: Schema.optional(Schema.String),
   linkedSender: Schema.optional(OrchestrationV2LinkedSender),
   idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
   /**
@@ -1861,19 +1906,6 @@ export class OrchestrationV2CheckpointUnavailableError extends Schema.TaggedErro
     return `Rollback target ${this.target} is unavailable for thread ${this.threadId}.`;
   }
 }
-
-export const OrchestrationV2TurnItemStatus = Schema.Literals([
-  "idle",
-  "pending",
-  "running",
-  "waiting",
-  "completed",
-  "failed",
-  "cancelled",
-  "interrupted",
-]);
-
-export type OrchestrationV2TurnItemStatus = typeof OrchestrationV2TurnItemStatus.Type;
 
 export const OrchestrationV2FileChangeDetail = Schema.Struct({
   operation: TrimmedNonEmptyString,
@@ -2134,6 +2166,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -3201,6 +3234,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     workflowScript: OrchestrationV2ConversationMessage.fields.workflowScript,
@@ -3934,6 +3968,7 @@ export const OrchestrationV2Command = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     senderModel: Schema.optional(AgentAuthor),
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     /** Start a new provider session without the thread's earlier context. Never steers. */
@@ -4116,6 +4151,7 @@ export const OrchestrationV2Command = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    senderBrief: OrchestrationV2ConversationMessage.fields.senderBrief,
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,
     runtimeMode: RuntimeMode,
@@ -4123,6 +4159,7 @@ export const OrchestrationV2Command = Schema.Union([
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
+    outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

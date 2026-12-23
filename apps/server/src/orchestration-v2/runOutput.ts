@@ -1,4 +1,4 @@
-import { parseGoalCommand } from "@t3tools/contracts";
+import { type OrchestrationV2Run, parseGoalCommand, type RunId } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as JsonSchema from "effect/JsonSchema";
@@ -98,3 +98,32 @@ export const checkOutput = Effect.fn("runOutput.checkOutput")(function* (
       })
     : Result.succeed(parsed.success);
 });
+
+/**
+ * What the task that `first` started returned: undefined when it was not asked for a result, null
+ * when it gave none. A later turn's answer is kept on the run that was asked, so of the child's
+ * other runs only those that continue `first` for the same task count.
+ */
+export const delegatedTaskOutput = (
+  runs: ReadonlyArray<OrchestrationV2Run>,
+  first: OrchestrationV2Run | undefined,
+): OrchestrationV2Run["output"] | null => {
+  if (first?.outputSchema === undefined) return undefined;
+  const taskRunIds = new Set<RunId>([first.id]);
+  let output: OrchestrationV2Run["output"];
+  for (const run of runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
+    const continued =
+      run.restartContinuationOfRunId ??
+      run.usageLimitContinuationOfRunId ??
+      run.manualContinuationOfRunId;
+    if (
+      continued !== undefined &&
+      taskRunIds.has(continued) &&
+      run.delegatedTaskId === first.delegatedTaskId
+    ) {
+      taskRunIds.add(run.id);
+    }
+    if (taskRunIds.has(run.id) && run.status !== "rolled_back") output = run.output ?? output;
+  }
+  return output ?? null;
+};

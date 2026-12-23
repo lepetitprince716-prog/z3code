@@ -738,6 +738,12 @@ describe("withMessageSenderNote", () => {
     ],
     [thread, "$deploy ship it", "$deploy ship it"],
     [
+      { ...thread, senderBrief: "Uncommitted changes: none" },
+      "Hi",
+      '[z3code: the agent in z3code thread "t" sent this message, not the user.]\nUncommitted changes: none\n\nHi',
+    ],
+    [{ ...thread, senderBrief: "Uncommitted changes: none" }, "/review", "/review"],
+    [
       {
         createdBy: "agent",
         creationSource: "mcp",

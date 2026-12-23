@@ -11,10 +11,14 @@ z3code supports running parallel agents, either spawned natively by a provider o
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
 
+A delegated subagent on the same workstation starts without the parent's conversation. Beside the task it receives where to read your latest request, the parent's folder, branch and commit, its uncommitted files, and the last command that finished with its result. A subagent in its own worktree starts from the commit and is told which uncommitted changes it does not have. The task shown in the thread stays as the parent wrote it.
+
 ## Follow and manage subagents
 
 - **Inspect**: Click a subagent card in the conversation or open **Subagents** in the thread to view its timeline.
 - **Right panel or main view**: Subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
+- **Structured results**: An agent can give `delegate_task` a JSON Schema (`outputSchema`). z3code checks the subagent's result against it and returns the result as JSON along with the subagent's last message. Tasks sent to another workstation don't support this.
+- **Work receipt**: When a delegated task ends, the parent agent also gets what z3code recorded: the files the subagent's edit tools changed, how many commands it ran and how many failed, and the last five commands with their exit codes. Files changed by commands aren't listed, and tasks sent to another workstation don't return a receipt.
 - **Workstations**: A [dispatch](./remote-access.md#send-work) starts a thread on the other workstation. The result wakes the parent. Pair your browser with that workstation if you also want to open its threads.
