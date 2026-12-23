@@ -102,8 +102,9 @@ export function createWorkspaceFocusController(doc: Document) {
   const lastFocused = new Map<string, HTMLElement>();
   let lastArea: string | undefined;
   // An area that took focus itself from the keyboard, or the non-tabbable default (the
-  // conversation's scroller) standing in for it. Chromium's :focus-visible also matches a
-  // clicked area after any later key press, so the ring and window return read this mark.
+  // conversation's scroller, an open file) standing in for it. Chromium's :focus-visible also
+  // matches a clicked area after any later key press, so window return reads this mark, and the
+  // ring is drawn for its value "moved", which F6 sets.
   let keyboardArea: HTMLElement | undefined;
   let previousTarget: EventTarget | null = null;
   const unmarkKeyboardArea = () => {
@@ -286,7 +287,9 @@ export function createWorkspaceFocusController(doc: Document) {
           : areas.length - 1
         : (current + direction + areas.length) % areas.length;
     const area = areas[index]!;
-    return focusArea(area, true, false);
+    const moved = focusArea(area, true, false);
+    keyboardArea?.setAttribute("data-workspace-keyboard-focus", "moved");
+    return moved;
   };
 
   // Focus that drops to the body goes to the control mounted again, else the nearest one in the

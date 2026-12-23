@@ -2599,14 +2599,15 @@ code,
 }
 
 /* A workspace area with no control of its own takes F6 focus itself; keep that visible.
-   workspaceFocus.ts marks those, since :focus-visible also matches a clicked area after a key press.
+   workspaceFocus.ts marks those, since :focus-visible also matches an area that was clicked, or that
+   took focus when something opened in it.
    The conversation's timeline takes it instead, and its top fade mask would hide its own ring. */
 [data-workspace-area]:focus-visible {
   outline: none;
 }
-[data-workspace-keyboard-focus]:focus,
+[data-workspace-keyboard-focus="moved"]:focus,
 [data-workspace-area="conversation"]:has(
-  .messages-timeline-scroll[data-workspace-keyboard-focus]:focus
+  .messages-timeline-scroll[data-workspace-keyboard-focus="moved"]:focus
 ) {
   outline: 2px solid var(--contrast-ring);
   outline-offset: -2px;

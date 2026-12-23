@@ -1051,7 +1051,7 @@ function FilePreviewPanelContent({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           // The file fills the panel, so its code sits on the panel's own surface.
-          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-workspace-keyboard-focus:focus:after:ring-2 data-workspace-keyboard-focus:focus:after:ring-ring data-workspace-keyboard-focus:focus:after:ring-inset"
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-[workspace-keyboard-focus=moved]:focus:after:ring-2 data-[workspace-keyboard-focus=moved]:focus:after:ring-ring data-[workspace-keyboard-focus=moved]:focus:after:ring-inset"
           data-workspace-focus-default
           tabIndex={-1}
         >
