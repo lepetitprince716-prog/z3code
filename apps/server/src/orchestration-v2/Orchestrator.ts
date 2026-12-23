@@ -9756,6 +9756,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: childThreadId,
         senderThreadId: command.parentThreadId,
         senderModel: agentAuthor(parentRun.modelSelection),
+        ...(command.senderBrief === undefined ? {} : { senderBrief: command.senderBrief }),
         messageId: childMessageId,
         text: command.task,
         attachments: [],

@@ -11,6 +11,8 @@ z3code supports running parallel agents, either spawned natively by a provider o
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
 
+A delegated subagent on the same workstation starts without the parent's conversation. Beside the task it receives where to read your latest request, the parent's folder, branch and commit, its uncommitted files, and the last command that finished with its result. A subagent in its own worktree starts from the commit and is told which uncommitted changes it does not have. The task shown in the thread stays as the parent wrote it.
+
 ## Follow and manage subagents
 
 - **Inspect**: Click a subagent card in the conversation or open **Subagents** in the thread to view its timeline.
