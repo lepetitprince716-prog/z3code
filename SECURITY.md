@@ -2,6 +2,29 @@
 
 Report vulnerabilities privately as described in the [security policy](.github/SECURITY.md). Include the revision, connection type, permissions granted and a small example using disposable data. Leave out pairing links, tokens, real transcripts and private hostnames.
 
+## What we defend against
+
+Use this section to decide how careful a change has to be.
+
+In order of importance:
+
+1. Nothing leaves the machine unless the user pointed it there. The [network guarantee](docs/z3code/spec.md#the-network-guarantee) has the details.
+2. A client that isn't paired gets nothing beyond the public descriptor. A paired one gets what its grant says and no more.
+3. A thread, link or outside agent below Full access never gains more than its own mode.
+4. Tokens, keys and pairing links stay out of logs, socket URLs, read models and this repository.
+
+Treat these as hostile: anyone who can reach the port without a grant, other sites open in the same browser, and content that an agent reads or writes. Such content is shown as data. It never loads anything from another host, runs scripts in the app's origin or approves its own commands.
+
+We don't defend against:
+
+- the owner, a client with terminal access, or an agent in Full access, which is the default. Each can already do what the operating system user can;
+- other programs running as that user;
+- an agent in Full access that follows instructions it read in a repository or on a page. The agent's CLI and its permission mode are the protection there;
+- what agent CLIs, `git` and terminal commands send over the network themselves;
+- a paired client that slows the server down.
+
+Don't add a prompt, sandbox or extra check for something on that second list. It costs the owner time and stops nobody.
+
 ## A workstation runs as its owner
 
 The server runs agents and terminals as the operating system user who started it. A client with terminal access can run commands as that user. A client that can start a full-access agent can ask it to do the same. Pair only clients you trust with that authority.

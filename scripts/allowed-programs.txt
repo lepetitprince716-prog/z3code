@@ -206,6 +206,7 @@ packages/provider-pi/src/server/status.ts#PiProviderStatus.runPiVersionCommand O
 packages/shared/src/AgentScope.ts#agentScopeCommand `sh -c` starts a program inside its systemd scope.
 packages/shared/src/shell.ts#readEnvironmentFromLoginShell The login shell runs a fixed script with `-ilc` that prints environment variables.
 scripts/check-portable.ts#checkPortable On Windows, `cmd /c z3code.cmd --version` checks the archive's launcher.
+scripts/cloud-setup.sh#<script> Prepares a cloud machine for development: installs the pinned Node.js with nvm, which downloads it from nodejs.org, and the locked dependencies with pnpm.
 scripts/dev-runner.ts#dev-runner.runDevRunnerWithInput On Windows, runs the dev runner's command through cmd.exe.
 scripts/metrics/server/server-metrics.ts#serverMetrics.metaFor `sh -c "command -v systemd-run"` records whether systemd-run exists.
 scripts/setup-worktree.ts#<module> Worktree setup runs `vp i --frozen-lockfile` through the shell before dependencies exist.
