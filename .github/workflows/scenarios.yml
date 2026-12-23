@@ -1,0 +1,62 @@
+name: Scenarios
+
+# Runs every end-to-end scenario against the real app once a week. CI doesn't run them, so nothing
+# else reports a broken one. They use the replay provider: no model, account or secret.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  pull_request:
+    paths:
+      - .github/workflows/scenarios.yml
+      - scripts/e2e.config.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scenarios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scenarios:
+    name: Scenarios ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      - name: Install pnpm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium
+        run: pnpm --dir scripts exec e2e-web install chromium --with-deps
+
+      - name: Run
+        run: >-
+          vp run scenarios --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          --video retain-on-failure --trace retain-on-failure
+
+      # Screenshots, videos and traces of the failed scenarios. They hold sample data only.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: scenarios-${{ matrix.shard }}
+          path: scripts/.e2e/
+          include-hidden-files: true
+          retention-days: 7
