@@ -4,10 +4,10 @@ import { formatWorkspaceRelativePath } from "./filePathDisplay.ts";
 
 describe("formatWorkspaceRelativePath", () => {
   it("shortens paths inside the workspace, not Windows paths outside it", () => {
-    const workspaceRoot = "C:\\Users\\mike\\dev-stuff\\t3code";
+    const workspaceRoot = "C:\\Users\\you\\dev-stuff\\t3code";
     expect(
-      formatWorkspaceRelativePath("C:\\Users\\mike\\.claude\\settings.json:3", workspaceRoot),
-    ).toBe("C:/Users/mike/.claude/settings.json:3");
+      formatWorkspaceRelativePath("C:\\Users\\you\\.claude\\settings.json:3", workspaceRoot),
+    ).toBe("C:/Users/you/.claude/settings.json:3");
     expect(formatWorkspaceRelativePath("D:/data/report.csv", workspaceRoot)).toBe(
       "D:/data/report.csv",
     );
