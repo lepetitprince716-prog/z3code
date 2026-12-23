@@ -1259,6 +1259,20 @@ html[data-theme-token-probe] *::after {
   z-index: 120;
 }
 
+/* A dialog opened while the theme editor floats covers it. The Settings window itself, whose
+   viewport has no slot, stays below. */
+:root:has([data-theme-editor-panel])
+  :is(
+    [data-slot$="dialog-viewport"],
+    [data-slot$="dialog-backdrop"]:has(~ [data-slot$="dialog-viewport"])
+  ) {
+  z-index: 115;
+}
+
+:root:has([data-theme-editor-panel]) [data-slot="toast-viewport"] {
+  z-index: 120;
+}
+
 .theme-inspector-spotlight-dimmer {
   fill: rgb(2 3 8 / 54%);
 }
@@ -1386,28 +1400,41 @@ html[data-theme-id="t3-chat"] {
   }
 }
 
-html[data-theme-id] :is([data-app-sidebar], [data-sidebar-palette]) {
-  --background: var(--app-theme-canvas);
-  --foreground: var(--app-theme-text);
-  --card: var(--app-theme-surface);
-  --card-foreground: var(--app-theme-text);
-  --accent: var(--app-theme-accent-surface);
-  --accent-foreground: var(--app-theme-accent-surface-foreground);
-  --muted: var(--app-theme-muted);
+/* The toggle floats over the sidebar while that is open, and over the page when it is not. */
+html[data-theme-id]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  --background: var(--app-theme-sidebar);
+  --foreground: var(--app-theme-sidebar-foreground);
+  --card: var(--app-theme-sidebar);
+  --card-foreground: var(--app-theme-sidebar-foreground);
+  --popover: var(--app-theme-sidebar);
+  --popover-foreground: var(--app-theme-sidebar-foreground);
+  --accent: var(--app-theme-sidebar-row-active);
+  --accent-foreground: var(--app-theme-sidebar-foreground);
+  --muted: var(--app-theme-sidebar-control-surface);
   --muted-foreground: var(--app-theme-sidebar-muted-foreground);
+  --secondary: var(--app-theme-sidebar-control-surface);
+  --secondary-foreground: var(--app-theme-sidebar-foreground);
   --secondary-label: var(--app-theme-sidebar-secondary-label);
   --icon-muted: var(--app-theme-sidebar-icon-muted);
   --placeholder: var(--app-theme-sidebar-placeholder);
+  --running: var(--muted-foreground);
   --ring: var(--app-theme-sidebar-focus);
   --error: var(--app-theme-sidebar-error);
   --error-foreground: var(--app-theme-sidebar-error-foreground);
   --tool-error-icon: var(--error-foreground);
+  --error-surface: color-mix(in srgb, var(--error) 14%, transparent);
   --destructive: var(--error-foreground);
   --destructive-foreground: var(--error-foreground);
   --warning: var(--app-theme-sidebar-warning);
   --warning-foreground: var(--app-theme-sidebar-warning-foreground);
-  --border: var(--app-theme-border);
-  --input: var(--app-theme-input);
+  --warning-surface: color-mix(in srgb, var(--warning) 14%, transparent);
+  --border: color-mix(in srgb, var(--app-theme-sidebar-foreground) 14%, transparent);
+  --input: color-mix(in srgb, var(--app-theme-sidebar-foreground) 22%, transparent);
   --sidebar: var(--app-theme-sidebar);
   --sidebar-foreground: var(--app-theme-sidebar-foreground);
   --sidebar-muted-foreground: var(--app-theme-sidebar-muted-foreground);
@@ -1420,6 +1447,7 @@ html[data-theme-id] :is([data-app-sidebar], [data-sidebar-palette]) {
   --attention: var(--app-theme-sidebar-attention);
   --attention-on: var(--app-theme-sidebar-attention-on);
   --attention-foreground: var(--app-theme-sidebar-attention-foreground);
+  --attention-surface: color-mix(in srgb, var(--attention) 14%, transparent);
   --success: var(--app-theme-sidebar-success);
   --success-foreground: var(--app-theme-sidebar-success-foreground);
   --info: var(--app-theme-sidebar-info);
@@ -1429,6 +1457,25 @@ html[data-theme-id] :is([data-app-sidebar], [data-sidebar-palette]) {
   @variant dark {
     border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 8%, transparent);
   }
+}
+
+/* A theme's sidebar can be dark beside a light page, and the other way around. */
+html[data-theme-id][data-theme-sidebar="light"]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  color-scheme: light;
+}
+
+html[data-theme-id][data-theme-sidebar="dark"]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  color-scheme: dark;
 }
 
 /* Rose's panel divider is deliberately pink, and its resize affordance keeps
@@ -2595,6 +2642,11 @@ code,
     background-color: Highlight;
   }
 
+  /* Text here would get a box in the page's own colour, which is that of the text. */
+  .bg-primary {
+    forced-color-adjust: none;
+  }
+
   [data-highlighted],
   [data-active-tab="true"],
   :is([aria-selected="true"], [aria-pressed="true"]),
@@ -2608,6 +2660,17 @@ code,
   :focus-visible:not([role="dialog"], [role="alertdialog"], [data-slot$="-popup"]) {
     outline: 3px solid Highlight !important;
     outline-offset: -3px;
+  }
+
+  /* On a highlighted fill the ring takes the colour of the text. */
+  :is(
+    .bg-primary,
+    :is(.group\/switch, [data-slot="checkbox"], [data-slot="radio"]):is(
+      [data-checked],
+      [data-indeterminate]
+    )
+  ):focus-visible {
+    outline-color: HighlightText !important;
   }
 }
 
