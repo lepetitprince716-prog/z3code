@@ -8,6 +8,8 @@ import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsPageFrame } from "./SettingsPageHeader";
 import { SettingsScopeRow } from "./SettingsScopeMenus";
 
+const HEADER = ".\\@container\\/settings-header";
+
 it("keeps a page's name, actions and close button in the header", async () => {
   await page.viewport(1000, 700);
   await using screen = await render(
@@ -16,7 +18,7 @@ it("keeps a page's name, actions and close button in the header", async () => {
     </SettingsPageFrame>,
     { router: "/settings/projects" },
   );
-  const header = screen.container.querySelector("header")!;
+  const header = screen.container.querySelector(HEADER)!;
   expect(header.textContent).toBe("ProjectsAdd projectClose");
   await expect.element(screen.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Back" })).not.toBeInTheDocument();
@@ -69,7 +71,7 @@ it.each([1000, 390])("cuts a long name instead of moving the buttons at %i px", 
     </SettingsPageFrame>,
     { router: "/settings/projects" },
   );
-  const header = screen.container.querySelector("header")!.getBoundingClientRect();
+  const header = screen.container.querySelector(HEADER)!.getBoundingClientRect();
   const close = screen.getByRole("button", { name: "Close" }).element().getBoundingClientRect();
   const back = screen.getByRole("button", { name: "Back" }).element().getBoundingClientRect();
   expect(header.height).toBe(56);
@@ -111,7 +113,7 @@ it.each([
       { router: "/settings/providers" },
     );
     const box = (element: Element) => element.getBoundingClientRect();
-    const header = box(screen.container.querySelector("header")!);
+    const header = box(screen.container.querySelector(HEADER)!);
     const title = box(screen.getByRole("heading", { name: "Providers" }).element());
     const menus = ["All projects", name].map((menu) =>
       box(screen.getByRole("button", { name: menu }).element()),

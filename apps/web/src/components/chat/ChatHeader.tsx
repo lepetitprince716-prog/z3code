@@ -365,29 +365,31 @@ export const ChatHeader = memo(function ChatHeader({
                 onKeyDown={handleRenameKeyDown}
               />
             ) : isServerThread ? (
-              <SharedTooltipTrigger
-                render={
-                  <button
-                    ref={titleButtonRef}
-                    type="button"
-                    aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
-                    aria-haspopup="menu"
-                    onClick={openMenuFromTitle}
-                    onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
-                    className="group/thread-title -mx-1 inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              <h1 aria-label={activeThreadTitle} className="inline-flex min-w-0">
+                <SharedTooltipTrigger
+                  render={
+                    <button
+                      ref={titleButtonRef}
+                      type="button"
+                      aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
+                      aria-haspopup="menu"
+                      onClick={openMenuFromTitle}
+                      onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
+                      className="group/thread-title -mx-1 inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    />
+                  }
+                  label={activeThreadTitle}
+                >
+                  <WorkspaceBreadcrumbText dir={textDirection(activeThreadTitle)}>
+                    {activeThreadTitle}
+                  </WorkspaceBreadcrumbText>
+                  <ChevronDownIcon
+                    aria-hidden
+                    data-thread-title-chevron
+                    className="size-3.5 shrink-0 text-icon-muted opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100 phone:opacity-100 pointer-coarse:opacity-100"
                   />
-                }
-                label={activeThreadTitle}
-              >
-                <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
-                  <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
-                </h2>
-                <ChevronDownIcon
-                  aria-hidden
-                  data-thread-title-chevron
-                  className="size-3.5 shrink-0 text-icon-muted opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100 phone:opacity-100 pointer-coarse:opacity-100"
-                />
-              </SharedTooltipTrigger>
+                </SharedTooltipTrigger>
+              </h1>
             ) : (
               <SharedTooltipTrigger
                 render={

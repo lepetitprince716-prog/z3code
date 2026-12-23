@@ -44,6 +44,18 @@ function header(title: string) {
   );
 }
 
+it("names the page after the thread and keeps its actions on the title", async () => {
+  await using screen = await render(header("Fix login redirect"));
+  const heading = screen.getByRole("heading", {
+    level: 1,
+    name: "Fix login redirect",
+    exact: true,
+  });
+  await expect
+    .element(heading.getByRole("button", { name: "Thread actions for Fix login redirect" }))
+    .toBeVisible();
+});
+
 it.each(["blur", "Enter"] as const)(
   "preserves a concurrent title update when an untouched rename ends with %s",
   async (finish) => {
