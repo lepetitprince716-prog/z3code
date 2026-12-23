@@ -11,6 +11,7 @@ import { useUiStateStore } from "../../uiStateStore";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useRowMenuOpen } from "./openRowMenu";
 import { foldedThreadState, SidebarHeading } from "./SidebarHeading";
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
@@ -34,6 +35,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const gt = useGT();
   const { group, collapsed, hiddenThreads } = props;
   const rowId = sidebarFolderRowId(group.projectKey);
+  const menuOpen = useRowMenuOpen(rowId);
   const lastVisitedAtById = useUiStateStore((store) => store.threadLastVisitedAtById);
   return (
     <li data-testid="sidebar-project-folder" className="list-none pt-2 first:pt-0">
@@ -59,6 +61,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         state={foldedThreadState(hiddenThreads, lastVisitedAtById)}
         count={collapsed && hiddenThreads.length > 0 ? hiddenThreads.length : undefined}
         expanded={!collapsed}
+        highlighted={menuOpen}
         action={
           <SharedTooltipTrigger
             render={

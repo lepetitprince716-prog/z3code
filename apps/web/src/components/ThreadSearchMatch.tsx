@@ -1,4 +1,4 @@
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
 import {
   findSearchTokenRanges,
@@ -33,17 +33,64 @@ export function SearchMatchHintLine(props: { hint: SearchMatchHint }) {
   );
 }
 
-/** How much of a snippet stays before its first match, so one line still shows the match. */
-const EXCERPT_LEAD_CHARS = 20;
-const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+/** The room before a match, in columns: a Chinese character takes two, a Latin letter one. */
+const EXCERPT_LEAD_COLUMNS = 12;
+const WIDE_CHARACTER =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u;
+const words = new Intl.Segmenter(undefined, { granularity: "word" });
 
-export function leadingExcerpt(text: string, matchStart: number): string {
-  if (matchStart <= EXCERPT_LEAD_CHARS) return text;
-  // A cut inside a joined emoji would leave its remaining parts on show.
-  const cut = matchStart - EXCERPT_LEAD_CHARS;
-  const from = graphemes.segment(text).containing(cut)?.index ?? cut;
-  const wordStart = text.slice(from, matchStart).search(/\s\S/);
-  return `…${text.slice(from + wordStart + 1)}`;
+function columnsOf(text: string): number {
+  return Array.from(text).reduce((sum, char) => sum + (WIDE_CHARACTER.test(char) ? 2 : 1), 0);
+}
+
+/** The last few words before a match, starting on a word in any script. */
+export function excerptLead(before: string): string {
+  if (columnsOf(before) <= EXCERPT_LEAD_COLUMNS) return before;
+  let from = before.length;
+  let room = EXCERPT_LEAD_COLUMNS;
+  for (const { segment, index, isWordLike } of Array.from(words.segment(before)).reverse()) {
+    room -= columnsOf(segment);
+    if (room < 0) break;
+    if (isWordLike) from = index;
+  }
+  return `…${before.slice(from)}`;
+}
+
+/**
+ * One line cut so its first match shows at any width: the words before it give way first, then
+ * the rest of the line. `label` says where the text is from, once there is room for it.
+ */
+export function SearchExcerpt(props: {
+  label: string;
+  text: string;
+  ranges: ReadonlyArray<SearchRange>;
+}) {
+  const { label, text, ranges } = props;
+  const [first] = ranges;
+  if (first === undefined) return <span className="min-w-0 truncate">{text}</span>;
+  const after = ranges
+    .slice(1)
+    .map((range) => ({ ...range, start: range.start - first.end, end: range.end - first.end }));
+  return (
+    <span className="@container min-w-0 flex-1 text-xs">
+      <span className="flex w-full overflow-hidden whitespace-pre">
+        <span className="hidden shrink-0 @xs:inline">{label} </span>
+        {/* Right to left, so the ellipsis stands where the line is cut: at its start. */}
+        <span dir="rtl" className="min-w-0 overflow-hidden text-ellipsis">
+          <bdi>{excerptLead(text.slice(0, first.start))}</bdi>
+        </span>
+        <span className="shrink-0">
+          <HighlightedSearchText
+            text={text.slice(first.start, first.end)}
+            ranges={[{ start: 0, end: first.end - first.start }]}
+          />
+        </span>
+        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis">
+          <HighlightedSearchText text={text.slice(first.end)} ranges={after} />
+        </span>
+      </span>
+    </span>
+  );
 }
 
 export function ThreadSearchMatchExcerpt(props: {
@@ -53,13 +100,13 @@ export function ThreadSearchMatchExcerpt(props: {
     readonly query: string;
   };
 }) {
-  const { source, snippet, query } = props.match;
-  const [first] = findSearchTokenRanges(snippet, query);
-  const text = first ? leadingExcerpt(snippet, first.start) : snippet;
+  const gt = useGT();
+  const text = props.match.snippet.replace(/\s+/g, " ");
   return (
-    <span className="truncate text-xs">
-      <span className="max-sm:hidden">{source === "user" ? <T>You:</T> : <T>Agent:</T>} </span>
-      <HighlightedSearchText text={text} ranges={findSearchTokenRanges(text, query)} />
-    </span>
+    <SearchExcerpt
+      label={props.match.source === "user" ? gt`You:` : gt`Agent:`}
+      text={text}
+      ranges={findSearchTokenRanges(text, props.match.query)}
+    />
   );
 }

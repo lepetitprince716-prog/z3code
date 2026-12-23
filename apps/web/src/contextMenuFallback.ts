@@ -298,6 +298,7 @@ export function showContextMenuFallback<T extends string>(
   items: readonly ContextMenuItem<T>[],
   position?: { x: number; y: number },
   source?: ContextMenuSource,
+  title?: string,
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {
@@ -486,12 +487,24 @@ export function showContextMenuFallback<T extends string>(
       menu.dataset.level = String(level);
       menu.dataset.contextMenu = "true";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", parentTrigger?.textContent ?? m(msg("Context menu")));
+      menu.setAttribute(
+        "aria-label",
+        parentTrigger?.textContent ?? title ?? m(msg("Context menu")),
+      );
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
       inner.className =
         "max-h-(--available-height,calc(100vh-0.5rem)) min-w-0 overflow-y-auto overflow-x-hidden p-1 sm:max-w-sm";
+
+      if (isSheet && title !== undefined) {
+        const heading = document.createElement("div");
+        heading.className = "truncate px-2 pt-2 pb-1 font-medium text-foreground text-sm";
+        heading.dataset.contextMenuTitle = "true";
+        heading.dir = "auto";
+        heading.textContent = title;
+        inner.appendChild(heading);
+      }
 
       if (isSheet && parentTrigger) {
         const back = document.createElement("button");

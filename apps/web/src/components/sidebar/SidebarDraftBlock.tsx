@@ -29,6 +29,7 @@ import {
 } from "../../composerDraftStore";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useRowMenuOpen } from "./openRowMenu";
 import {
   SidebarRowSlot,
   SidebarRowTitle,
@@ -106,6 +107,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     draftId: DraftId,
     position: { x: number; y: number },
     source: ContextMenuSource,
+    title: string,
   ) => void;
 }) {
   const { draftId, onContextMenu, onDiscard, onNavigate } = props;
@@ -161,7 +163,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
       const rect = event.currentTarget.getBoundingClientRect();
-      onContextMenu(draftId, { x: rect.left, y: rect.bottom }, "keyboard");
+      onContextMenu(draftId, { x: rect.left, y: rect.bottom }, "keyboard", preview);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onNavigate(draftId);
@@ -169,7 +171,12 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   };
   const handleContextMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
-    onContextMenu(draftId, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+    onContextMenu(
+      draftId,
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+      preview,
+    );
   };
   const handleDiscard = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -177,16 +184,18 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     onDiscard(draftId);
   };
   const box = sidebarRowBox({ titleLines: 1, otherLines: 1 });
+  const rowId = `draft:${draftId}`;
+  const menuOpen = useRowMenuOpen(rowId);
   return (
     <li className={box.itemClassName}>
       <div
         role="button"
         tabIndex={-1}
-        data-sidebar-row={`draft:${draftId}`}
+        data-sidebar-row={rowId}
         aria-label={accessibility.label}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
-        className={sidebarRowSurfaceClassName({ filled: props.isActive })}
+        className={sidebarRowSurfaceClassName({ filled: props.isActive || menuOpen })}
         onClick={handleActivate}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
@@ -196,7 +205,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             <SidebarRowTitle
               title={preview}
               emphasized={false}
-              open={props.isActive}
+              open={props.isActive || menuOpen}
               dir={markdownProseDirection(preview)}
               className="flex-1"
             />
@@ -309,6 +318,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
     draftId: DraftId,
     position: { x: number; y: number },
     source: ContextMenuSource,
+    title: string,
   ) => void;
 }) {
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);

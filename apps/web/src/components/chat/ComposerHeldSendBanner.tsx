@@ -38,7 +38,10 @@ export function heldComposerSendBannerItem(
     variant: "info",
     icon: <Spinner size="xs" aria-hidden="true" />,
     title: <HeldComposerSendStatus draftTarget={input.draftTarget} />,
-    description: resolve(msg("Edit or press Esc to cancel")),
+    // On touch the button says it all.
+    ...(window.matchMedia("(pointer: coarse)").matches
+      ? {}
+      : { description: resolve(msg("Edit or press Esc to cancel")) }),
     actions: (
       <Button
         size="xs"

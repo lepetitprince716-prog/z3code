@@ -121,13 +121,14 @@ function threadUndoNoticeSummary(notice: Pick<UndoNotice, "action" | "count">): 
   return m(SUMMARY[notice.action]({ count: notice.count }));
 }
 
-/** Components pass `useMessages()` so the label follows a language switch. */
-export function threadUndoLabel(
+/** How to undo with a key, or null where there is none: on touch, or without a shortcut. */
+export function threadUndoKeyLabel(
   keybindings: Parameters<typeof shortcutLabelForCommand>[0],
+  touch: boolean,
   resolve: MessageResolver = m,
-) {
-  const shortcut = shortcutLabelForCommand(keybindings, "thread.undo");
-  return shortcut ? resolve(msg`${{ shortcut }} to undo`) : resolve(msg("Undo"));
+): string | null {
+  const shortcut = touch ? null : shortcutLabelForCommand(keybindings, "thread.undo");
+  return shortcut ? resolve(msg`${{ shortcut }} to undo`) : null;
 }
 
 let announcedSummary: string | null = null;
@@ -141,7 +142,11 @@ function setNotice(notice: UndoNotice | null) {
   if (summary === announcedSummary) return;
   announcedSummary = summary;
   if (summary) {
-    const label = threadUndoLabel(appAtomRegistry.get(primaryServerKeybindingsAtom));
+    const label =
+      threadUndoKeyLabel(
+        appAtomRegistry.get(primaryServerKeybindingsAtom),
+        window.matchMedia("(pointer: coarse)").matches,
+      ) ?? m(msg("Undo"));
     announce(m(msg`${{ summary }}, ${{ label }}`), "thread-undo-notice");
   } else {
     cancelAnnouncement("thread-undo-notice");

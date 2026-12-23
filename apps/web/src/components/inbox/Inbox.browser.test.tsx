@@ -455,6 +455,8 @@ it("moves nothing when a press on an option gives its entry the keyboard", async
   using _app = workstation(["one", "approval"], ["two", "questions"], ["three", "approval"]);
   await using _screen = await open();
   const option = entry("two").getByRole("button", { name: /^Forever/ });
+  // The list ends in the middle of this entry, so a press on the option finds it scrolled to.
+  option.element().scrollIntoView({ block: "nearest" });
   const places = () => [option.element().getBoundingClientRect().top, top("three")];
   const before = places();
   option.element().focus();
@@ -510,4 +512,32 @@ it("keeps the keys in a window of its own after a press beside the list", async 
   settleKeys();
   await press({ key: "Enter", ctrlKey: true });
   await vi.waitFor(() => expect(answers()).toEqual([["two", "accept"]]));
+});
+
+it("ends in the middle of an entry while more follow, and keeps that height in use", async () => {
+  const kinds = ["a", "b", "c", "d", "e", "f"].map((id) => [id, "approval"] as const);
+  using _station = workstation(...kinds);
+  await using _screen = await open();
+  const list = panel().getByRole("group", { name: "Your turn", exact: true });
+  const edge = () => list.element().getBoundingClientRect().bottom;
+  const cut = kinds
+    .map(([id]) => entry(id).element().getBoundingClientRect())
+    .find((rect) => rect.top < edge() && rect.bottom > edge())!;
+  expect(Math.abs(edge() - (cut.top + cut.height / 2))).toBeLessThanOrEqual(2);
+
+  const before = edge();
+  settleKeys();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await expect.poll(answers).toEqual([["a", "accept"]]);
+  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  expect(edge()).toBe(before);
+});
+
+it("keeps the thread's title quieter than what it asks", async () => {
+  using _station = workstation(["a", "question"]);
+  await using _screen = await open();
+  const title = getComputedStyle(entry("a").getByRole("button", { name: "Thread a" }).element());
+  const question = getComputedStyle(entry("a").getByText("Keep builds how long?").element());
+  expect(Number.parseFloat(title.fontSize)).toBeLessThan(Number.parseFloat(question.fontSize));
+  expect(title.color).not.toBe(question.color);
 });

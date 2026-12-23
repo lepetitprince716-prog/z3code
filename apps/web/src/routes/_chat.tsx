@@ -10,11 +10,11 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
-  const { shownTarget, modalOpen } = useShownThreadRouteTarget();
+  const { shownTarget, background, modalOpen } = useShownThreadRouteTarget();
   return (
     <>
       {shownTarget ? (
-        <ThreadRouteView target={shownTarget} background={modalOpen} />
+        <ThreadRouteView target={shownTarget} background={background} />
       ) : modalOpen ? (
         <SidebarInset className="h-dvh" />
       ) : (

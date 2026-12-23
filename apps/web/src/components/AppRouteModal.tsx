@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
+import { PHONE_LAYOUT_QUERY } from "../hooks/useMediaQuery";
 import { cn } from "../lib/utils";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
@@ -79,6 +80,12 @@ export function AppRouteModal({
     [router],
   );
 
+  // On a phone the list slides over the page, as it does for Back, so the page does not fade first.
+  const close = () => {
+    if (window.matchMedia(PHONE_LAYOUT_QUERY).matches) void closeAppModal();
+    else setOpen(false);
+  };
+
   return (
     <DialogPrimitive.Root
       open={open}
@@ -105,7 +112,7 @@ export function AppRouteModal({
         // drop what was typed. Blur first so they commit.
         blurFocusedWithin(popupRef.current);
         closeReasonRef.current = eventDetails.reason;
-        setOpen(false);
+        close();
       }}
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) void closeAppModal();
@@ -132,7 +139,7 @@ export function AppRouteModal({
             if (event.target !== event.currentTarget) backdropPressRef.current = false;
           }}
           onClick={(event) => {
-            if (backdropPressRef.current && event.target === event.currentTarget) setOpen(false);
+            if (backdropPressRef.current && event.target === event.currentTarget) close();
             backdropPressRef.current = false;
           }}
         >

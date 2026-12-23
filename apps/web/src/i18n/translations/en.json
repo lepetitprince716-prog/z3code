@@ -23188,5 +23188,114 @@
   "de2b44ee0b5d405c": "Worked for under 1s",
   "2dfcb87541b611ac": "You stopped after under 1s",
   "8323750094e71ac8": "Continued for under 1s",
-  "1bc35bef43dce2ae": "took under 1s"
+  "1bc35bef43dce2ae": "took under 1s",
+  "3ac84978dbff7674": [
+    "“",
+    [
+      "title"
+    ],
+    "” was archived"
+  ],
+  "f69d6f35c23252a1": [
+    "“",
+    [
+      "title"
+    ],
+    "” was deleted"
+  ],
+  "25a950d77f966619": "This thread is archived",
+  "59663bc2895bd020": "Thread not found",
+  "684d8cdb5a1785ee": "Unarchive it to open it again.",
+  "d94493448453b62d": "It was deleted, or the link is wrong.",
+  "68dbeab1f76a2112": "Open archived threads",
+  "7cce0e18c3b34eb8": "You:",
+  "8a8014097c2994b2": "Agent:",
+  "1da94c5301239a7d": [
+    [
+      "title"
+    ],
+    " (fork)"
+  ],
+  "03ef5c536b9b1d37": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Settled",
+        "other": [
+          "Settled ",
+          [
+            "count"
+          ]
+        ]
+      }
+    ]
+  ],
+  "f1f769f848daddb0": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Snoozed",
+        "other": [
+          "Snoozed ",
+          [
+            "count"
+          ]
+        ]
+      }
+    ]
+  ],
+  "3ac4892722601dec": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Unpinned",
+        "other": [
+          "Unpinned ",
+          [
+            "count"
+          ]
+        ]
+      }
+    ]
+  ],
+  "9ac348b44e864e21": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Archived",
+        "other": [
+          "Archived ",
+          [
+            "count"
+          ]
+        ]
+      }
+    ]
+  ],
+  "3ef39238030d4dcf": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Discarded",
+        "other": [
+          "Discarded ",
+          [
+            "count"
+          ]
+        ]
+      }
+    ]
+  ],
+  "09ecfca97b0a3d51": [
+    [
+      "summary"
+    ],
+    ", "
+  ],
+  "f510356291976f4f": "Undo"
 }

@@ -7,6 +7,7 @@ import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineToke
 
 import { RelativeTime } from "../RelativeTime";
 import { m, type MessageResolver } from "~/i18n/messages";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { type PromptStashEntry } from "../../promptStashStore";
@@ -104,6 +105,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
 }) {
   const { entries, stashShortcutLabel, composerFormRef, onRestore, onDelete, onClose } = props;
   const gt = useGT();
+  const touch = useMediaQuery({ pointer: "coarse" });
   const m = useMessages();
   const [highlightedId, setHighlightedId] = useState<string | null>(entries[0]?.id ?? null);
 
@@ -263,7 +265,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       {entries.length === 0 ? (
         <p className="px-3 pt-1 pb-3 text-muted-foreground text-sm">
           <T>Nothing stashed yet.</T>
-          {stashShortcutLabel ? (
+          {stashShortcutLabel && !touch ? (
             <>
               {" "}
               <T>

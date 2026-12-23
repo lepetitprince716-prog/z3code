@@ -31,7 +31,7 @@ export function SidebarHeading({
   note?: ReactNode;
   count?: ReactNode;
   expanded: boolean;
-  /** A dragged thread lands here. */
+  /** A dragged thread lands here, or its menu is open. */
   highlighted?: boolean | undefined;
   /** A button that takes the count's place on hover, and stands beside it on touch. */
   action?: ReactNode;

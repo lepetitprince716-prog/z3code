@@ -42,13 +42,6 @@ export function useActiveRowReveal(reveal: SidebarRouteReveal, routeKey: string 
   const revealRow = (row: HTMLElement | null, rowKey: string): (() => void) | undefined => {
     if (row === null) return undefined;
     if (reveal.pendingKey !== rowKey && !mountRevealOwed.current) return undefined;
-    // A row under the pointer was just clicked, so it is in view. Settle it before measuring:
-    // this runs mid-commit, where a measure forces layout.
-    if (row.matches(":hover")) {
-      completeSidebarRouteReveal(reveal);
-      mountRevealOwed.current = false;
-      return undefined;
-    }
     let frameId: number | null = null;
     let stopWaiting: (() => void) | null = null;
     const cancel = () => {
@@ -63,11 +56,6 @@ export function useActiveRowReveal(reveal: SidebarRouteReveal, routeKey: string 
       frameId = null;
       if (!row.isConnected) return;
       if (reveal.pendingKey !== rowKey && !mountRevealOwed.current) return;
-      if (row.matches(":hover")) {
-        completeSidebarRouteReveal(reveal);
-        mountRevealOwed.current = false;
-        return;
-      }
       // The closed narrow sheet keeps rows mounted but hidden, and opening it does not
       // re-render them, so wait for the row's outer box (outside content-visibility:auto
       // skipped descendants) to appear before spending the reveal.
@@ -85,7 +73,7 @@ export function useActiveRowReveal(reveal: SidebarRouteReveal, routeKey: string 
       }
       completeSidebarRouteReveal(reveal);
       mountRevealOwed.current = false;
-      // Keyboard activation can come from a focused row scrolled out of view.
+      // Also for a row that was just clicked: it can lie in the fade at the list's edge.
       row.scrollIntoView({ block: "nearest" });
     };
     // Defer out of React's commit phase so layout runs once before paint rather than forcing
