@@ -243,6 +243,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   summary: Schema.NullOr(Schema.String),
   /** What the ended task submitted against its `outputSchema`. Absent when it submitted nothing. */
   output: Schema.optional(Schema.Json),
+  /** What z3code recorded the ended task doing. Absent when it changed no file and ran no command. */
+  receipt: Schema.optional(Schema.String),
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:

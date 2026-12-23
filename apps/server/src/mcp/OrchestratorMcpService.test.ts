@@ -26,7 +26,9 @@ import {
   ProviderTurnId,
   RunId,
   ThreadId,
+  TurnItemId,
   type OrchestrationV2Run,
+  type OrchestrationV2TurnItem,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
@@ -2845,7 +2847,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     return { driver, layerRegistry, layerSettings, layerThreads };
   };
 
-  describe("delegated structured output", () => {
+  describe("delegated task results", () => {
     const outputSchema = {
       type: "object",
       properties: { head: { type: "string" } },
@@ -2949,6 +2951,44 @@ describe("OrchestratorMcpService provider resolution", () => {
           ],
         });
       });
+      type Work =
+        | Pick<Extract<OrchestrationV2TurnItem, { type: "file_change" }>, "type" | "fileName">
+        | Pick<
+            Extract<OrchestrationV2TurnItem, { type: "command_execution" }>,
+            "type" | "input" | "output" | "exitCode"
+          >;
+      const record = Effect.fn(function* (run: OrchestrationV2Run, work: ReadonlyArray<Work>) {
+        const now = yield* DateTime.now;
+        yield* sink.write({
+          events: work.map((item, index) => {
+            const id = `work:${run.id}:${index}`;
+            return {
+              id: EventId.make(id),
+              type: "turn-item.updated" as const,
+              threadId: run.threadId,
+              runId: run.id,
+              occurredAt: now,
+              payload: {
+                id: TurnItemId.make(id),
+                threadId: run.threadId,
+                runId: run.id,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: run.ordinal * 100 + index,
+                status: "completed" as const,
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                updatedAt: now,
+                ...item,
+              },
+            };
+          }),
+        });
+      });
       const settledTask = (id: NodeId) =>
         parentEvent(
           (event) =>
@@ -2985,8 +3025,10 @@ describe("OrchestratorMcpService provider resolution", () => {
         });
       return {
         orchestrator,
+        threads,
         service,
         delegate,
+        record,
         childRuns,
         submit,
         complete,
@@ -3086,6 +3128,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         const read = yield* live.service.taskStatus(scope, started.taskId);
         assert.equal(read.status, "completed");
         assert.deepEqual(read.output, testCase.value);
+        assert.isUndefined(read.receipt);
       }).pipe(Effect.provide(layerOutput())),
     );
 
@@ -3096,12 +3139,14 @@ describe("OrchestratorMcpService provider resolution", () => {
         yield* live.parentEvent((event) => event.type === "subagent.updated");
         const run = (yield* live.childRuns())[0]!;
         yield* live.submit(run.threadId, { head: "abc" });
+        yield* live.record(run, [{ type: "command_execution", input: "vp test", exitCode: 0 }]);
         yield* live.complete((yield* live.childRuns())[0]!, "All good.");
         const result = yield* Fiber.join(call);
         assert.deepEqual(
           [result.status, result.summary, result.output],
           ["completed", "All good.", { head: "abc" }],
         );
+        assert.include(result.receipt, "- [exit 0] vp test");
       }).pipe(Effect.provide(layerOutput())),
     );
 
@@ -3139,6 +3184,54 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.isNull((yield* live.settledTask(started.taskId)).output);
           assert.isUndefined((yield* live.service.taskStatus(scope, started.taskId)).output);
         }).pipe(Effect.provide(layerOutput())),
+    );
+
+    it.effect.each([
+      { name: "a result that fits", reply: "All good." },
+      { name: "a result past the inline limit", reply: "x".repeat(16_000) },
+      { name: "a result that fits only without the receipt", reply: "x".repeat(15_570) },
+    ])("reports what each task recorded with $name", ({ reply }) =>
+      Effect.gen(function* () {
+        const live = yield* setup();
+        const started = yield* live.delegate({ outputSchema: undefined });
+        const childThread = started.childThreadId!;
+        const [first] = yield* live.childRuns();
+        yield* live.record(first!, [
+          { type: "file_change", fileName: "src/first.ts" },
+          { type: "command_execution", input: "vp test", output: "FAIL".repeat(50), exitCode: 1 },
+        ]);
+        const { turnItems } = yield* live.threads.getThreadRecords(childThread, ["turnItems"], {
+          turnItemTypes: ["command_execution"],
+          omitTurnItemBodies: true,
+        });
+        assert.deepEqual(
+          turnItems.map((item) => item.type === "command_execution" && [item.input, item.output]),
+          [["vp test", undefined]],
+        );
+        yield* live.complete((yield* live.childRuns())[0]!, reply);
+
+        yield* live.settledTask(started.taskId);
+        const text = yield* live.wakeText(started.taskId);
+        const { receipt } = yield* live.service.taskStatus(scope, started.taskId);
+        assert.include(receipt, "- src/first.ts");
+        assert.include(receipt, "- [exit 1] vp test");
+        assert.include(text, receipt!);
+        assert.equal(text.includes(reply), reply === "All good.");
+        assert.equal(text.includes("Use task_status"), reply !== "All good.");
+
+        yield* live.queue(childThread, {
+          text: "Now fix it.",
+          senderThreadId: parentThreadId,
+        });
+        yield* live.orchestrator.resumeQueuedRuns;
+        const followup = (yield* live.childRuns())[1]!;
+        yield* live.record(followup, [{ type: "file_change", fileName: "src/second.ts" }]);
+        yield* live.complete((yield* live.childRuns())[1]!, "Fixed.");
+        const later = yield* live.settledTask(followup.delegatedTaskId!);
+        assert.deepEqual(later.receipt?.files, [{ path: "src/second.ts" }]);
+        assert.equal(later.receipt?.commandCount, 0);
+        assert.equal((yield* live.service.taskStatus(scope, started.taskId)).receipt, receipt);
+      }).pipe(Effect.provide(layerOutput())),
     );
 
     it.effect("refuses a schema it cannot honor before starting anything", () =>
