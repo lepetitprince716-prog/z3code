@@ -507,6 +507,8 @@ export interface ProjectionRecordFilter {
   readonly turnItemRequestIds?: ReadonlyArray<RuntimeRequestId>;
   readonly turnItemTypes?: ReadonlyArray<OrchestrationV2TurnItem["type"]>;
   readonly turnItemStatuses?: ReadonlyArray<OrchestrationV2TurnItem["status"]>;
+  /** SQLite drops tool output and before/after text, so long command output is never loaded. */
+  readonly omitTurnItemBodies?: true;
   readonly omitSettledLeafNodes?: boolean;
   /**
    * Skips ended subagents whose completion was acknowledged, delivered or disposed, unless their
@@ -4641,7 +4643,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 LIMIT 1
               `
                 : yield* sql<PayloadRow>`
-                SELECT payload_json
+                SELECT ${
+                  filter?.omitTurnItemBodies === true
+                    ? sql`json_remove(payload_json, '$.output', '$.oldStr', '$.newStr') AS payload_json`
+                    : sql`payload_json`
+                }
                 FROM orchestration_v2_projection_turn_items
                 ${
                   filter?.turnItemTypes === undefined &&

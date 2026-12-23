@@ -111,6 +111,11 @@ import {
   delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
+import {
+  buildTaskReceipt,
+  receiptItemsFilter,
+  taskReceiptText,
+} from "../orchestration-v2/delegatedTaskReceipt.ts";
 import { delegatedTaskOutput, outputRequestProblem } from "../orchestration-v2/runOutput.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
@@ -2095,6 +2100,19 @@ const make = Effect.gen(function* () {
     const output = isTerminalTaskStatus(status)
       ? (task.output ?? delegatedTaskOutput(childControls.runs, childRun))
       : null;
+    // A blocking call can return as the run ends, before the task settles with its receipt.
+    const receipt =
+      task.result === null && taskResultRun !== undefined && isTerminalTaskStatus(status)
+        ? buildTaskReceipt(
+            (yield* threadManagement
+              .getThreadRecords(
+                task.childThreadId,
+                ["turnItems"],
+                receiptItemsFilter(childControls.runs, followupRuns ?? [], taskResultRun),
+              )
+              .pipe(Effect.mapError(threadManagementFailure))).turnItems,
+          )
+        : task.receipt;
     const result = {
       taskId: task.id,
       childThreadId: task.childThreadId,
@@ -2113,6 +2131,7 @@ const make = Effect.gen(function* () {
       options: modelSelection.options ?? [],
       summary: derivedResult,
       ...(output == null ? {} : { output: output.value }),
+      ...(receipt === undefined ? {} : { receipt: taskReceiptText(receipt) }),
       resultContextTransferId,
       latestTerminalRunId: terminalRun?.id ?? null,
       latestTerminalStatus:
