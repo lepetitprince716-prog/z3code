@@ -9,6 +9,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
@@ -316,6 +317,27 @@ export function cancelledBeforeStart(
   run: Pick<OrchestrationV2Run, "status" | "startedAt" | "restartContinuationOfRunId">,
 ): boolean {
   return run.status === "cancelled" && neverStarted(run);
+}
+
+/** The run that started a task: a follow-up's first tagged run, or the one the child was spawned with. */
+export function delegatedTaskRun(
+  childProjection: Pick<OrchestrationV2ThreadProjection, "runs" | "contextTransfers">,
+  task: Pick<OrchestrationV2Subagent, "id" | "threadId" | "childThreadId">,
+): OrchestrationV2Run | undefined {
+  const taskRun = childProjection.runs.find((run) => run.delegatedTaskId === task.id);
+  if (taskRun !== undefined) return taskRun;
+  const spawnTransfer = childProjection.contextTransfers.find(
+    (transfer) =>
+      transfer.type === "subagent_spawn" &&
+      transfer.sourceThreadId === task.threadId &&
+      transfer.targetThreadId === task.childThreadId,
+  );
+  if (spawnTransfer === undefined) {
+    return childProjection.runs[0];
+  }
+  return spawnTransfer.targetRunId === null
+    ? undefined
+    : childProjection.runs.find((run) => run.id === spawnTransfer.targetRunId);
 }
 
 /** A follow-up task's runs: those tagged with it, and the untagged wakes for subagents they started. */

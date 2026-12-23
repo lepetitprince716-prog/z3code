@@ -1151,6 +1151,42 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
 });
 export type OrchestrationV2RemoteTaskChild = typeof OrchestrationV2RemoteTaskChild.Type;
 
+export const OrchestrationV2TurnItemStatus = Schema.Literals([
+  "idle",
+  "pending",
+  "running",
+  "waiting",
+  "completed",
+  "failed",
+  "cancelled",
+  "interrupted",
+]);
+
+export type OrchestrationV2TurnItemStatus = typeof OrchestrationV2TurnItemStatus.Type;
+
+/** What a delegated task's runs recorded: edit-tool changes and commands, bounded for the parent. */
+export const OrchestrationV2TaskReceipt = Schema.Struct({
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      additions: Schema.optional(NonNegativeInt),
+      deletions: Schema.optional(NonNegativeInt),
+    }),
+  ),
+  fileCount: NonNegativeInt,
+  /** The latest commands, oldest first. */
+  commands: Schema.Array(
+    Schema.Struct({
+      command: Schema.String,
+      status: OrchestrationV2TurnItemStatus,
+      exitCode: Schema.optional(Schema.Int),
+    }),
+  ),
+  commandCount: NonNegativeInt,
+  failedCommandCount: NonNegativeInt,
+});
+export type OrchestrationV2TaskReceipt = typeof OrchestrationV2TaskReceipt.Type;
+
 export const OrchestrationV2Subagent = Schema.Struct({
   id: NodeId,
   threadId: ThreadId,
@@ -1186,6 +1222,10 @@ export const OrchestrationV2Subagent = Schema.Struct({
   progress: Schema.optional(Schema.String),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
+  /** Set once an app-owned task that was asked for structured output ends; null when it gave none. */
+  output: Schema.optional(Schema.NullOr(OrchestrationV2RunOutput)),
+  /** Set once an app-owned task ends, unless it recorded no file change or command. */
+  receipt: Schema.optional(OrchestrationV2TaskReceipt),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   updatedAt: Schema.DateTimeUtc,
@@ -1866,19 +1906,6 @@ export class OrchestrationV2CheckpointUnavailableError extends Schema.TaggedErro
     return `Rollback target ${this.target} is unavailable for thread ${this.threadId}.`;
   }
 }
-
-export const OrchestrationV2TurnItemStatus = Schema.Literals([
-  "idle",
-  "pending",
-  "running",
-  "waiting",
-  "completed",
-  "failed",
-  "cancelled",
-  "interrupted",
-]);
-
-export type OrchestrationV2TurnItemStatus = typeof OrchestrationV2TurnItemStatus.Type;
 
 export const OrchestrationV2FileChangeDetail = Schema.Struct({
   operation: TrimmedNonEmptyString,
@@ -4132,6 +4159,7 @@ export const OrchestrationV2Command = Schema.Union([
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
+    outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

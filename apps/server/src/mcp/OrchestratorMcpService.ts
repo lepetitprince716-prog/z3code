@@ -107,9 +107,16 @@ import type {
 import {
   delegatedTaskAwaitsWork,
   delegatedTaskResultRun,
+  delegatedTaskRun,
   delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
+import {
+  buildTaskReceipt,
+  receiptItemsFilter,
+  taskReceiptText,
+} from "../orchestration-v2/delegatedTaskReceipt.ts";
+import { delegatedTaskOutput, outputRequestProblem } from "../orchestration-v2/runOutput.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { placeholderThreadTitle } from "../orchestration-v2/placeholderThreadTitle.ts";
 import { firstLineTitle } from "./firstLineTitle.ts";
@@ -626,26 +633,6 @@ function taskStatusForRun(
     case undefined:
       return "running";
   }
-}
-
-function delegatedTaskRun(
-  childProjection: Pick<OrchestrationV2ThreadProjection, "runs" | "contextTransfers">,
-  task: OrchestrationV2Subagent,
-): OrchestrationV2Run | undefined {
-  const taskRun = childProjection.runs.find((run) => run.delegatedTaskId === task.id);
-  if (taskRun !== undefined) return taskRun;
-  const spawnTransfer = childProjection.contextTransfers.find(
-    (transfer) =>
-      transfer.type === "subagent_spawn" &&
-      transfer.sourceThreadId === task.threadId &&
-      transfer.targetThreadId === task.childThreadId,
-  );
-  if (spawnTransfer === undefined) {
-    return childProjection.runs[0];
-  }
-  return spawnTransfer.targetRunId === null
-    ? undefined
-    : childProjection.runs.find((run) => run.id === spawnTransfer.targetRunId);
 }
 
 function hasPendingChildRuns(
@@ -2112,6 +2099,23 @@ const make = Effect.gen(function* () {
         instanceId: task.providerInstanceId,
         model: task.model,
       };
+    // A result submitted after the task settled is on its run only.
+    const output = isTerminalTaskStatus(status)
+      ? (task.output ?? delegatedTaskOutput(childControls.runs, childRun))
+      : null;
+    // A blocking call can return as the run ends, before the task settles with its receipt.
+    const receipt =
+      task.result === null && taskResultRun !== undefined && isTerminalTaskStatus(status)
+        ? buildTaskReceipt(
+            (yield* threadManagement
+              .getThreadRecords(
+                task.childThreadId,
+                ["turnItems"],
+                receiptItemsFilter(childControls.runs, followupRuns ?? [], taskResultRun),
+              )
+              .pipe(Effect.mapError(threadManagementFailure))).turnItems,
+          )
+        : task.receipt;
     const result = {
       taskId: task.id,
       childThreadId: task.childThreadId,
@@ -2129,6 +2133,8 @@ const make = Effect.gen(function* () {
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
+      ...(output == null ? {} : { output: output.value }),
+      ...(receipt === undefined ? {} : { receipt: taskReceiptText(receipt) }),
       resultContextTransferId,
       latestTerminalRunId: terminalRun?.id ?? null,
       latestTerminalStatus:
@@ -2794,6 +2800,13 @@ const make = Effect.gen(function* () {
         input.target === undefined
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
+      const outputProblem =
+        input.outputSchema === undefined
+          ? null
+          : environmentId === undefined
+            ? outputRequestProblem(input.outputSchema, { text: taskPrompt(input) })
+            : "A task on another workstation cannot return `outputSchema` output. Omit it and ask for the result in `task`.";
+      if (outputProblem !== null) return yield* failure("invalid_request", outputProblem);
       if (input.target !== undefined && environmentId !== undefined) {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
@@ -2966,6 +2979,7 @@ const make = Effect.gen(function* () {
               // delegations deliver through the blocking tool call until `awaitTask`
               // gives up the wait (timeout, cancelled call) and upgrades the wake.
               completionWake: input.mode === "wait" ? "settled_only" : "always",
+              ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
             })
             .pipe(
               Effect.mapError((error) =>
