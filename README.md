@@ -1,29 +1,47 @@
 # z3code
 
-Use one browser tab to work with coding agents on your own machines. Send a test run from your laptop to a workstation and read the result in the same thread.
+Run coding agents on your own machines and follow all of them in one browser tab.
 
-<!-- Project and conversation screenshot -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversation-dark.webp">
+  <img alt="A list of threads, each with its project and state. Two of them wait for the reader. Beside it an agent's answer with a table of measurements and the files it changed." src="docs/images/conversation-light.webp">
+</picture>
+
+z3code drives the agent CLIs you already use: Claude Code, Codex, OpenCode, Pi, Antigravity, Cursor through ACP, or another local ACP agent. You sign in with the CLI. Its credentials, skills and MCP servers stay where they are. There is no z3code account.
 
 ## Get started
 
-[Download and verify the archive](docs/user/install.md#download-and-verify) or [build from source](docs/user/install.md#build-from-source). Portable builds include Node.js.
+[Download a build](docs/user/install.md#download-and-verify) and run `./z3code serve` in the extracted folder, or `.\z3code.cmd serve` on Windows. Builds include Node.js. You can also [build from source](docs/user/install.md#build-from-source).
 
-Run `./z3code serve` in the extracted folder. On Windows use `.\z3code.cmd serve`. Open the **Pairing URL** in your browser. Keep the link private and the terminal open. Stop with Ctrl+C.
+Open the **Pairing URL** it prints. Keep that link private and the terminal open. Add a project folder, choose an agent and say what you want done.
 
-Sign in with the CLI you use: Claude Code, Codex, OpenCode, Pi, Antigravity, Cursor through ACP or another local ACP agent. In z3code, add a project folder and choose an agent. You can also open a terminal without one.
+## Your turn
 
-## Working across machines
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/your-turn-dark.webp">
+  <img align="right" width="420" alt="A window titled Your turn. It holds a question with three answers and a command with the buttons Decline and Approve." src="docs/images/your-turn-light.webp">
+</picture>
 
-[Pair a workstation](docs/user/remote-access.md) to see its threads. With a task link, choose **Send to workstation…** in a thread's menu and write a brief. z3connect sends the brief, not your files. Each machine needs its own copy of the project.
+Agents stop when they need an approval or an answer. The orange count above the list says how many are waiting. Open it to read each command and decide, without leaving the thread you are in.
 
-[Switch providers](docs/user/portable-handoffs.md) mid-thread and the next agent sees earlier replies as quotes. On macOS and Linux, [start a long build as a job](docs/user/sessions.md) to keep it running through a server restart.
+In Chrome and Edge the same list can float in a small window above your editor. It works on a phone too.
+
+[Threads and states](docs/user/thread-sidebar.md) · [Permission modes](docs/user/permission-modes.md)
+
+<br clear="right">
+
+## Several machines
+
+[Pair a workstation](docs/user/remote-access.md) and its threads join your list. With a task link, **Send to workstation…** passes a brief to an agent there and brings the result back to the thread it came from. It sends the brief, not your files.
+
+You can [switch agents](docs/user/portable-handoffs.md) in the middle of a thread. The next one reads earlier replies as quotes. On macOS and Linux a long build can run as a [job](docs/user/sessions.md) that survives a restart of the server.
 
 ## What z3code promises
 
-1. The server listens on loopback by default. It contacts only local services and destinations you choose. No z3code account, relay, analytics or update checks. Agents and shell commands have their own network access.
-2. One server runs on each machine. It starts agents on demand and frees memory by hibernating idle sessions.
-3. Each CLI owns its credentials, skills, plugins and MCP settings. z3code adds a short prompt and tool list.
-4. We leave internal names alone to keep upstream fixes easy to merge.
+1. **Nothing leaves your machine unasked.** The server listens on loopback by default and contacts only local services and destinations you choose. No relay, analytics or update checks. Agents and shell commands have their own network access.
+2. **It stays small.** One server per machine. Agents start when you send work, and idle ones are put to sleep.
+3. **Agents come first.** Each CLI keeps its own configuration. z3code adds a short prompt and a short list of tools.
+4. **Upstream stays close.** Internal names are left alone so fixes from T3 Code are easy to take over.
 
 [User guide](docs/user/README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Specification](docs/z3code/spec.md) · [Network audit](docs/z3code/network-audit.md)
 
