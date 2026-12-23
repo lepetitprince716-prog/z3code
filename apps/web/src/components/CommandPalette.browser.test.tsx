@@ -183,6 +183,24 @@ describe("CommandPalette open intents", () => {
     );
   });
 
+  it("takes what is typed on a touch screen, and raises no keyboard over a list", async () => {
+    setup({ projects: [makeProject("server")] });
+    const realMatchMedia = window.matchMedia.bind(window);
+    using _touch = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation((query) => realMatchMedia(query === "(pointer: coarse)" ? "all" : query));
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    const field = page.getByRole("combobox");
+
+    openCommandPalette({ query: "" });
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(field).not.toBeInTheDocument();
+
+    openCommandPalette({ open: "new-thread-in" });
+    await expect.element(page.getByRole("dialog")).toHaveFocus();
+  });
+
   it("marks the row Enter runs, and the first Down leaves it", async () => {
     setup({ projects: [makeProject("server"), makeProject("lima")] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);

@@ -2373,7 +2373,7 @@ function OpenCommandPaletteDialog(props: {
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
       footerActionLabel={footerActionLabel}
       busyLabel={isThreadSearchPending && !isBrowsing ? gt`Searching messages…` : undefined}
-      focusInput={!isCoarsePointer || isBrowsing || newProjectFlow !== null}
+      focusInput={!isCoarsePointer || currentView === null || isBrowsing || newProjectFlow !== null}
       inputAccessory={inputAccessory}
       onBack={isSubmenu ? popView : undefined}
       inputProps={{
