@@ -479,10 +479,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
       }
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Couldn't create the link.`;
+      const message = thrownErrorMessage(error, resolveMessage) ?? gt`Couldn't create the link.`;
       toastManager.add(
         stackedThreadToast({
           type: "error",

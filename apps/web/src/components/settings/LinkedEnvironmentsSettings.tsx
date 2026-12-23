@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkBackBlockLabel,
-  linkBatchFailureLabel,
+  linkFailureText,
   linkWithMintedCode,
 } from "@t3tools/client-runtime/link-batch";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ANOTHER_ADDRESS, linkRequestFailureMessage } from "@t3tools/client-runtime/link-request";
 import {
   AuthAccessWriteScope,
@@ -59,7 +60,7 @@ import { SettingsListRow } from "./SettingsListRow";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
-import { m as resolveMessage } from "../../i18n/messages";
+import { type MessageResolver, m as resolveMessage } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -67,7 +68,7 @@ import { useSearchableSetting } from "./settingsSearch";
 const UNLINK_COMMAND_LABEL = "unlink environment";
 const LINK_COMMAND_LABEL = "link environment";
 
-const failureToast = (title: string, description: string, fullDescription?: boolean) =>
+const failureToast = (title: string, description: string | null, fullDescription?: boolean) =>
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -82,7 +83,7 @@ const failureToast = (title: string, description: string, fullDescription?: bool
 const linkFailureToast = (title: string, failure: unknown) =>
   failureToast(
     title,
-    String(failure),
+    thrownErrorMessage(failure, resolveMessage),
     typeof failure === "object" &&
       failure !== null &&
       "_tag" in failure &&
@@ -286,7 +287,7 @@ function LinkedEnvironmentRow({
   const automatic = settings?.dispatchWithoutAskingTo ?? [];
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
-  const status = peerLinkStatusText(health, gt);
+  const status = peerLinkStatusText(health, gt, m);
   const [open, setOpen] = useState(false);
   return (
     <SettingsListRow
@@ -553,7 +554,7 @@ export function LinkEnvironmentDialog({
       if (back?.kind === "failed") {
         failureToast(
           gt`Couldn't link ${{ target: names.target }} back to ${{ source: names.source }}`,
-          back.detail ?? linkBatchFailureLabel(back.failure, m),
+          linkFailureText(back, m),
         );
       }
       handleOpenChange(false);
@@ -725,13 +726,19 @@ export function LinkEnvironmentDialog({
 }
 
 /** What a link's health means for the user, in a sentence. */
-export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof useGT>): string {
+export function peerLinkStatusText(
+  health: PeerLinkHealth,
+  gt: ReturnType<typeof useGT>,
+  m: MessageResolver,
+): string {
   return health.kind === "expired"
     ? gt`Expired. Link it again with a new pairing code.`
     : health.kind === "unreachable"
-      ? (health.detail ?? gt`Not answering right now.`)
+      ? health.detail === null
+        ? gt`Not answering right now.`
+        : serverFailureText(health.detail, m)
       : health.kind === "failing"
-        ? health.detail
+        ? serverFailureText(health.detail, m)
         : health.expiresInDays !== null
           ? gt`${plural(
               { days: health.expiresInDays },
@@ -766,7 +773,10 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Couldn't forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(
+        gt`Couldn't forget the link`,
+        thrownErrorMessage(squashAtomCommandFailure(result), resolveMessage),
+      );
     }
   };
   return { busy, forget };

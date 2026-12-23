@@ -24,11 +24,12 @@ import {
   TextGenerationError,
   ThreadId,
 } from "@t3tools/contracts";
+import { RemotePairingTokenMissingError } from "@t3tools/shared/remote";
 import { initializeGT, m } from "gt-i18n";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { SERVER_SENTENCES } from "./contractErrors.ts";
-import { errorDisplayMessage, thrownErrorMessage } from "./translatable.ts";
+import { SERVER_SENTENCES } from "./serverSentences.ts";
+import { errorDisplayMessage, serverFailureText, thrownErrorMessage } from "./translatable.ts";
 
 const catalog = new URL("../../../../apps/web/src/i18n/translations/zh.json", import.meta.url);
 
@@ -212,10 +213,49 @@ describe("contract errors on screen", () => {
       "Codex took too long to answer. Try again.",
       "Codex 太久没有应答，请重试。",
     ],
+    [
+      "a pairing link without its code",
+      new RemotePairingTokenMissingError({ host: "https://desk.example.com" }),
+      "The pairing link has no code in it. Copy the whole link again.",
+      "配对链接里没有配对码。请重新复制完整的链接。",
+    ],
+    [
+      "a project whose folder is gone",
+      new ProjectReadFileError({
+        cwd: "/work/app",
+        relativePath: "src/a.ts",
+        failure: "operation_failed",
+        operation: "realpath-workspace-root",
+      }),
+      "Couldn't find the project's folder /work/app. It may have been moved or deleted.",
+      "找不到项目文件夹 /work/app，它可能已被移动或删除。",
+    ],
   ])("says %s in both languages", (_case, error, english, chinese) => {
     expect(errorDisplayMessage(error)).toBe(english);
     expect(errorDisplayMessage(error, m)).toBe(chinese);
     expect(thrownErrorMessage(error, m)).toBe(chinese);
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "Failed to spawn PTY process with node-pty. Tried shells: /bin/zsh, /bin/sh.",
+      "Couldn't start the terminal with /bin/zsh, /bin/sh. Check the default shell on the workstation.",
+      "无法用 /bin/zsh, /bin/sh 启动终端。请检查工位的默认 shell。",
+    ],
+    [
+      "The provider session could not be opened: the provider process exited with code 1. Check the server logs for the provider's output, then retry the turn.",
+      "Couldn't open the provider's session. The provider's process exited with code 1. Check the server logs for the provider's output, then retry the turn.",
+      "无法打开提供商的会话。提供商的进程已退出，退出码 1。请在服务器日志中查看提供商的输出，然后重试这一轮。",
+    ],
+    [
+      "Workspace preparation failed during worktree creation: disk is full",
+      "Couldn't prepare the thread's folder. disk is full",
+      "无法准备会话的文件夹。disk is full",
+    ],
+    ["pnpm: command not found", "pnpm: command not found", "pnpm: command not found"],
+  ])("reads the failure the server recorded as %j", (sent, english, chinese) => {
+    expect(serverFailureText(sent)).toBe(english);
+    expect(serverFailureText(sent, m)).toBe(chinese);
   });
 
   it("keeps the message of an error or a sentence the table does not know", () => {
@@ -228,7 +268,12 @@ describe("contract errors on screen", () => {
 
   it("knows only sentences the server still sends", () => {
     const root = new URL("../../../../", import.meta.url);
-    const source = ["apps/server/src/", "packages/contracts/src/", "packages/shared/src/"]
+    const source = [
+      "apps/server/src/",
+      "packages/contracts/src/",
+      "packages/provider-core/src/",
+      "packages/shared/src/",
+    ]
       .flatMap((folder) =>
         NodeFS.readdirSync(new URL(folder, root), { recursive: true, encoding: "utf8" })
           .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))

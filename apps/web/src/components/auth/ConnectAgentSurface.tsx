@@ -5,6 +5,7 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
 } from "@t3tools/contracts";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
 import { readPairingCode } from "@t3tools/shared/remote";
 import { EyeIcon, type LucideIcon } from "lucide-react";
@@ -84,7 +85,8 @@ function runApproval<A>(
       Effect.catch((error) =>
         Effect.succeed<McpApprovalAnswer<A>>({
           kind: "error",
-          message: isApprovalError(error) ? error.message : m(UNREACHABLE),
+          message:
+            (isApprovalError(error) ? errorDisplayMessage(error, m) : null) ?? m(UNREACHABLE),
         }),
       ),
     ),

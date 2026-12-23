@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import { threadErrorText, visibilityParentKey } from "@t3tools/client-runtime/state/threads";
+import { type MarkedText, resolveMarkedText } from "@t3tools/client-runtime/errors";
+import { visibilityParentKey } from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -58,10 +59,10 @@ export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: 
 export function useThreadLoadFailure(
   threadRef: ScopedThreadRef | null,
   renderState: ThreadRouteRenderState,
-  error: Option.Option<string>,
-): string | null {
+  error: Option.Option<MarkedText>,
+): MarkedText | null {
   const key = threadRef === null ? null : scopedThreadKey(threadRef);
-  const [last, setLast] = useState<{ key: string; error: string } | null>(null);
+  const [last, setLast] = useState<{ key: string; error: MarkedText } | null>(null);
   const next =
     renderState === "failed" && key !== null && Option.isSome(error)
       ? last?.key === key && last.error === error.value
@@ -322,7 +323,7 @@ export function ThreadRouteView({
   );
 }
 
-function ThreadLoadFailedState({ error }: { error: string }) {
+function ThreadLoadFailedState({ error }: { error: MarkedText }) {
   const messages = useMessages();
   return (
     <Empty>
@@ -330,7 +331,7 @@ function ThreadLoadFailedState({ error }: { error: string }) {
         <EmptyTitle>
           <T>This thread could not be opened</T>
         </EmptyTitle>
-        <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
+        <EmptyDescription>{resolveMarkedText(error, messages)}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button onClick={() => window.location.reload()}>

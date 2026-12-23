@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { threadTitleMatchesQuery } from "@t3tools/client-runtime/state/thread-search";
 import { AsyncResult } from "effect/reactivity";
@@ -313,10 +313,6 @@ function WebhookFiltersField({
       ))}
     </div>
   );
-}
-
-function failureText(error: unknown): string {
-  return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 }
 
 function Field({
@@ -776,7 +772,7 @@ function ScheduledTaskRow({
         stackedThreadToast({
           type: "error",
           title: gt`Couldn't run the scheduled task`,
-          description: failureText(squashAtomCommandFailure(result)),
+          description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
         }),
       );
       return;
@@ -828,7 +824,7 @@ function ScheduledTaskRow({
         stackedThreadToast({
           type: "error",
           title: gt`Couldn't update scheduled task`,
-          description: failureText(squashAtomCommandFailure(result)),
+          description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
         }),
       );
     }
@@ -897,7 +893,7 @@ function ScheduledTaskRow({
                     </span>
                   }
                 >
-                  {task.lastRunError}
+                  {serverFailureText(task.lastRunError ?? "", messages)}
                 </SettingsFoldedText>
               ) : (
                 <span className="text-destructive">{runFailure}</span>
@@ -1079,7 +1075,7 @@ function WebhookDeliveriesDialog({
                       : "text-sm text-destructive"
                   }
                 >
-                  {selected.error}
+                  {serverFailureText(selected.error, messages)}
                 </p>
               ) : null}
               <DeliveryBlock
@@ -1132,7 +1128,9 @@ function WebhookDeliveriesDialog({
                       <ScheduledRelativeLabel past value={delivery.receivedAt} />
                     </span>
                     {delivery.outcome === "filtered" && delivery.error ? (
-                      <span className="text-muted-foreground">{delivery.error}</span>
+                      <span className="text-muted-foreground">
+                        {serverFailureText(delivery.error, messages)}
+                      </span>
                     ) : null}
                     {delivery.missingFields.length > 0 ? (
                       <span className="text-muted-foreground">
@@ -1233,7 +1231,7 @@ function WebhookEndpointField({
         stackedThreadToast({
           type: "error",
           title: gt`Couldn't rotate webhook URL`,
-          description: failureText(squashAtomCommandFailure(result)),
+          description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
         }),
       );
     }
@@ -1577,7 +1575,7 @@ function ScheduledTaskEditorForm({
   const [problem, setProblem] = useState<{
     readonly draft: DraftState;
     readonly title: string;
-    readonly description: string;
+    readonly description: string | null;
   } | null>(null);
   const missingTitle = triedToSave && !draft.title.trim();
   const missingPrompt = triedToSave && !draft.prompt.trim();
@@ -1642,8 +1640,8 @@ function ScheduledTaskEditorForm({
     shownModel,
   );
 
-  const reportFailure = (title: string, error: unknown) =>
-    setProblem({ draft, title, description: failureText(error) });
+  const reportFailure = (title: string, description: string | null) =>
+    setProblem({ draft, title, description });
 
   const submit = async () => {
     if (
@@ -1749,7 +1747,10 @@ function ScheduledTaskEditorForm({
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Couldn't save scheduled task`, squashAtomCommandFailure(result));
+        reportFailure(
+          gt`Couldn't save scheduled task`,
+          thrownErrorMessage(squashAtomCommandFailure(result), m),
+        );
       }
       return;
     }

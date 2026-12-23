@@ -1,4 +1,8 @@
-import { providerStatusText } from "@t3tools/client-runtime/contract-labels";
+import {
+  providerCompatibilityText,
+  providerStatusText,
+} from "@t3tools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AgentSessionProjectCandidate,
@@ -28,6 +32,7 @@ import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-rea
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { m } from "../../i18n/messages";
 import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { completeOnboarding } from "../../onboarding/firstRun";
@@ -467,7 +472,7 @@ function AgentsSection({
         toastManager.add({
           type: "error",
           title: gt`Couldn't turn on ${{ agent: agentName(provider) }}`,
-          ...(cause instanceof Error ? { description: cause.message } : {}),
+          description: thrownErrorMessage(cause, m) ?? undefined,
         });
       }
       return false;
@@ -890,14 +895,13 @@ function AgentRow({
 }) {
   const messages = useMessages();
   const brokenMessage = isBrokenVersion(provider)
-    ? (provider.compatibilityAdvisory?.message ?? null)
+    ? providerCompatibilityText(provider.compatibilityAdvisory, messages)
     : null;
   const detail =
     compact || state === "ready" || state === "checking"
       ? null
       : state === "attention"
-        ? (provider.unavailableReason ??
-          brokenMessage ??
+        ? (brokenMessage ??
           (provider.message && providerStatusText(provider.message, messages)) ??
           getProviderSummary(provider, messages).headline)
         : (brokenMessage ?? getProviderSummary(provider, messages).headline);

@@ -1,11 +1,11 @@
 import { turnHasChanges } from "@t3tools/client-runtime/state/thread-repositories";
 import { T, useGT, useMessages } from "gt-react";
+import { type MarkedText, resolveMarkedText } from "@t3tools/client-runtime/errors";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import {
   historyGapSeamsByRow,
   INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
-  threadErrorText,
   transitionThreadHistoryAutoLoad,
   type ThreadHistoryAutoLoadBoundary,
   type ThreadHistoryAutoLoadGap,
@@ -241,7 +241,7 @@ const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 export interface MessagesTimelineHistoryControls {
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
-  readonly error: string | null;
+  readonly error: MarkedText | null;
   readonly onLoadEarlier: (throughEntryId?: string, runId?: RunId | null) => void;
   readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
   readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
@@ -1111,7 +1111,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       readonly threadKey: string;
       readonly hasMoreHistory: boolean;
       readonly loading: boolean;
-      readonly error: string | null;
+      readonly error: MarkedText | null;
       readonly leadingItemId: string | null;
       readonly gapsSignature: string;
       readonly suppressed: boolean;
@@ -1704,7 +1704,7 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
         ) : null}
         {props.error !== null ? (
           <p role="status" className="wrap-anywhere text-center text-error-foreground text-xs">
-            {threadErrorText(props.error, messages)}
+            {resolveMarkedText(props.error, messages)}
           </p>
         ) : null}
       </div>

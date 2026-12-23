@@ -2,14 +2,17 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkCreateInput,
+  PeerLinkError,
   type PeerLinkFailureKind,
   type PeerLinkSummary,
   peerLinkFailureKind,
 } from "@t3tools/contracts";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import { errorMarkedText, type MarkedText, resolveMarkedText } from "./errors/translatable.ts";
 import type { LinkableMachine } from "./linkRequest.ts";
 
 /** Pairings a batch opens at once, so a fleet is not signed in to all at the same moment. */
@@ -163,14 +166,19 @@ export const linkBackBlockLabel = (
 
 export type LinkBatchFailure = PeerLinkFailureKind | "no_code";
 
-export type LinkAttemptOutcome =
-  | { readonly kind: "linked" }
-  | { readonly kind: "failed"; readonly failure: LinkBatchFailure; readonly detail: string | null };
+interface LinkFailed {
+  readonly kind: "failed";
+  readonly failure: LinkBatchFailure;
+  /** What the linking environment said about it. */
+  readonly detail: MarkedText | null;
+}
+
+export type LinkAttemptOutcome = { readonly kind: "linked" } | LinkFailed;
 
 /** `back` is set when the link back was asked for: it never changes how the link itself went. */
 export type LinkBatchOutcome =
   | { readonly kind: "linked"; readonly back?: LinkAttemptOutcome }
-  | { readonly kind: "failed"; readonly failure: LinkBatchFailure; readonly detail: string | null };
+  | LinkFailed;
 
 export const linkBatchFailureLabel = (
   failure: LinkBatchFailure,
@@ -190,25 +198,27 @@ export const linkBatchFailureLabel = (
   }
 };
 
+/** Why a link failed, in full where the linking environment said it. */
+export const linkFailureText = (
+  { detail, failure }: Pick<LinkFailed, "detail" | "failure">,
+  resolve: M = mFallback,
+): string =>
+  detail === null ? linkBatchFailureLabel(failure, resolve) : resolveMarkedText(detail, resolve);
+
+const isPeerLinkError = Schema.is(PeerLinkError);
+
 /**
  * Only the linking environment's own error passes its message through:
  * anything else may carry the request, and with it the pairing code.
  */
-const linkFailure = (failure: unknown): LinkAttemptOutcome & { readonly kind: "failed" } => {
-  if (
-    typeof failure === "object" &&
-    failure !== null &&
-    "_tag" in failure &&
-    failure._tag === "PeerLinkError" &&
-    "reason" in failure &&
-    "message" in failure &&
-    typeof failure.message === "string"
-  ) {
-    const error = failure as unknown as Parameters<typeof peerLinkFailureKind>[0];
-    return { kind: "failed", failure: peerLinkFailureKind(error), detail: failure.message };
-  }
-  return { kind: "failed", failure: "other", detail: null };
-};
+const linkFailure = (failure: unknown): LinkFailed =>
+  isPeerLinkError(failure)
+    ? {
+        kind: "failed",
+        failure: peerLinkFailureKind(failure),
+        detail: errorMarkedText(failure),
+      }
+    : { kind: "failed", failure: "other", detail: null };
 
 type BatchMachine = Pick<LinkableMachine, "environmentId" | "label" | "urls">;
 

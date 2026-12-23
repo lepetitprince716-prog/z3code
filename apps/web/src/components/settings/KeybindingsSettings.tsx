@@ -1660,9 +1660,7 @@ export function KeybindingsSettingsPanel() {
       toastManager.add({
         title: gt`Couldn't open keybindings file`,
         description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt`The keybindings file was not opened.`,
+          thrownErrorMessage(error, resolveMessage) ?? gt`The keybindings file was not opened.`,
         type: "error",
       });
     })();
@@ -1703,9 +1701,7 @@ export function KeybindingsSettingsPanel() {
         toastManager.add({
           title: gt`Couldn't save keybinding`,
           description:
-            error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-              : gt`The keybinding was not saved.`,
+            thrownErrorMessage(error, resolveMessage) ?? gt`The keybinding was not saved.`,
           type: "error",
         });
       }
@@ -1739,9 +1735,7 @@ export function KeybindingsSettingsPanel() {
         toastManager.add({
           title: gt`Couldn't remove keybinding`,
           description:
-            error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-              : gt`The keybinding was not removed.`,
+            thrownErrorMessage(error, resolveMessage) ?? gt`The keybinding was not removed.`,
           type: "error",
         });
       }

@@ -66,7 +66,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
       stackedThreadToast({
         type: "error",
         title,
-        description: thrownErrorMessage(error, m) ?? String(error),
+        description: thrownErrorMessage(error, m) ?? undefined,
       }),
     );
   };

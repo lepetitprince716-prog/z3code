@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -218,7 +218,7 @@ export function synchronizeTerminalSession(
       nextCursor.generation !== cursor.generation ||
       nextCursor.resetVersion !== cursor.resetVersion)
   ) {
-    writeSystemMessage(terminal, session.error);
+    writeSystemMessage(terminal, serverFailureText(session.error, m));
   }
   return nextCursor;
 }
@@ -707,7 +707,9 @@ function TerminalSessionViewport({
         writeTerminalOutputUpdate(terminal, initialOutput);
       }
       outputCursorRef.current = initialOutput.cursor;
-      if (latestSession.error !== null) writeSystemMessage(terminal, latestSession.error);
+      if (latestSession.error !== null) {
+        writeSystemMessage(terminal, serverFailureText(latestSession.error, m));
+      }
       synchronizedStatusRef.current = null;
       synchronizeTerminalStatus(terminal, latestSession.status, latestSession.version);
       // Read and subscribe in one synchronous step so no output lands between them.

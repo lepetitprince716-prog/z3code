@@ -165,10 +165,7 @@ function ReclaimRow({
     toastManager.add({
       type: "error",
       title: gt`Couldn't reclaim space on ${{ environment: label }}`,
-      description:
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`An error occurred.`,
+      description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
     });
   };
   return (

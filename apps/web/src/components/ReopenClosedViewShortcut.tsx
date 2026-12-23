@@ -217,7 +217,7 @@ export function ReopenClosedViewShortcut() {
         toastManager.add({
           type: "error",
           title: gt`Couldn't reopen view`,
-          description: thrownErrorMessage(error, m) ?? String(error),
+          description: thrownErrorMessage(error, m) ?? undefined,
         });
       });
   });

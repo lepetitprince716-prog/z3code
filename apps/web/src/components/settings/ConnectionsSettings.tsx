@@ -1,4 +1,4 @@
-import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 
 import { SessionPermissions } from "./SessionPermissions";
@@ -280,10 +280,7 @@ function ConnectionsSettingsContent({
     const result = await revokePairingLink({ environmentId: accessEnvironmentId, input: { id } });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Couldn't revoke the link.`;
+      const message = thrownErrorMessage(error, resolveMessage) ?? gt`Couldn't revoke the link.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -309,10 +306,7 @@ function ConnectionsSettingsContent({
     const result = await revokeClient({ environmentId: accessEnvironmentId, input: { sessionId } });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Couldn't revoke access.`;
+      const message = thrownErrorMessage(error, resolveMessage) ?? gt`Couldn't revoke access.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -353,9 +347,7 @@ function ConnectionsSettingsContent({
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Couldn't revoke the other devices.`;
+        thrownErrorMessage(error, resolveMessage) ?? gt`Couldn't revoke the other devices.`;
       setDesktopAccessManagementMutationError(message);
       toastManager.add(
         stackedThreadToast({
@@ -374,11 +366,10 @@ function ConnectionsSettingsContent({
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const message =
-        error instanceof Error
-          ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-          : enabled
-            ? gt`Couldn't switch the workstation on.`
-            : gt`Couldn't switch the workstation off.`;
+        thrownErrorMessage(error, resolveMessage) ??
+        (enabled
+          ? gt`Couldn't switch the workstation on.`
+          : gt`Couldn't switch the workstation off.`);
       toastManager.add(
         stackedThreadToast({
           type: "error",
@@ -404,9 +395,7 @@ function ConnectionsSettingsContent({
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-          : gt`Couldn't remove the workstation.`;
+        thrownErrorMessage(error, resolveMessage) ?? gt`Couldn't remove the workstation.`;
       toastManager.add(
         stackedThreadToast({
           type: "error",

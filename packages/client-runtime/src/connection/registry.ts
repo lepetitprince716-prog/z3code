@@ -1,6 +1,6 @@
 import { routineSpan } from "@t3tools/shared/routineSpan";
 import { msg } from "gt-i18n";
-import { translatableDetail } from "../errors/translatable.ts";
+import { type MarkedText, translatableDetail } from "../errors/translatable.ts";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -55,10 +55,8 @@ import {
 
 function unsupportedState(
   entry: ConnectionCatalogEntry,
-): Pick<ConnectionCatalogEntry, "unsupportedReason"> {
-  return entry.unsupportedReason === undefined
-    ? {}
-    : { unsupportedReason: entry.unsupportedReason };
+): Pick<ConnectionCatalogEntry, "unsupported"> {
+  return entry.unsupported === undefined ? {} : { unsupported: entry.unsupported };
 }
 
 export class EnvironmentNotRegisteredError extends Schema.TaggedError<EnvironmentNotRegisteredError>()(
@@ -67,6 +65,10 @@ export class EnvironmentNotRegisteredError extends Schema.TaggedError<Environmen
     environmentId: EnvironmentId,
   },
 ) {
+  get i18nMessage(): MarkedText {
+    return [msg("This workstation is no longer saved on this device.")];
+  }
+
   override get message(): string {
     return `Environment ${this.environmentId} is not registered.`;
   }
@@ -381,7 +383,7 @@ export const make = Effect.gen(function* () {
           const supervisor = yield* EnvironmentSupervisor.make(entry, {
             // Seed the intent to avoid publishing a false switched-off state
             // before an enabled, compatible environment starts connecting.
-            initiallyDesired: entry.enabled && entry.unsupportedReason === undefined,
+            initiallyDesired: entry.enabled && entry.unsupported === undefined,
             followLabel: (label) => followServerLabel(environmentId, label),
           }).pipe(
             Effect.provideService(Connectivity.Connectivity, connectivity),
@@ -532,7 +534,7 @@ export const make = Effect.gen(function* () {
     if (savedConnectionAddressKey(previous) === savedConnectionAddressKey(next)) {
       return next;
     }
-    const { unsupportedReason: _reason, ...rest } = next;
+    const { unsupported: _unsupported, ...rest } = next;
     return rest;
   };
 
@@ -647,7 +649,7 @@ export const make = Effect.gen(function* () {
               : entryWithLabel(registered, previous.target.label);
           const pinned = (yield* Ref.get(pinnedEnvironmentIds)).has(target.environmentId);
           const baseEntry: ConnectionCatalogEntry =
-            previous?.unsupportedReason !== undefined &&
+            previous?.unsupported !== undefined &&
             savedConnectionAddressKey(previous) === savedConnectionAddressKey(registered)
               ? { ...labelled, ...unsupportedState(previous) }
               : labelled;
@@ -982,12 +984,9 @@ export const make = Effect.gen(function* () {
       environmentId,
       Effect.gen(function* () {
         const entry = yield* getEntry(environmentId);
-        const retryUnsupported = enabled && entry.unsupportedReason !== undefined;
+        const retryUnsupported = enabled && entry.unsupported !== undefined;
         if (retryUnsupported && !hasSavedBearerRoute(entry)) {
-          return yield* new ConnectionBlockedError({
-            reason: "unsupported",
-            detail: entry.unsupportedReason,
-          });
+          return yield* entry.unsupported;
         }
         if (entry.enabled === enabled && !retryUnsupported) {
           return;
@@ -996,7 +995,7 @@ export const make = Effect.gen(function* () {
           yield* registrations.setEnabled(environmentId, enabled);
         }
         // A cached rejection can outlive a server update.
-        const { unsupportedReason: _reason, ...rest } = entry;
+        const { unsupported: _unsupported, ...rest } = entry;
         const next: ConnectionCatalogEntry = { ...(retryUnsupported ? rest : entry), enabled };
         // Update the lease in place so the supervisor keeps its generation and
         // durable streams; `installEntryLocked` would tear it down instead.
@@ -1101,16 +1100,15 @@ export const make = Effect.gen(function* () {
       environmentId,
       Effect.gen(function* () {
         const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
-        if (entry === undefined || entry.unsupportedReason === (error?.message ?? undefined))
-          return;
-        const { unsupportedReason: _previousReason, ...rest } = entry;
+        if (entry === undefined || entry.unsupported?.message === error?.message) return;
+        const { unsupported: _previous, ...rest } = entry;
         // Compatibility pauses connections without changing the user's saved on/off choice.
         const next: ConnectionCatalogEntry =
           error === null
             ? rest
             : {
                 ...rest,
-                unsupportedReason: error.message,
+                unsupported: error,
               };
         const lease = (yield* SubscriptionRef.get(serviceScopes)).get(environmentId);
         if (lease !== undefined) {

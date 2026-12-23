@@ -1,6 +1,7 @@
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 
+import type { MarkedText } from "../errors/translatable.ts";
 import { EMPTY_THREAD_HISTORY_META, type ThreadHistoryMeta } from "./threadHistoryMerge.ts";
 
 export type EnvironmentThreadStatus = "empty" | "cached" | "synchronizing" | "live" | "deleted";
@@ -8,7 +9,7 @@ export type EnvironmentThreadStatus = "empty" | "cached" | "synchronizing" | "li
 export interface EnvironmentThreadState {
   readonly data: Option.Option<OrchestrationV2ThreadProjection>;
   readonly status: EnvironmentThreadStatus;
-  readonly error: Option.Option<string>;
+  readonly error: Option.Option<MarkedText>;
   /**
    * Errors here are thread/history-local and must not be promoted into the environment
    * disconnect path.

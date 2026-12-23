@@ -79,7 +79,6 @@ import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { projectFileCacheKey } from "./fileContentRevision";
 import {
-  filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
   resolveFilePreviewPath,
   workspaceAssetResource,
@@ -1139,9 +1138,7 @@ function FilePreviewPanelContent({
               className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
             >
               <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-sm">
-                <p className="text-foreground">
-                  {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
-                </p>
+                <p className="text-foreground">{file.error}</p>
                 <p className="font-mono text-xs text-muted-foreground select-all">
                   <PathText path={attemptedPath ?? absolutePath ?? relativePath} />
                 </p>

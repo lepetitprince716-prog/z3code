@@ -153,10 +153,7 @@ export function AddEnvironmentDialog({
     } catch (error) {
       return fail(
         {
-          message:
-            error instanceof Error
-              ? (thrownErrorMessage(error, m) ?? error.message)
-              : gt`Couldn't add the workstation.`,
+          message: thrownErrorMessage(error, m) ?? gt`Couldn't add the workstation.`,
         },
         draft.host.trim() && !draft.pairingCode.trim() ? pairingCodeInput : hostInput,
       );
@@ -179,10 +176,7 @@ export function AddEnvironmentDialog({
       if (resumed) await directory.remove([new URL(address).origin]);
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        const detail =
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Couldn't add the workstation.`;
+        const detail = thrownErrorMessage(error, m) ?? gt`Couldn't add the workstation.`;
         if (session === savedBackendSessionRef.current) {
           const unreachable =
             isConnectionTransientError(error) &&

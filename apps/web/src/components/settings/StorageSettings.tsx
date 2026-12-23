@@ -8,6 +8,7 @@ import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import { type ComponentProps, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAtomValue } from "@effect/atom-react";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -386,6 +387,7 @@ function CleanupResults({
   environmentLabel: string;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const locale = useFormattingLocale();
   return (
     <>
@@ -403,7 +405,7 @@ function CleanupResults({
             description={
               <span className="block space-y-1 wrap-anywhere select-text">
                 <span className={`block ${entry.outcome === "failed" ? "text-destructive" : ""}`}>
-                  {entry.reason}
+                  {serverFailureText(entry.reason, messages)}
                 </span>
                 {[environmentLabel, entry.projectPath, entry.threadTitle, entry.path]
                   .filter((detail) => detail && detail !== name)
@@ -558,13 +560,13 @@ function CleanupSection() {
               toastManager.add({
                 type: "error",
                 title: gt`Cleanup failed on ${{ label: environment.label }}`,
-                description: failures[0]!.reason,
+                description: serverFailureText(failures[0]!.reason, m),
               });
           } else if (!isAtomCommandInterrupted(result)) {
             toastManager.add({
               type: "error",
               title: gt`Couldn't run cleanup on ${{ label: environment.label }}`,
-              description: String(squashAtomCommandFailure(result)),
+              description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? undefined,
             });
           }
         }),

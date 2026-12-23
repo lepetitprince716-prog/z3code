@@ -49,10 +49,7 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
   toastManager.add({
     type: "error",
     title,
-    description:
-      error instanceof Error
-        ? (thrownErrorMessage(error, m) ?? error.message)
-        : m(msg("The ACP operation failed.")),
+    description: thrownErrorMessage(error, m) ?? m(msg("The ACP operation failed.")),
   });
 }
 

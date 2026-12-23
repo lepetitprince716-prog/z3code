@@ -936,8 +936,9 @@ describe("EnvironmentThreads", () => {
         expect(requests.slice(1, 3)).toEqual(["925", "925"]);
         expect(yield* harness.loadEarlier()).toEqual({
           _tag: "error",
-          message: "History did not advance.",
+          error: ["Couldn't load earlier activity."],
         });
+        expect(requests.at(-1)).toBe("before-user");
         expect((yield* SubscriptionRef.get(harness.threadState)).history.loading).toBe(false);
       }),
     );
@@ -2217,7 +2218,7 @@ describe("EnvironmentThreads", () => {
       );
 
       expect(Option.getOrThrow(state.data)).toEqual(BASE_PROJECTION);
-      expect(Option.getOrThrow(state.error)).toBe("stream failed");
+      expect(Option.getOrThrow(state.error)).toEqual(["stream failed"]);
       expect(yield* Ref.get(harness.retryCount)).toBe(0);
 
       yield* harness.replaceSession;
@@ -2259,7 +2260,7 @@ describe("EnvironmentThreads", () => {
           Option.isSome(value.error),
         );
         expect(failed.status).toBe("empty");
-        expect(Option.getOrThrow(failed.error)).toBe("Couldn't synchronize the thread.");
+        expect(Option.getOrThrow(failed.error)).toEqual(["Couldn't synchronize the thread."]);
 
         yield* TestClock.adjust("60 seconds");
         expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(2);

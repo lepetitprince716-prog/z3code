@@ -2057,14 +2057,14 @@ describe("threadHistoryAutoLoad", () => {
     const errored = transitionThreadHistoryAutoLoad(started.state, {
       type: "sync",
       viewport: viewport({ scrollOffset: 0, contentSize: 600, timestampMs: 1_100 }),
-      boundary: boundary({ error: "Network offline" }),
+      boundary: boundary({ error: ["Network offline"] }),
     });
     expect(errored.state.phase).toBe("paused-error");
 
     const blocked = transitionThreadHistoryAutoLoad(errored.state, {
       type: "intent-up",
       viewport: viewport({ scrollOffset: 0, contentSize: 600, timestampMs: 1_200 }),
-      boundary: boundary({ error: "Network offline" }),
+      boundary: boundary({ error: ["Network offline"] }),
     });
     expect(blocked.effect).toBeNull();
     expect(blocked.state.phase).toBe("paused-error");

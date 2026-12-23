@@ -39,7 +39,7 @@ export const defaultProjectFallbackReadyAtom = Atom.family((projectKey: string |
     )
       return false;
     const entry = catalog.entries.get(remembered.environmentId);
-    if (!entry?.enabled || entry.unsupportedReason !== undefined) return true;
+    if (!entry?.enabled || entry.unsupported !== undefined) return true;
     if (get(environmentShell.statusAtom(remembered.environmentId)) === "live") return true;
     const connection = AsyncResult.getOrElse(
       get(environmentCatalog.stateAtom(remembered.environmentId)),

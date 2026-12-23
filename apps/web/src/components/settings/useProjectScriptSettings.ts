@@ -44,10 +44,7 @@ function reportScriptFailure(result: AtomCommandResult<unknown, unknown>) {
     toastManager.add({
       type: "error",
       title: m(msg("Couldn't save project scripts")),
-      description:
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : m(msg("An error occurred.")),
+      description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     });
   }
   return mapAtomCommandResult(result, () => undefined);

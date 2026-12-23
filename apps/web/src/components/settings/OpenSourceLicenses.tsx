@@ -49,16 +49,15 @@ const licenseManifestAtom = Atom.make(
       try: () => decodeThirdPartyLicenseManifest(body, m),
       catch: (error) =>
         new LicenseManifestLoadError({
-          message:
-            error instanceof Error
-              ? (thrownErrorMessage(error, m) ?? error.message)
-              : m(msg("The license manifest could not load.")),
+          message: thrownErrorMessage(error, m) ?? m(msg("The license manifest could not load.")),
         }),
     });
   }).pipe(
     Effect.catchTags({
-      HttpClientError: (error) =>
-        Effect.fail(new LicenseManifestLoadError({ message: error.message })),
+      HttpClientError: () =>
+        Effect.fail(
+          new LicenseManifestLoadError({ message: m(msg("The license manifest could not load.")) }),
+        ),
     }),
     Effect.timeoutOrElse({
       duration: "30 seconds",

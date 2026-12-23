@@ -82,6 +82,7 @@ import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shar
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { serverTextLabel } from "../contractLabels.ts";
+import { serverFailureText } from "../errors/translatable.ts";
 import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -755,7 +756,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     case "system_notice":
       return systemNoticeText(item, resolve) || null;
     case "error":
-      return item.failure.message;
+      return serverFailureText(item.failure.message, resolve);
     case "compaction":
     case "handoff":
       return item.summary ?? null;

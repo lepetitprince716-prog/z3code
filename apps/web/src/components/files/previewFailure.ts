@@ -1,10 +1,9 @@
 import * as Schema from "effect/Schema";
 import type { PreviewFailureCode } from "./previewFailureMessages";
 
-/** A preview failure that crosses a worker boundary: a code the window translates, or text from a library. */
+/** A preview failure that crosses a worker boundary. The window puts the code into words. */
 export type PreviewFailure = {
-  readonly message: string;
-  readonly code?: PreviewFailureCode;
+  readonly code: PreviewFailureCode;
   readonly sizeBytes?: number | undefined;
 };
 
@@ -17,8 +16,7 @@ export class PreviewError extends Schema.TaggedError<PreviewError>()("PreviewErr
 const isPreviewError = Schema.is(PreviewError);
 
 export function previewFailure(cause: unknown, fallback: PreviewFailureCode): PreviewFailure {
-  if (isPreviewError(cause))
-    return { code: cause.code, message: cause.code, sizeBytes: cause.sizeBytes };
-  if (cause instanceof Error) return { message: cause.message };
-  return { code: fallback, message: fallback };
+  return isPreviewError(cause)
+    ? { code: cause.code, sizeBytes: cause.sizeBytes }
+    : { code: fallback };
 }

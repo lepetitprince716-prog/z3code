@@ -971,8 +971,7 @@ function OpenLogsButton({ environmentId }: { readonly environmentId: Environment
     toastManager.add({
       type: "error",
       title: gt`Couldn't open the logs folder`,
-      description:
-        error instanceof Error ? (thrownErrorMessage(error, resolveMessage) ?? error.message) : "",
+      description: thrownErrorMessage(error, resolveMessage) ?? "",
     });
   };
   return (

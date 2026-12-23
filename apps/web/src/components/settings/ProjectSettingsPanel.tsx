@@ -112,10 +112,7 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
             stackedThreadToast({
               type: "error",
               title: gt`Couldn't save grouping rule`,
-              description:
-                error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-                  : gt`An error occurred.`,
+              description: thrownErrorMessage(error, resolveMessage) ?? gt`An error occurred.`,
             }),
           );
         });

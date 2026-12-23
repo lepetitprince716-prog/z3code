@@ -27,7 +27,11 @@ import {
   trimMessageText,
 } from "@t3tools/shared/model";
 import { getProviderModelCapabilities } from "../providerModels";
-import { sanitizeThreadErrorMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  sanitizeThreadErrorMessage,
+  serverFailureText,
+  thrownErrorMessage,
+} from "@t3tools/client-runtime/errors";
 import type {
   EnvironmentThread,
   EnvironmentThreadShell,
@@ -899,7 +903,7 @@ export async function waitForRevertedMessage(
       if (!thread) return;
       const failure = thread.thread.rollbackFailure;
       if (failure?.requestId === requestId) {
-        finish(new Error(failure.message));
+        finish(new Error(serverFailureText(failure.message, m)));
         return;
       }
       if (

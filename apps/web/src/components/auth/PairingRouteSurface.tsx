@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { readPairingCode } from "@t3tools/shared/remote";
 import { msg, T, useGT } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -151,13 +152,5 @@ export function PairingRouteSurface({
 }
 
 function errorMessageFromUnknown(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-
-  if (typeof error === "string" && error.trim().length > 0) {
-    return error;
-  }
-
-  return m(msg("Pairing did not work. Try again."));
+  return errorDisplayMessage(error, m) ?? m(msg("Pairing did not work. Try again."));
 }

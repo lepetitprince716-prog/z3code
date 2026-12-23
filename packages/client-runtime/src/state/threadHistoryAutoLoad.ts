@@ -1,3 +1,5 @@
+import type { MarkedText } from "../errors/translatable.ts";
+
 export type ThreadHistoryAutoLoadTarget =
   | { readonly kind: "top" }
   | { readonly kind: "gap"; readonly seamItemId: string };
@@ -13,7 +15,7 @@ export interface ThreadHistoryAutoLoadGap {
 export interface ThreadHistoryAutoLoadBoundary {
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
-  readonly error: string | null;
+  readonly error: MarkedText | null;
   /** Identifier of the oldest loaded boundary item/cursor; changes on prepends, not live appends. */
   readonly leadingItemId: string | null;
   readonly gaps: ReadonlyArray<ThreadHistoryAutoLoadGap>;

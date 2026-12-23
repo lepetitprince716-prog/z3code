@@ -6,7 +6,11 @@ import type { M } from "gt-i18n";
 
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
-import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
+import type {
+  ConnectionBlockedError,
+  ConnectionTarget,
+  SupervisorConnectionState,
+} from "./model.ts";
 import { connectionRouteId, connectionRoutes, routeHttpBaseUrl } from "./routes.ts";
 
 export type EnvironmentConnectionPhase =
@@ -50,6 +54,10 @@ function failureError(
     traceId: failure?.traceId ?? null,
   };
 }
+
+export const presentUnsupported = (
+  error: ConnectionBlockedError,
+): EnvironmentConnectionPresentation => ({ phase: "unsupported", ...failureError(error) });
 
 export function presentConnectionState(
   state: SupervisorConnectionState,

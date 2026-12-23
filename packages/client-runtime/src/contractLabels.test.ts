@@ -28,16 +28,17 @@ describe("providerStatusText", () => {
       "Could not start Codex CLI (`/opt/codex`). Check the configured binary path.",
       "<Couldn't start Codex CLI (`/opt/codex`). Check the configured binary path.>",
     ],
+    [
+      'Codex CLI is not signed in. Run `codex login` with CODEX_HOME set to "/srv/codex".',
+      '<Codex CLI is not signed in. Run `codex login` in a terminal on this workstation with CODEX_HOME set to "/srv/codex", then try again.>',
+    ],
   ])("translates the server's sentence %s", (sent, shown) => {
     expect(providerStatusText(sent, translated)).toBe(shown);
   });
 
-  it("keeps what a provider says and a sign-in command it would have to shorten", () => {
+  it("keeps what a provider says", () => {
     const own = "Quota exhausted for project 12.";
     expect(providerStatusText(own, translated)).toBe(own);
-    const withHome =
-      'Codex CLI is not signed in. Run `codex login` with CODEX_HOME set to "/srv/codex".';
-    expect(providerStatusText(withHome, translated)).toBe(withHome);
   });
 });
 

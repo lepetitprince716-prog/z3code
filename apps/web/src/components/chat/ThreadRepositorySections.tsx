@@ -268,7 +268,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
         stackedThreadToast({
           type: "error",
           title: m(msg`Couldn't add ${{ name: repository.name }}`),
-          description: thrownErrorMessage(error, m) ?? String(error),
+          description: thrownErrorMessage(error, m) ?? undefined,
         }),
       );
       return;

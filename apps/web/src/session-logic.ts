@@ -17,6 +17,7 @@ import {
   type ProviderApprovalDecision,
 } from "@t3tools/contracts";
 import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
+import { serverFailureText } from "@t3tools/client-runtime/errors";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
@@ -326,7 +327,7 @@ function providerErrorPresentation(
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
           : serverTextLabel(item.title?.trim() ?? "", resolve) || resolve(msg("Provider error")),
-      detail: serverTextLabel(item.failure.message, resolve),
+      detail: serverFailureText(item.failure.message, resolve),
     };
   }
   const progress =
@@ -378,7 +379,7 @@ function providerErrorPresentation(
       : "";
   return {
     label,
-    detail: `${item.failure.message}${retryDelay}`,
+    detail: `${serverFailureText(item.failure.message, resolve)}${retryDelay}`,
   };
 }
 

@@ -2,7 +2,14 @@ import { EnvironmentId, PeerLinkError } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import { linkBackOffer, linkBatchCandidates, linkBatchSummary, runLinkBatch } from "./linkBatch.ts";
+import { markedTextEnglish } from "./errors/translatable.ts";
+import {
+  type LinkBatchOutcome,
+  linkBackOffer,
+  linkBatchCandidates,
+  linkBatchSummary,
+  runLinkBatch,
+} from "./linkBatch.ts";
 import type { LinkableMachine } from "./linkRequest.ts";
 
 const machine = (name: string, overrides: Partial<LinkableMachine> = {}): LinkableMachine => ({
@@ -15,6 +22,15 @@ const machine = (name: string, overrides: Partial<LinkableMachine> = {}): Linkab
   ...overrides,
 });
 const id = (name: string) => EnvironmentId.make(`environment-${name}`);
+
+/** The outcomes with each failure's detail as the English text it shows. */
+const shown = (outcomes: ReadonlyMap<EnvironmentId, LinkBatchOutcome>) => {
+  const read = (outcome: LinkBatchOutcome): object =>
+    outcome.kind === "failed"
+      ? { ...outcome, detail: outcome.detail && markedTextEnglish(outcome.detail) }
+      : { ...outcome, ...(outcome.back && { back: read(outcome.back) }) };
+  return Object.fromEntries([...outcomes].map(([key, outcome]) => [key, read(outcome)]));
+};
 
 describe("linkBatchCandidates", () => {
   it("offers only machines the client can mint a code on and has an address for", () => {
@@ -86,18 +102,18 @@ describe("runLinkBatch", () => {
     });
     // A machine with no code is never linked.
     expect(linked.length).toBe(4);
-    expect(Object.fromEntries(outcomes)).toEqual({
+    expect(shown(outcomes)).toEqual({
       [id("a")]: { kind: "linked" },
       [id("b")]: {
         kind: "failed",
         failure: "code_refused",
-        detail: "The peer refused the sign-in.",
+        detail: "The other workstation refused the link.",
       },
       [id("c")]: { kind: "failed", failure: "unreachable", detail: "c did not answer." },
       [id("d")]: {
         kind: "failed",
         failure: "wrong_environment",
-        detail: "d answered as another environment, Impostor.",
+        detail: "d belongs to another workstation, Impostor.",
       },
       [id("e")]: { kind: "failed", failure: "no_code", detail: null },
     });
@@ -191,7 +207,7 @@ describe("runLinkBatch link back", () => {
       },
       refreshLinks: () => {},
     });
-    expect(Object.fromEntries(outcomes)).toEqual({
+    expect(shown(outcomes)).toEqual({
       [id("a")]: { kind: "linked", back: { kind: "linked" } },
       [id("b")]: {
         kind: "linked",

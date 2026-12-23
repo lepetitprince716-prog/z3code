@@ -1,5 +1,3 @@
-import { mFallback, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type EnvironmentId,
@@ -116,12 +114,7 @@ function shellStatusForSnapshot(
   return Option.isSome(snapshot) ? "cached" : "empty";
 }
 
-const SHELL_SYNCHRONIZATION_ERROR_MESSAGE = msg("Couldn't synchronize workstation data.");
-
-/** @public The shell's sync error in the active language; other messages stay as they are. */
-export function shellErrorText(error: string, resolve: M = mFallback): string {
-  return error === SHELL_SYNCHRONIZATION_ERROR_MESSAGE ? resolve(error) : error;
-}
+const SHELL_SYNCHRONIZATION_ERROR_MESSAGE = "Couldn't synchronize workstation data.";
 
 /**
  * Replay does not refresh the older-settled cut, rows that left the newest window, or

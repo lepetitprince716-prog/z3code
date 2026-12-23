@@ -124,17 +124,13 @@ const USER_FACING_FAILURE_TAGS = new Set(["EnvironmentAuthorizationError", "Peer
  * copy, so the pairing code can never surface in the UI.
  */
 export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallback): string {
-  if (
+  const known =
     typeof failure === "object" &&
     failure !== null &&
     "_tag" in failure &&
     typeof failure._tag === "string" &&
-    USER_FACING_FAILURE_TAGS.has(failure._tag) &&
-    "message" in failure &&
-    typeof failure.message === "string" &&
-    failure.message.trim().length > 0
-  ) {
-    return errorDisplayMessage(failure, resolve) ?? failure.message;
-  }
-  return resolve(msg("Couldn't answer the request. Try again."));
+    USER_FACING_FAILURE_TAGS.has(failure._tag)
+      ? errorDisplayMessage(failure, resolve)
+      : null;
+  return known ?? resolve(msg("Couldn't answer the request. Try again."));
 }

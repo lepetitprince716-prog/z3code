@@ -11,6 +11,8 @@ import * as DateTime from "effect/DateTime";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
 
+import type { MarkedText } from "../errors/translatable.ts";
+
 export type ThreadHistoryGapSeam = {
   readonly seamItemId: string;
   readonly ordinal: number;
@@ -27,7 +29,7 @@ export type ThreadHistoryMeta = {
   readonly topSeam?: ThreadHistoryGapSeam;
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
-  readonly error: string | null;
+  readonly error: MarkedText | null;
   readonly expanded: boolean;
   readonly latestLocalTurnOrdinal: number | null;
   /** In timeline order. Only a thread of its own rows has any: their ordinals place a page. */
