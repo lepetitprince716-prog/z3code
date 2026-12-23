@@ -31,7 +31,7 @@ import {
   MenuItemLabel,
   MenuPopup,
   MenuSearchInput,
-  MenuSeparator,
+  MenuTextInput,
   MenuTrigger,
 } from "./ui/menu";
 
@@ -89,8 +89,9 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
       ? choices
       : choices.filter((choice) => matchesFilter(choice, normalizedFilter));
   const filterable = choices.length > FILTER_ABOVE_CHOICES;
-  // Base UI focuses a Menu.List on click open; keep small menus without a filter as they were.
-  const Items = filterable ? MenuPrimitive.List : Fragment;
+  // On a click, Base UI focuses the Menu.List if there is one, else the first field, which would
+  // put the caret in the base branch below the repositories.
+  const Items = filterable || props.offersBaseBranch ? MenuPrimitive.List : Fragment;
 
   const menu = (
     <Menu onOpenChange={(open) => (open ? refresh() : setFilter(""))}>
@@ -106,7 +107,7 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
         <FolderGitIcon aria-hidden />
         <ComposerContextLabel>{selection.label}</ComposerContextLabel>
       </MenuTrigger>
-      <MenuPopup align="start" side="top" {...composerFloatingLayerProps}>
+      <MenuPopup align="start" {...composerFloatingLayerProps}>
         {filterable ? (
           <MenuSearchInput
             autoFocus
@@ -157,42 +158,40 @@ export const WorktreeRepositoriesControl = memo(function WorktreeRepositoriesCon
               </MenuCheckboxItem>
             ))}
           </MenuGroup>
+          <MenuGroup className="mt-2">
+            <MenuItem
+              closeOnClick={false}
+              disabled={selected.size === choices.length}
+              onClick={() => choose(choices.map((choice) => choice.repositoryPath))}
+            >
+              <T>Select all</T>
+            </MenuItem>
+            <MenuItem
+              closeOnClick={false}
+              disabled={chosen !== undefined && selected.size === 0}
+              onClick={() => choose([])}
+            >
+              <T>Select none</T>
+            </MenuItem>
+          </MenuGroup>
           {props.offersBaseBranch ? (
-            <>
-              <MenuSeparator />
-              <MenuGroup>
-                <MenuGroupLabel>
-                  <T>Start from this branch where a repository has it</T>
-                </MenuGroupLabel>
-                <MenuSearchInput
-                  value={baseBranch}
-                  onChange={(event) =>
-                    setWorktreeBaseBranch(
-                      props.project,
-                      trimAsciiWhitespace(event.currentTarget.value),
-                    )
-                  }
-                  placeholder={gt`Each repository's default branch`}
-                  aria-label={gt`Base branch`}
-                />
-              </MenuGroup>
-            </>
+            <MenuGroup className="mt-2">
+              <MenuGroupLabel>
+                <T>Start from this branch where a repository has it</T>
+              </MenuGroupLabel>
+              <MenuTextInput
+                value={baseBranch}
+                onChange={(event) =>
+                  setWorktreeBaseBranch(
+                    props.project,
+                    trimAsciiWhitespace(event.currentTarget.value),
+                  )
+                }
+                placeholder={gt`Each repository's default branch`}
+                aria-label={gt`Base branch`}
+              />
+            </MenuGroup>
           ) : null}
-          <MenuSeparator />
-          <MenuItem
-            closeOnClick={false}
-            disabled={selected.size === choices.length}
-            onClick={() => choose(choices.map((choice) => choice.repositoryPath))}
-          >
-            <T>Select all</T>
-          </MenuItem>
-          <MenuItem
-            closeOnClick={false}
-            disabled={chosen !== undefined && selected.size === 0}
-            onClick={() => choose([])}
-          >
-            <T>Select none</T>
-          </MenuItem>
         </Items>
       </MenuPopup>
     </Menu>

@@ -21,7 +21,14 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import React, { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import React, {
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   keybindingValueForCommand,
@@ -189,6 +196,7 @@ export function ProjectScriptEditorDialog({
   }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useComposerMenuState(!canEditActions);
   const [deleteName, setDeleteName] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -201,13 +209,14 @@ export function ProjectScriptEditorDialog({
         }}
       >
         {/* The form owns its fields so a keystroke re-renders it, not the dialog chrome. */}
-        <DialogPopup>
+        <DialogPopup initialFocus={nameInput}>
           {shown ? (
             <ProjectScriptEditorForm
               key={shown.key}
               environmentId={environmentId}
               editScope={editScope}
               request={shown.request}
+              nameInput={nameInput}
               scripts={scripts}
               validationError={validationError}
               onValidationError={setValidationError}
@@ -265,6 +274,7 @@ function ProjectScriptEditorForm({
   environmentId,
   editScope,
   request,
+  nameInput,
   scripts,
   validationError,
   onValidationError: setValidationError,
@@ -275,6 +285,7 @@ function ProjectScriptEditorForm({
   environmentId: EnvironmentId;
   editScope: typeof AuthOrchestrationOperateScope | typeof AuthSettingsWriteScope;
   request: ProjectScriptEditorRequest;
+  nameInput: RefObject<HTMLInputElement | null>;
   scripts: ReadonlyArray<ProjectScript>;
   validationError: string | null;
   onValidationError: (error: string | null) => void;
@@ -498,8 +509,8 @@ function ProjectScriptEditorForm({
                   </PopoverPopup>
                 </Popover>
                 <Input
+                  ref={nameInput}
                   id="script-name"
-                  autoFocus
                   placeholder={gt({ context: "example action name" })`Test`}
                   value={name}
                   onChange={(event) => setName(event.target.value)}

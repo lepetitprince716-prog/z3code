@@ -9,6 +9,8 @@ const searches = vi.hoisted(() => ({
   requested: [] as string[],
 }));
 
+const connection = vi.hoisted(() => ({ disconnected: null as string | null }));
+
 const primaryEnvironmentId = EnvironmentId.make("primary");
 const activeThreadRef = {
   environmentId: primaryEnvironmentId,
@@ -25,7 +27,12 @@ vi.mock(import("../../hooks/useActiveProjectTarget"), () => ({
 }));
 vi.mock(import("../../state/filesystem"), async (original) => ({
   ...(await original()),
-  useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
+  useFilesystemReadAccess: () => ({
+    canReadFiles: true,
+    isPending: false,
+    error: null,
+    disconnected: connection.disconnected,
+  }),
 }));
 vi.mock(import("../../state/projects"), async (original) => {
   const actual = await original();
@@ -153,5 +160,23 @@ describe("useProjectFilePickerQuery", () => {
     await userEvent.keyboard("{Enter}");
     expect(openFile).toHaveBeenCalledWith(activeThreadRef, "src/delta.ts");
     expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("says the workstation is reconnecting instead of how the request failed", async () => {
+    const registry = resetSearches();
+    registry.set(searchAtom(""), AsyncResult.fail(new Error("POST http://127.0.0.1/rpc 503")));
+    connection.disconnected = "Reconnecting…";
+    try {
+      await using screen = await render(
+        <RegistryContext.Provider value={registry}>
+          <ProjectFilePicker setOpen={vi.fn()} />
+        </RegistryContext.Provider>,
+        { router: false },
+      );
+      await expect.element(screen.getByText("Reconnecting…")).toBeVisible();
+      expect(document.body.textContent).not.toContain("503");
+    } finally {
+      connection.disconnected = null;
+    }
   });
 });

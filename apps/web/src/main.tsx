@@ -11,7 +11,6 @@ import { trackKeyboardLayout } from "./keyboardLayout";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
-import { chunkLoadState } from "./lib/chunkReloadGuard";
 
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
@@ -21,18 +20,10 @@ const router = startAppServices();
 const initialRouteLoad = router.load();
 
 // Load the route before the locale so settings can hydrate first.
-export const startup = initialRouteLoad
-  .then(whenLocaleReady)
-  .then(() => {
-    // Route chunk failures resolve router.load() and surface later through the error boundary.
-    if (chunkLoadState.reloadScheduled) return;
-    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-      <React.StrictMode>
-        <AppRoot router={router} />
-      </React.StrictMode>,
-    );
-  })
-  .catch((error: unknown) => {
-    if (chunkLoadState.reloadScheduled) return;
-    throw error;
-  });
+export const startup = initialRouteLoad.then(whenLocaleReady).then(() => {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <AppRoot router={router} />
+    </React.StrictMode>,
+  );
+});

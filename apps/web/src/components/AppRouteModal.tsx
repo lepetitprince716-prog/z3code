@@ -189,6 +189,7 @@ export function AppRouteModalClose() {
       render={
         <DialogPrimitive.Close
           aria-label={gt`Close`}
+          className="print:hidden"
           render={<Button size="icon-sm" variant="ghost" />}
         />
       }

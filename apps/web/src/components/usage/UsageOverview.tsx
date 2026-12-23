@@ -41,6 +41,7 @@ import { UsageEmpty } from "./UsageEmpty";
 import { UsageModelDialog, type UsageTimeline } from "./UsageModelDialog";
 import { UsageRanking } from "./UsageRanking";
 import { UsageTotals, type UsageTotal } from "./UsageTotals";
+import { UsageAwayNotice } from "./UsageUnreadable";
 import { breakdownHourLabel, formatUsdTick } from "./usageBreakdown";
 import { sortUsageProviders, usageProviderTones, type UsageProviderRef } from "./usageProviders";
 import { METRIC_OPTIONS, type UsageMetric } from "./usageShortcuts";
@@ -119,6 +120,7 @@ function useUsageTimeline(
 
 function useCoverageNotices(
   usage: UsageView,
+  isAway: boolean,
   failedTurns: readonly EnvironmentId[],
 ): readonly string[] {
   const gt = useGT();
@@ -127,7 +129,7 @@ function useCoverageNotices(
     usage.selectedEnvironments.map((environment) => [environment.environmentId, environment.label]),
   );
   return [
-    ...usage.selectedEnvironments.flatMap((environment) =>
+    ...(isAway ? [] : usage.selectedEnvironments).flatMap((environment) =>
       environment.error !== null
         ? [gt`${{ environment: environment.label }}: ${{ error: environment.error }}`]
         : environment.isConnected
@@ -167,6 +169,7 @@ const readsTranscripts = (
 export function UsageOverview({
   turns,
   usage,
+  isAway,
   window,
   environmentIds,
   metric: preferredMetric,
@@ -180,6 +183,8 @@ export function UsageOverview({
 }: {
   readonly turns: ShownTurnMeters<UsageSummaryInput>;
   readonly usage: UsageView;
+  /** No selected workstation is connected; the figures are those it reported before. */
+  readonly isAway: boolean;
   /** The chosen window. What is shown can still belong to the one before. */
   readonly window: UsageSummaryInput;
   readonly environmentIds: readonly EnvironmentId[];
@@ -220,6 +225,7 @@ export function UsageOverview({
     })),
   );
   const isReadingTranscripts =
+    !isAway &&
     (shown === null ||
       shown.window !== window ||
       usageLoadingState(selectedEnvironments).partial) &&
@@ -237,7 +243,14 @@ export function UsageOverview({
     tokens: gt`Tokens`,
     cost: gt`Estimated cost`,
   };
+  const turnProviders = turnUsage.providers.map((provider) =>
+    provider === UNNAMED_PROVIDER ? { ...provider, label: gt`Other agents` } : provider,
+  );
+  const everyProvider = sortUsageProviders([...turnProviders, ...recordedProviders]);
+  const isEmpty = everyProvider.length === 0 && turnUsage.known && !isReadingTranscripts;
   const totals = (["turns", "tokens", "cost"] as const).flatMap((metric): UsageTotal[] => {
+    // Without turns, what the agents recorded themselves is all there can be to show.
+    if (isEmpty && (metric === "turns" || !canAsk)) return [];
     const figure = figures[metric];
     const command = METRIC_OPTIONS.find((option) => option.value === metric)!.command;
     const total = { metric, label: labels[metric], shortcut: shortcutHint(command) };
@@ -270,10 +283,6 @@ export function UsageOverview({
   const valueOf = (provider: UsageProviderRef) =>
     [...values.values()].reduce((sum, period) => sum + (period.get(provider.key) ?? 0), 0);
 
-  const turnProviders = turnUsage.providers.map((provider) =>
-    provider === UNNAMED_PROVIDER ? { ...provider, label: gt`Other agents` } : provider,
-  );
-  const everyProvider = sortUsageProviders([...turnProviders, ...recordedProviders]);
   const tones = usageProviderTones(everyProvider);
   const legend = (fromTranscripts ? sortUsageProviders(recordedProviders) : turnProviders).filter(
     (provider) => hiddenProviders.has(provider.key) || valueOf(provider) > 0,
@@ -299,20 +308,20 @@ export function UsageOverview({
     formatReadoutPeriod: timeline.formatReadoutPeriod,
     minStep: metric === "cost" ? 0.01 : 1,
   };
-  const isStale = fromTranscripts ? isReadingTranscripts : turns.window !== window;
+  const isStale = shownWindow !== window || (fromTranscripts && isReadingTranscripts);
   const projectsByTokens = metric !== "turns" && turnUsage.total.reportedTurns > 0;
-  const notices = useCoverageNotices(usage, turns.read.failed);
+  const notices = useCoverageNotices(usage, isAway, isAway ? [] : turns.read.failed);
   const isUnknown = totals.length === 0;
-  const isEmpty = everyProvider.length === 0 && turnUsage.known && !isReadingTranscripts;
   const periodLabel = resolution === "hour" ? gt`Hour` : gt`Day`;
 
   return (
     <>
       <section className="flex flex-col gap-4">
+        {isAway ? <UsageAwayNotice environments={selectedEnvironments} /> : null}
         <UsageHeading period={period}>
           <UsageTotals
             label={gt`Usage metric`}
-            totals={isEmpty ? [] : totals}
+            totals={totals}
             selected={metric}
             stale={isStale}
             onSelect={(next) => {
@@ -426,6 +435,7 @@ export function UsageOverview({
             ) : (
               <TurnDetails
                 usage={turnUsage}
+                canAsk={canAsk}
                 periodLabel={periodLabel}
                 formatPeriod={timeline.formatRowPeriod}
               />

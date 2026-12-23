@@ -31,10 +31,12 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
   });
   vi.stubGlobal("window", page);
   vi.stubGlobal("document", { getElementById: () => ({}) });
+  vi.stubGlobal("fetch", async () => new Response());
   try {
     const { boot } = await import("./bootstrap");
     await boot;
     page.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
+    await (await import("./lib/chunkReloadGuard")).recoverFromChunkLoadError();
     return reload;
   } finally {
     vi.unstubAllGlobals();

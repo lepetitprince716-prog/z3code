@@ -12,6 +12,7 @@ import {
 } from "../../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../../keybindings";
+import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../state/server";
@@ -86,10 +87,29 @@ interface SettingsScopeMenuProps {
   readonly onChange: (next: SettingsScopeSearch) => void;
 }
 
-/** Beside the actions on a wide window, a row of its own on a phone. */
-export function SettingsScopeRow({ children }: { readonly children: ReactNode }) {
+/** Where the header has room for the menus between a title and two actions. Three never have it. */
+const BESIDE_TITLE_CLASS_NAME = {
+  1: "md:@min-[40rem]/settings-header:order-none md:@min-[40rem]/settings-header:m-0 md:@min-[40rem]/settings-header:max-w-max md:@min-[40rem]/settings-header:flex-nowrap md:@min-[40rem]/settings-header:basis-0 md:@min-[40rem]/settings-header:p-0",
+  2: "md:@min-[48rem]/settings-header:order-none md:@min-[48rem]/settings-header:m-0 md:@min-[48rem]/settings-header:max-w-max md:@min-[48rem]/settings-header:flex-nowrap md:@min-[48rem]/settings-header:basis-0 md:@min-[48rem]/settings-header:p-0",
+  3: "",
+} as const;
+
+/** Beside the title where the header has room for the menus, on a line of its own elsewhere. */
+export function SettingsScopeRow({
+  menus,
+  children,
+}: {
+  readonly menus: keyof typeof BESIDE_TITLE_CLASS_NAME;
+  readonly children: ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:order-last max-md:basis-full max-md:px-2.5 max-md:pb-1 md:max-w-sm">
+    <div
+      className={cn(
+        // It grows before the title does, so a menu is cut only once the title has no room to give.
+        "order-last flex min-w-0 grow-9999 basis-full flex-wrap items-center gap-1 pb-1 max-md:px-2.5 md:-ms-2.5",
+        BESIDE_TITLE_CLASS_NAME[menus],
+      )}
+    >
       {children}
     </div>
   );
@@ -120,9 +140,10 @@ export function SettingsScopeMenus({ pathname }: { pathname: string }) {
     environments.length > 1 ||
     (search.machine !== undefined &&
       !environments.some((environment) => environment.environmentId === search.machine));
-  if (!showsProject && !showsEnvironment && !hasCheckouts) return null;
+  const menus = [showsProject, showsEnvironment, hasCheckouts].filter(Boolean).length;
+  if (menus !== 1 && menus !== 2 && menus !== 3) return null;
   return (
-    <SettingsScopeRow>
+    <SettingsScopeRow menus={menus}>
       {showsProject ? <ProjectScopeMenu {...props} /> : null}
       {showsEnvironment ? <EnvironmentScopeMenu {...props} /> : null}
       {hasCheckouts ? <CheckoutScopeMenu {...props} /> : null}

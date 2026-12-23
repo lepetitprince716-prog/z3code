@@ -55,6 +55,9 @@ describe("ProviderEnvironmentSection", () => {
     await expect.element(name).toHaveFocus();
     await userEvent.keyboard("OPENAI_API_KEY{Tab}");
     await expect.element(name).toHaveAccessibleDescription(/^Not saved\. z3code keeps no keys/);
+    const value = screen.getByLabelText("Environment variable value 2");
+    await expect.element(value).toHaveFocus();
+    await expect.element(value).toHaveAttribute("readonly");
 
     await userEvent.fill(screen.getByLabelText("Environment variable value 1"), "debug");
     await userEvent.tab();
@@ -68,5 +71,35 @@ describe("ProviderEnvironmentSection", () => {
       screen.getByRole("button", { name: "Remove environment variable 2FAST" }),
     );
     await expect.element(add).toHaveFocus();
+  });
+
+  it("refuses the row that takes a name another row has, whichever comes first", async () => {
+    const onChange = vi.fn();
+    await using screen = await render(
+      <ProviderEnvironmentSection
+        environment={[
+          { name: "LOG_LEVEL", value: "info" },
+          { name: "REGION", value: "north" },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    const first = screen.getByRole("textbox", { name: "Environment variable name 1" });
+    const second = screen.getByRole("textbox", { name: "Environment variable name 2" });
+    await userEvent.fill(first, "REGION");
+    await userEvent.tab();
+    await expect
+      .element(first)
+      .toHaveAccessibleDescription("Not saved. Another row already sets REGION.");
+    await expect.element(second).not.toHaveAttribute("aria-invalid", "true");
+    expect(onChange).toHaveBeenLastCalledWith([{ name: "REGION", value: "north" }]);
+
+    await userEvent.fill(second, "ZONE");
+    await userEvent.tab();
+    await expect.element(first).not.toHaveAttribute("aria-invalid", "true");
+    expect(onChange).toHaveBeenLastCalledWith([
+      { name: "REGION", value: "info" },
+      { name: "ZONE", value: "north" },
+    ]);
   });
 });

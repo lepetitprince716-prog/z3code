@@ -234,9 +234,14 @@ function CommandPaletteRowContent({
         )}
       </span>
       {message ? (
-        <span className={cn(DETAIL_CLASS, "flex-1")}>
-          <ThreadSearchMatchExcerpt match={message} />
-        </span>
+        <>
+          <span className={cn(DETAIL_CLASS, "flex-1")}>
+            <ThreadSearchMatchExcerpt match={message} />
+          </span>
+          <span className={cn(DETAIL_CLASS, "max-w-1/4 shrink-0 max-sm:hidden")}>
+            {item.description}
+          </span>
+        </>
       ) : (
         <span
           className={cn(

@@ -69,6 +69,7 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
+  secondaryLabel: "Secondary",
   readOnly: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
@@ -94,6 +95,7 @@ function setup() {
   state.run.mockReset();
   state.tasks = [task];
   state.secondary = false;
+  state.secondaryLabel = "Secondary";
   state.readOnly = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
@@ -106,7 +108,7 @@ function setup() {
 }
 
 function secondaryEnvironment() {
-  return { ...environment(), environmentId: secondaryId, label: "Secondary" };
+  return { ...environment(), environmentId: secondaryId, label: state.secondaryLabel };
 }
 
 vi.mock(import("../../state/session"), async (original) => ({
@@ -490,6 +492,45 @@ describe("ScheduledTasksSettings", () => {
     await userEvent.fill(name, "Morning review");
     await expect.element(page.getByText("Enter a name.")).not.toBeInTheDocument();
     await expect.element(prompt).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("lets the last day go, says that one is needed and does not save without it", async () => {
+    setupEffortTask();
+    state.tasks = [
+      {
+        ...task,
+        threadId: null,
+        schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [3] },
+      },
+    ];
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    const days = page.getByRole("group", { name: "Days to run" });
+    await days.getByRole("button", { name: "Wed" }).click();
+    await expect.element(page.getByText("Choose at least one day.")).toBeVisible();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await expect.element(days.getByRole("button", { name: "Mon" })).toHaveFocus();
+    expect(state.upsert).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("Choose at least one day.")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1] },
+        }),
+      }),
+    );
+  });
+
+  it("tells two workstations of one name apart once one is chosen", async () => {
+    setup();
+    state.secondary = true;
+    state.secondaryLabel = "Laptop";
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Laptop · laptop");
   });
 
   it("saves a changed effort and drops options when switching models", async () => {

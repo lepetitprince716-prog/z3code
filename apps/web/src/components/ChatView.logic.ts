@@ -106,6 +106,7 @@ import { derivePhase, type TimelineEntry } from "../session-logic";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   resolveSelectableProviderInstanceEntry,
+  withoutUnusableProviderInstances,
   type ProviderInstanceEntry,
 } from "../providerInstances";
 
@@ -400,6 +401,8 @@ export function resolveComposerProviderSelection(input: {
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
   lockedInstanceId: ProviderInstanceId | null | undefined;
+  /** A new thread nobody picked a model for starts on another agent when its own cannot run. */
+  replacesUnusable?: boolean;
 }) {
   const requestedInstanceId = input.candidateInstanceIds.find(
     (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
@@ -418,7 +421,10 @@ export function resolveComposerProviderSelection(input: {
     input.lockedProvider === "antigravity" &&
     input.lockedInstanceId != null &&
     lockedContinuationGroupKey === null;
-  const compatibleEntries = input.entries.filter(
+  const startableEntries = input.replacesUnusable
+    ? withoutUnusableProviderInstances(input.entries)
+    : input.entries;
+  const compatibleEntries = startableEntries.filter(
     (entry) =>
       (!input.lockedProvider || entry.driverKind === input.lockedProvider) &&
       (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey) &&

@@ -19,7 +19,7 @@ import { clearProjectSettingsOverrides } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import {
   decodeProjectScriptKeybindingRule,
@@ -62,7 +62,6 @@ export function useProjectScriptSettings(
   }[],
 ) {
   const projects = useProjects();
-  const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, "project actions update");
   const upsertKeybinding = useAtomCommand(
@@ -106,10 +105,8 @@ export function useProjectScriptSettings(
       );
     }
     savingRef.current = true;
-    setSaving(true);
     return writeTargets(transform, scriptId, keybinding, onSettingsSaved).finally(() => {
       savingRef.current = false;
-      setSaving(false);
     });
   }
 
@@ -245,5 +242,5 @@ export function useProjectScriptSettings(
     );
   }
 
-  return { saving, persist, submit };
+  return { persist, submit };
 }

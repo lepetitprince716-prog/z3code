@@ -800,6 +800,8 @@ export interface AddProjectEnvironmentOption {
   readonly isPrimary: boolean;
   readonly pinned?: boolean;
   readonly isConnected: boolean;
+  /** This connection may add projects there. */
+  readonly allowsProjects: boolean;
   readonly status: string;
 }
 

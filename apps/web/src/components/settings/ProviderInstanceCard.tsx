@@ -11,7 +11,6 @@ import {
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
   type EnvironmentId,
-  type ProjectId,
   type ProviderDriverKind,
   isCredentialVariable,
   type ServerProvider,
@@ -46,7 +45,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { SettingsListRow } from "./SettingsListRow";
-import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
+import { AcpSessionManagementSection, type AcpSessionProject } from "./AcpSessionManagementSection";
 import {
   type CustomModelSave,
   customModelsKey,
@@ -66,6 +65,7 @@ const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER = "VARIABLE_NAME";
 
 let environmentVariableDraftId = 0;
+let environmentVariableNaming = 0;
 const DRAFT_ROW_ID_PREFIX = "provider-env-";
 const nextEnvironmentVariableDraftId = () =>
   `${DRAFT_ROW_ID_PREFIX}${environmentVariableDraftId++}`;
@@ -74,6 +74,8 @@ type EnvironmentDraftRow = {
   readonly id: string;
   readonly name: string;
   readonly value: ProviderInstanceEnvironmentVariable["value"];
+  /** Orders the rows by when they got their name, so a taken name stays with the row that had it. */
+  readonly namedAt: number;
 };
 
 function makeEnvironmentDraftRow(
@@ -84,14 +86,21 @@ function makeEnvironmentDraftRow(
     id: `${index}:${variable.name}`,
     name: variable.name,
     value: variable.value,
+    namedAt: environmentVariableNaming++,
   };
 }
 
 /** Why a row is not saved, or null. An empty row is still being written. */
-function environmentRowProblem(row: EnvironmentDraftRow): "credential" | "name" | null {
-  const name = row.name.trim();
+function environmentRowProblem(
+  row: EnvironmentDraftRow,
+  rows: ReadonlyArray<EnvironmentDraftRow>,
+): "credential" | "name" | "taken" | null {
+  const { name } = row;
   if (isCredentialVariable(name)) return "credential";
-  if (ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) return null;
+  if (ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name))
+    return rows.some((other) => other.name === name && other.namedAt < row.namedAt)
+      ? "taken"
+      : null;
   return name.length > 0 || row.value !== "" ? "name" : null;
 }
 
@@ -199,13 +208,9 @@ export function ProviderEnvironmentSection(props: {
     setDraft({ ...draft, rows: nextRows });
 
   const publishRows = (nextRows: ReadonlyArray<EnvironmentDraftRow>) => {
-    const published: ProviderInstanceEnvironmentVariable[] = [];
-    for (const row of nextRows) {
-      const name = row.name.trim();
-      if (isCredentialVariable(name) || !ENVIRONMENT_VARIABLE_NAME_PATTERN.test(name)) continue;
-      const { id: _id, ...rest } = row;
-      published.push({ ...rest, name });
-    }
+    const published: ProviderInstanceEnvironmentVariable[] = nextRows
+      .filter((row) => row.name.length > 0 && environmentRowProblem(row, nextRows) === null)
+      .map(({ name, value }) => ({ name, value }));
     setDraft({ rows: nextRows, seen: draft.seen, lastPublished: published });
     props.onChange(published);
   };
@@ -237,6 +242,7 @@ export function ProviderEnvironmentSection(props: {
         id: nextEnvironmentVariableDraftId(),
         name: "",
         value: "",
+        namedAt: environmentVariableNaming++,
       },
     ]);
 
@@ -254,7 +260,7 @@ export function ProviderEnvironmentSection(props: {
       {rows.length > 0 ? (
         <div className="mt-2 min-w-0 space-y-2 pb-1">
           {rows.map((variable, index) => {
-            const problem = environmentRowProblem(variable);
+            const problem = environmentRowProblem(variable, rows);
             return (
               <div key={variable.id}>
                 <div className="flex min-w-0 items-center gap-2">
@@ -263,7 +269,12 @@ export function ProviderEnvironmentSection(props: {
                     font="mono"
                     className="min-w-0 flex-1"
                     value={variable.name}
-                    onCommit={(name) => updateVariable(variable.id, { name: name.trim() })}
+                    onCommit={(name) =>
+                      updateVariable(variable.id, {
+                        name: name.trim(),
+                        namedAt: environmentVariableNaming++,
+                      })
+                    }
                     placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
                     spellCheck={false}
                     aria-label={gt`Environment variable name ${{ number: index + 1 }}`}
@@ -276,7 +287,8 @@ export function ProviderEnvironmentSection(props: {
                     size="sm"
                     font="mono"
                     className="min-w-0 flex-1"
-                    disabled={isCredentialVariable(variable.name)}
+                    // Tab has just moved here when the name turns out to be refused, so it stays focusable.
+                    readOnly={problem === "credential"}
                     value={variable.value}
                     onCommit={(value) => updateVariable(variable.id, { value })}
                     autoComplete="off"
@@ -300,7 +312,9 @@ export function ProviderEnvironmentSection(props: {
                   <p id={`${problemId}-${index}`} className="mt-1 text-xs text-error-foreground">
                     {problem === "credential"
                       ? gt`Not saved. z3code keeps no keys, so set this one where z3code starts.`
-                      : gt`Not saved. Use only letters, digits and _, and don't start with a digit.`}
+                      : problem === "taken"
+                        ? gt`Not saved. Another row already sets ${{ name: variable.name }}.`
+                        : gt`Not saved. Use only letters, digits and _, and don't start with a digit.`}
                   </p>
                 )}
               </div>
@@ -435,16 +449,10 @@ interface ProviderInstanceCardProps {
   readonly onModelOrderChange: (next: ReadonlyArray<string>) => void;
   readonly environmentId?: EnvironmentId | undefined;
   readonly projectOverride?: ProjectOverrideControl | undefined;
-  readonly acpProjects?:
-    | ReadonlyArray<{
-        readonly id: ProjectId;
-        readonly title: string;
-        readonly workspaceRoot: string;
-      }>
-    | undefined;
+  readonly acpProjects?: ReadonlyArray<AcpSessionProject> | undefined;
 }
 
-const EMPTY_ACP_PROJECTS: NonNullable<ProviderInstanceCardProps["acpProjects"]> = [];
+const EMPTY_ACP_PROJECTS: ReadonlyArray<AcpSessionProject> = [];
 const NO_CUSTOM_MODELS: ReadonlyArray<CustomModelDefinition> = [];
 
 /**

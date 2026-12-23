@@ -94,12 +94,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
           <Button
             size="icon-xs"
             variant="ghost-muted"
+            className="-my-1"
             onClick={(event) => {
               event.stopPropagation();
               props.onToggleFavorite(props.instanceId, props.slug);
             }}
             onKeyDown={(event) => {
-              event.stopPropagation();
+              // The row would pick its model; every other key, such as Escape, is the picker's.
+              if (event.key === "Enter" || event.key === " ") event.stopPropagation();
             }}
             disabled={Boolean(props.disabledReason)}
             aria-label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}

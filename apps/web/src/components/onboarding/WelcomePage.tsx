@@ -336,14 +336,12 @@ function CheckAgentsButton({
   readonly checking: boolean;
   readonly onCheck: () => void;
 }) {
-  const gt = useGT();
   return (
     <Button
       variant={primary ? "default" : "ghost-muted"}
       size={primary ? "default" : "sm"}
-      disabled={checking}
-      aria-label={gt`Check installed agents`}
-      onClick={onCheck}
+      aria-disabled={checking}
+      onClick={checking ? undefined : onCheck}
     >
       {checking ? <T>Checking…</T> : <T>Check now</T>}
     </Button>
@@ -711,43 +709,42 @@ function ProjectsSection({
     visibleImportError,
   } = projectImport;
   if (scan === undefined) return null;
-  if (scan.isPending && candidates.length === 0) {
-    return (
-      <WelcomeSection title={gt`Projects`}>
-        <p className="px-4 py-2 text-sm text-muted-foreground" role="status">
-          <T>
-            Looking for projects in your <Var>{importSourcesLabel}</Var> history…
-          </T>
-        </p>
-      </WelcomeSection>
-    );
-  }
+  // Aria-disabled while it looks, so a press from the keyboard keeps its place on the page.
   const retry = (
-    <Button variant="ghost" size="sm" onClick={scan.refresh}>
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-disabled={scan.isPending}
+      onClick={scan.isPending ? undefined : scan.refresh}
+    >
       <T>Retry</T>
     </Button>
   );
-  if (scan.error !== null && candidates.length === 0) {
+  if (candidates.length === 0) {
+    const failed = scan.error !== null && !scan.isPending;
     return (
       <WelcomeSection title={gt`Projects`}>
-        <div
-          role="alert"
-          className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground"
-        >
-          <span>{gt`Couldn't check projects. ${{ error: scan.error }}`}</span>
-          {retry}
+        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground">
+          <div role={failed ? "alert" : "status"}>
+            {scan.isPending ? (
+              <T>
+                Looking for projects in your <Var>{importSourcesLabel}</Var> history…
+              </T>
+            ) : failed ? (
+              gt`Couldn't check projects. ${{ error: scan.error }}`
+            ) : (
+              <T>
+                No projects found in your <Var>{importSourcesLabel}</Var> history.
+              </T>
+            )}
+            {scan.data?.truncated ? (
+              <span className="block text-xs">{m(SCAN_LIMIT_MESSAGE)}</span>
+            ) : null}
+          </div>
+          {scan.data === null && scan.isPending && scan.error === null ? null : retry}
         </div>
       </WelcomeSection>
     );
-  }
-  if (candidates.length === 0) {
-    return scan.data?.truncated ? (
-      <WelcomeSection title={gt`Projects`}>
-        <p className="px-4 py-2 text-xs text-muted-foreground" role="status">
-          {m(SCAN_LIMIT_MESSAGE)}
-        </p>
-      </WelcomeSection>
-    ) : null;
   }
 
   const allKeys = candidates.map((candidate) => candidate.key);
@@ -1249,7 +1246,7 @@ function ImportCandidateList({
       ))}
       {other.length > 0 ? (
         <Collapsible>
-          <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent">
+          <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent pointer-coarse:min-h-10">
             <Checkbox
               checked={otherSelected === other.length}
               indeterminate={otherSelected > 0 && otherSelected < other.length}
@@ -1320,7 +1317,7 @@ function ImportRepositoryGroup({
   }
   return (
     <Collapsible defaultOpen>
-      <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent">
+      <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent pointer-coarse:min-h-10">
         <Checkbox
           checked={selectedCount === keys.length}
           indeterminate={selectedCount > 0 && selectedCount < keys.length}
@@ -1386,7 +1383,7 @@ function ImportCandidateRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent has-disabled:cursor-default",
+        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent has-disabled:cursor-default pointer-coarse:min-h-10",
         nested && "pl-8",
       )}
     >
@@ -1396,7 +1393,9 @@ function ImportCandidateRow({
         label={candidate.path}
         variant="path"
       >
-        {label !== undefined ? <span className="truncate text-sm font-medium">{label}</span> : null}
+        {label !== undefined ? (
+          <span className="max-w-2/3 shrink-0 truncate text-sm font-medium">{label}</span>
+        ) : null}
         {path !== undefined ? (
           <ProjectPathText
             path={path}
@@ -1453,7 +1452,7 @@ function ImportRowMeta({
         ? gt({ context: "relative time" })`now`
         : relative.value;
   return (
-    <span className="ms-auto grid shrink-0 grid-cols-[1rem_1rem_1rem_2.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums max-sm:grid-cols-[2.5rem_2.25rem]">
+    <span className="ms-auto grid shrink-0 grid-cols-[1rem_1rem_1rem_4.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums max-sm:grid-cols-[4.5rem_2.25rem]">
       {AgentSessionSource.literals.map((source) => (
         <span key={source} className="flex size-4 items-center justify-center max-sm:hidden">
           {sources?.includes(source) ? (
@@ -1467,7 +1466,15 @@ function ImportRowMeta({
           ) : null}
         </span>
       ))}
-      <span className="text-right">{threadCount}</span>
+      <span className="text-right whitespace-nowrap">
+        {gt`${plural(
+          { count: threadCount },
+          {
+            one: part`${{ count: threadCount }} thread`,
+            other: part`${{ count: threadCount }} threads`,
+          },
+        )}`}
+      </span>
       <span className="text-right whitespace-nowrap">{age}</span>
     </span>
   );

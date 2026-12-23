@@ -38,7 +38,7 @@ export function UsageTotals({
               type="button"
               aria-pressed={total.metric === selected}
               onClick={() => onSelect(total.metric)}
-              className="group flex min-w-0 flex-col items-start grow rounded-lg px-2 py-2 text-left outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-accent sm:min-w-32 sm:grow-0 sm:px-3"
+              className="group flex min-w-0 flex-col items-start grow basis-0 rounded-lg px-2 py-2 text-left outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-accent sm:min-w-32 sm:grow-0 sm:basis-auto sm:px-3"
             />
           }
           label={total.shortcut ?? null}
@@ -49,7 +49,7 @@ export function UsageTotals({
               <Skeleton className="h-5 w-16" />
             </span>
           ) : total.isNote ? (
-            <span className="flex h-7 items-center text-sm text-secondary-label">
+            <span className="flex min-h-7 items-center text-sm leading-snug text-secondary-label">
               {total.value}
             </span>
           ) : (

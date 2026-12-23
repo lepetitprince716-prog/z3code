@@ -116,10 +116,8 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     description: (
       <HighlightedFuzzyText
         active={hasMatchedQuery}
-        value={match.path.slice(0, -match.name.length - 1)}
-        indices={match.pathMatchIndices.filter(
-          (index) => index < match.path.length - match.name.length - 1,
-        )}
+        value={match.folder}
+        indices={match.folderMatchIndices}
       />
     ),
     icon: <PierreEntryIcon pathValue={match.path} kind="file" theme={resolvedTheme} />,

@@ -349,6 +349,19 @@ describe("project organization", () => {
       [remoteId, true],
     ]);
   });
+
+  it("keeps the focus on Archive while the change is saved", async () => {
+    setup();
+    const saved = deferred<AsyncResult.Success<void>>();
+    state.update.mockReturnValueOnce(saved.promise);
+    await using _screen = await mountPanel();
+    const archive = page.getByRole("button", { name: "Archive" });
+    await userEvent.click(archive);
+    await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
+    await expect.element(archive).toBeEnabled();
+    await expect.element(archive).toHaveFocus();
+    await act(async () => saved.resolve(AsyncResult.success(undefined)));
+  });
 });
 
 describe("project settings permissions", () => {
@@ -374,6 +387,7 @@ describe("project settings permissions", () => {
       remoteId,
     ]);
     expect(nameInput(screen).value).toBe("Renamed");
+    expect(document.activeElement).toBe(nameInput(screen));
   });
 
   it("stops before the next member if its grant is revoked during an earlier update", async () => {

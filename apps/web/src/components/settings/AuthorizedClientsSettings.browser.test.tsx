@@ -67,6 +67,57 @@ describe("PairingClientsList", () => {
   );
 });
 
+describe("revoking one device or link", () => {
+  it("asks once, by name, even when Revoke is pressed twice", async () => {
+    const onRevokeClient = vi.fn();
+    const onRevokeLink = vi.fn();
+    await using screen = await render(
+      <>
+        <PairingClientsList
+          servedByEnvironment
+          isLoading={false}
+          pairingLinks={[
+            {
+              id: "link",
+              scopes: [],
+              subject: "link",
+              label: "Kitchen screen",
+              createdAt: "2026-12-01T09:00:00.000Z",
+              expiresAt: "2999-12-01T09:00:00.000Z",
+            },
+          ]}
+          createdPairingCredentials={new Map()}
+          sharedPairingLinkId={null}
+          clientSessions={sessions}
+          revokingPairingLinkId={null}
+          revokingClientSessionId={null}
+          onRevokePairingLink={onRevokeLink}
+          onRevokeClientSession={onRevokeClient}
+          canRevoke
+        />
+        <ConfirmDialogHost />
+      </>,
+    );
+    const dialog = page.getByRole("alertdialog");
+    const revoke = screen.getByRole("button", { name: "Revoke" });
+
+    await userEvent.dblClick(revoke.nth(1));
+    await expect.element(dialog.getByText("Revoke the access of “phone”?")).toBeVisible();
+    expect(onRevokeClient).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Revoke", exact: true }));
+    await vi.waitFor(() => expect(onRevokeClient).toHaveBeenCalledExactlyOnceWith("phone"));
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await userEvent.click(revoke.nth(0));
+    await expect
+      .element(dialog.getByText("Revoke the pairing link “Kitchen screen”?"))
+      .toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(onRevokeLink).not.toHaveBeenCalled();
+  });
+});
+
 describe("RevokeOtherClientsButton", () => {
   it("names how many devices lose access before it revokes them", async () => {
     const onRevoke = vi.fn();
@@ -114,6 +165,27 @@ describe("AuthorizedClientsHeaderAction", () => {
     expect(state.createPairingCredential).toHaveBeenCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ label: "iPad" }) }),
     );
+  });
+
+  it("forgets the name and the access level after Cancel", async () => {
+    await using screen = await render(
+      <AuthorizedClientsHeaderAction
+        environmentId={localId}
+        onPairingLinkCreated={() => {}}
+        delegatableScopes={[...AuthStandardClientScopes]}
+      />,
+    );
+    const open = screen.getByRole("button", { name: "Create link" });
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await userEvent.fill(dialog.getByPlaceholder("e.g. Living room iPad"), "Old tablet");
+    await dialog.getByRole("radio", { name: /^Read only/ }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await open.click();
+    await expect.element(dialog.getByPlaceholder("e.g. Living room iPad")).toHaveValue("");
+    await expect.element(dialog.getByRole("radio", { name: /^Standard/ })).toBeChecked();
   });
 
   it("offers whole access levels first and lists single permissions only on request", async () => {

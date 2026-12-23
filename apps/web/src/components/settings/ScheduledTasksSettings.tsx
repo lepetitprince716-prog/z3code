@@ -47,7 +47,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { m } from "../../i18n/messages";
 
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
@@ -87,6 +87,7 @@ import {
 import * as Schema from "effect/Schema";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { readEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
+import { projectDisplayName } from "./ProjectSettingsPanel.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsGroup } from "./SettingsGroup";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -94,6 +95,7 @@ import {
   WEBHOOK_SIGNATURE_DEFAULTS,
   changeDraftProject,
   moveDraftToThread,
+  lastRunFailure,
   scheduleDraftErrors,
   scheduledTaskDestinationThreads,
   toDateTimeLocalValue,
@@ -348,20 +350,6 @@ function deliveryOutcomeTone(outcome: string) {
     ? "text-destructive"
     : "text-foreground";
 }
-
-// Sentences the server saves as a run's error. Anything else is a raw message and stays folded.
-const RUN_ERROR_LABELS = new Map<string, string | Msg>([
-  [
-    "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.",
-    msg(
-      "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.",
-    ),
-  ],
-  ["The run failed.", msg("The last run failed")],
-  ["The run was stopped.", msg("The last run was stopped")],
-  ["The run was cancelled.", msg("The last run was canceled")],
-  ["The run was rolled back.", msg("The last run was rolled back")],
-]);
 
 export function ScheduledTasksSettings(target: {
   readonly environmentId?: EnvironmentId | undefined;
@@ -855,11 +843,11 @@ function ScheduledTaskRow({
     locale,
   );
   const hasThread = task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread";
-  const knownRunError = RUN_ERROR_LABELS.get(task.lastRunError ?? "The run failed.");
+  const runFailure = lastRunFailure(task, messages);
   const enabledSwitch = (
     <Switch
       checked={task.enabled}
-      disabled={busy || !canOperate}
+      disabled={!canOperate}
       aria-label={gt`Enable ${{ title: task.title }}`}
       onCheckedChange={() => void act("toggle")}
     />
@@ -901,7 +889,7 @@ function ScheduledTaskRow({
               </span>
             ) : null}
             {task.lastRunStatus === "failed" ? (
-              knownRunError === undefined ? (
+              runFailure === null ? (
                 <SettingsFoldedText
                   summary={
                     <span className="text-destructive">
@@ -912,7 +900,7 @@ function ScheduledTaskRow({
                   {task.lastRunError}
                 </SettingsFoldedText>
               ) : (
-                <span className="text-destructive">{messages(knownRunError)}</span>
+                <span className="text-destructive">{runFailure}</span>
               )
             ) : null}
             {task.lastRunStatus === "failed" && task.lastRunAt !== null ? (
@@ -941,7 +929,7 @@ function ScheduledTaskRow({
               <Button
                 size="icon-sm"
                 variant="ghost-muted"
-                disabled={busy || !canOperate}
+                disabled={!canOperate}
                 aria-label={gt`Actions for ${{ title: task.title }}`}
               />
             }
@@ -1172,7 +1160,7 @@ function WebhookDeliveriesDialog({
             <Button
               variant="outline"
               size="sm"
-              disabled={deliveriesQuery.isPending}
+              aria-disabled={deliveriesQuery.isPending || undefined}
               onClick={deliveriesQuery.refresh}
             >
               <T>Refresh</T>
@@ -1593,6 +1581,7 @@ function ScheduledTaskEditorForm({
   } | null>(null);
   const missingTitle = triedToSave && !draft.title.trim();
   const missingPrompt = triedToSave && !draft.prompt.trim();
+  const missingDays = draft.scheduleMode === "fixed" && draft.weekdays.size === 0;
   const editingTaskMissing =
     draft.editingId !== null &&
     tasksQuery.data !== null &&
@@ -1673,7 +1662,9 @@ function ScheduledTaskEditorForm({
       ? "scheduled-task-title"
       : !draft.prompt.trim()
         ? "scheduled-task-prompt"
-        : null;
+        : missingDays
+          ? "scheduled-task-days"
+          : null;
     if (missingField !== null) {
       document.getElementById(missingField)?.focus();
       return;
@@ -2141,18 +2132,19 @@ function ScheduledTaskEditorForm({
                     variant="outline"
                     size="sm"
                     aria-label={gt`Days to run`}
+                    aria-describedby={missingDays ? "scheduled-task-days-missing" : undefined}
                     value={[...draft.weekdays].map(String)}
-                    onValueChange={(values) => {
-                      if (values.length === 0) return;
+                    onValueChange={(values) =>
                       setDraft((current) => ({
                         ...current,
                         weekdays: new Set(values.map(Number)),
-                      }));
-                    }}
+                      }))
+                    }
                   >
-                    {WEEKDAY_ORDER.map((day) => (
+                    {WEEKDAY_ORDER.map((day, index) => (
                       <Toggle
                         key={day}
+                        id={index === 0 ? "scheduled-task-days" : undefined}
                         value={String(day)}
                         aria-label={weekdayShortLabel(day, locale)}
                       >
@@ -2160,6 +2152,15 @@ function ScheduledTaskEditorForm({
                       </Toggle>
                     ))}
                   </ToggleGroup>
+                  {missingDays ? (
+                    <p
+                      id="scheduled-task-days-missing"
+                      role="status"
+                      className="-mt-1 basis-full text-xs text-destructive"
+                    >
+                      <T>Choose at least one day.</T>
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
@@ -2214,12 +2215,16 @@ function ScheduledTaskEditorForm({
                 >
                   <SelectTrigger id="scheduled-task-environment" size="sm">
                     <SelectValue>
-                      <span className="flex items-center gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
                         <EnvironmentMachineIcon
                           kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
                           className="size-4"
                         />
-                        {environment?.label ?? gt`Unavailable workstation`}
+                        <span className="truncate">
+                          {environment
+                            ? settingsScopeEnvironmentLabel(environment, connectedEnvironments)
+                            : gt`Unavailable workstation`}
+                        </span>
                       </span>
                     </SelectValue>
                   </SelectTrigger>
@@ -2265,13 +2270,19 @@ function ScheduledTaskEditorForm({
               >
                 <SelectTrigger size="sm" id="scheduled-task-project">
                   <SelectValue placeholder={gt`Select a project`}>
-                    {selectedProject?.title}
+                    {selectedProject && projectDisplayName(selectedProject, messages)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id} label={project.title}>
-                      <span className="block truncate">{project.title}</span>
+                    <SelectItem
+                      key={project.id}
+                      value={project.id}
+                      label={projectDisplayName(project, messages)}
+                    >
+                      <span className="block truncate">
+                        {projectDisplayName(project, messages)}
+                      </span>
                       {allProjects.some(
                         (other) =>
                           other.title === project.title &&

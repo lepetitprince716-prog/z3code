@@ -227,6 +227,7 @@ import {
   type SideChatParentPanel,
 } from "~/lib/sideChatPane";
 import {
+  isProviderUnusable,
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
   resolveProjectDefaultProviderModelSelection,
@@ -301,11 +302,7 @@ import {
   type ComposerPromptHistory,
 } from "./chat/composerPromptHistory";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import {
-  DraftProviderNote,
-  isProviderUnusable,
-  unavailableDefaultProvider,
-} from "./chat/DraftProviderNote";
+import { DraftProviderNote, unavailableDefaultProvider } from "./chat/DraftProviderNote";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
@@ -1412,17 +1409,19 @@ export default function ChatView(props: ChatViewProps) {
     activeProject?.id ?? null,
   );
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
-  const { selectedProviderEntry, requestedDriverKind } = resolveComposerProviderSelection({
-    entries: providerInstanceEntries,
-    candidateInstanceIds: [
-      selectedProviderByThreadId,
-      activeRuntime?.providerInstanceId,
-      activeThreadModelInstanceId,
-      activeProjectDefaultModelSelection?.instanceId,
-    ],
-    lockedProvider,
-    lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
-  });
+  const { selectedProviderEntry, requestedInstanceId, requestedDriverKind } =
+    resolveComposerProviderSelection({
+      entries: providerInstanceEntries,
+      candidateInstanceIds: [
+        selectedProviderByThreadId,
+        activeRuntime?.providerInstanceId,
+        activeThreadModelInstanceId,
+        activeProjectDefaultModelSelection?.instanceId,
+      ],
+      lockedProvider,
+      lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
+      replacesUnusable: !threadHasStarted(activeThread) && !composerModelSelectionExplicit,
+    });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
@@ -2659,6 +2658,7 @@ export default function ChatView(props: ChatViewProps) {
     (isDraftHeroState && multipleModelSelections === null && !composerModelSelectionExplicit
       ? unavailableDefaultProvider({
           providers: providerStatuses,
+          requestedInstanceId,
           defaultSelection: draftDefaultModelSelection,
           usedInstanceId: activeProviderInstanceId,
         })

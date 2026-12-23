@@ -422,7 +422,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
                 <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
                   {modelOptionLabel(descriptor.label, resolve)}
                 </div>
-                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
+                <div className="px-2 pb-1.5 text-secondary-label text-xs">
                   {modelOptionLabel(value, resolve)}
                 </div>
               </MenuGroup>
@@ -443,7 +443,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
               {modelOptionLabel(descriptor.label, resolve)}
             </div>
             {ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id ? (
-              <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
+              <div className="px-2 pb-1.5 text-secondary-label text-xs">
                 {resolve(ULTRATHINK_IN_BODY_NOTE)}
               </div>
             ) : null}
@@ -466,7 +466,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
                       {option.isDefault ? <DefaultBadge /> : null}
                     </span>
                     {option.description ? (
-                      <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">
+                      <span className="max-w-56 text-pretty text-secondary-label text-xs">
                         {option.description}
                       </span>
                     ) : null}

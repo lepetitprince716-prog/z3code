@@ -6,7 +6,7 @@ import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { foldSearchText } from "@t3tools/shared/path";
 import { T, useGT } from "gt-react";
 import { FolderXIcon, SearchIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
@@ -18,6 +18,7 @@ import {
   type ThreadWorkspaceDialogRequest,
 } from "../../state/threadWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { SettingsGroup } from "../settings/SettingsGroup";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -29,6 +30,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { PathText } from "../ui/path-text";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { toastManager } from "../ui/toast";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
@@ -180,20 +182,22 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             )}
           </DialogDescription>
           {mode === "project" ? (
-            <InputGroup>
-              <InputGroupAddon>
-                <SearchIcon aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchInputRef}
-                type="search"
-                aria-label={searchLabel}
-                placeholder={searchLabel}
-                value={search}
-                onValueChange={setSearch}
-                disabled={pending}
-              />
-            </InputGroup>
+            <div className="pt-1.5">
+              <InputGroup>
+                <InputGroupAddon>
+                  <SearchIcon aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  ref={searchInputRef}
+                  type="search"
+                  aria-label={searchLabel}
+                  placeholder={searchLabel}
+                  value={search}
+                  onValueChange={setSearch}
+                  disabled={pending}
+                />
+              </InputGroup>
+            </div>
           ) : null}
         </DialogHeader>
         <DialogPanel>
@@ -210,7 +214,9 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                 <div className="font-medium">
                   <T>Current folder</T>
                 </div>
-                <code className="block break-all text-xs text-muted-foreground">{source}</code>
+                <div className="text-xs text-muted-foreground">
+                  <PathText path={source} />
+                </div>
               </div>
             ) : null}
             {mode === "project" && (projects.length > 0 || showScratch) ? (
@@ -220,28 +226,14 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                 onValueChange={(value) => setSelection(value as ProjectId | "scratch")}
                 disabled={pending}
               >
-                {projects.map((project) => (
-                  <label
-                    key={project.id}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3"
-                  >
-                    <Radio value={project.id} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">{project.title}</span>
-                      <span className="block break-all font-mono text-xs text-muted-foreground">
-                        {project.workspaceRoot}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-                {showScratch ? (
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3">
-                    <Radio value="scratch" />
-                    <span className="text-sm font-medium">
-                      <T>No project</T>
-                    </span>
-                  </label>
-                ) : null}
+                <SettingsGroup>
+                  {projects.map((project) => (
+                    <DestinationRow key={project.id} value={project.id} title={project.title}>
+                      <PathText path={project.workspaceRoot} />
+                    </DestinationRow>
+                  ))}
+                  {showScratch ? <DestinationRow value="scratch" title={gt`No project`} /> : null}
+                </SettingsGroup>
               </RadioGroup>
             ) : null}
             {mode === "project" && projects.length === 0 && !showScratch ? (
@@ -266,5 +258,25 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
         </DialogFooter>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function DestinationRow({
+  value,
+  title,
+  children,
+}: {
+  readonly value: string;
+  readonly title: string;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-120 hover:bg-accent">
+      <Radio value={value} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{children}</span>
+      </span>
+    </label>
   );
 }

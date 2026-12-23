@@ -131,7 +131,10 @@ function useThreadActionItems(input: {
         hasSeveralEnvironments || location?.kind !== "local"
           ? (location?.label ?? gt({ context: "machine location" })`Remote`)
           : null;
-      return [projectTitle, machine].filter(Boolean).join(" · ");
+      const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+      return [project?.isScratch ? gt`No project` : projectTitle, machine]
+        .filter(Boolean)
+        .join(" · ");
     },
     runThread,
   });

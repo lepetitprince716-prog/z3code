@@ -22,6 +22,7 @@ import { ComposerPermissionsSection } from "./ComposerPermissionsSection";
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
+import { getTriggerDisplayModelName } from "./providerIconUtils";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -188,6 +189,7 @@ export function describeComposerEffort(
 
 const COLUMN_ROW =
   "flex h-7 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-10 phone:h-10";
+const COLUMN_LEVELS = "flex flex-col max-sm:flex-row max-sm:flex-wrap max-sm:gap-1";
 const COLUMN_LABEL = "flex h-7 shrink-0 items-center px-2 text-secondary-label text-xs";
 
 function ColumnRow(props: {
@@ -213,7 +215,8 @@ function ColumnRow(props: {
     "data-effort-level": props.label,
     // Up and Down move between rows.
     tabIndex: props.tabStop ? 0 : -1,
-    className: COLUMN_ROW,
+    // On phones the levels are one wrapping line of buttons, so the models above keep their room.
+    className: cn(COLUMN_ROW, "max-sm:w-auto max-sm:px-3 max-sm:aria-checked:bg-accent"),
     onClick: props.onPick,
   } as const;
   const content = (
@@ -224,7 +227,7 @@ function ColumnRow(props: {
           {props.isDefault ? (
             <span className="sr-only">{gt({ context: "marks the default option" })`Default`}</span>
           ) : null}
-          <CheckIcon aria-hidden="true" className="size-3.5" />
+          <CheckIcon aria-hidden="true" className="size-3.5 max-sm:hidden" />
         </>
       ) : props.isDefault ? (
         <span className="text-secondary-label text-xs">
@@ -302,7 +305,7 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
     <>
       {effort ? <EffortRows control={effort} traits={traits} locked={locked} /> : null}
       {others.length > 0 ? (
-        <div className={cn("flex flex-col gap-0.5", effort && "mt-2")}>
+        <div className={cn("flex flex-col", effort && "mt-2")}>
           {others.map((control, index) =>
             control.kind === "boolean" ? (
               <OptionSwitchRow
@@ -338,7 +341,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
       <div
         role="radiogroup"
         aria-label={modelOptionLabel(descriptor.label, messages)}
-        className="flex flex-col gap-0.5"
+        className={COLUMN_LEVELS}
       >
         {([true, false] as const).map((value) => (
           <ColumnRow
@@ -363,10 +366,10 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
     <div
       role="radiogroup"
       aria-label={modelOptionLabel(descriptor.label, messages)}
-      className="flex flex-col gap-0.5"
+      className={COLUMN_LEVELS}
     >
       {locked ? (
-        <div className="px-2 pb-1.5 text-muted-foreground text-xs">
+        <div className="w-full px-2 pb-1.5 text-muted-foreground text-xs">
           {messages(ULTRATHINK_IN_BODY_NOTE)}
         </div>
       ) : null}
@@ -562,6 +565,9 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
     visibility.booleanDescriptors,
   );
   if (!effort && others.length === 0) return null;
+  const { models, model: slug, provider } = props.traits;
+  const model = models.find((candidate) => candidate.slug === slug);
+  const modelName = model ? getTriggerDisplayModelName(model, provider) : slug;
   return (
     <div
       data-model-picker-effort
@@ -574,16 +580,20 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
       }}
     >
       {visibility.modelIsUnavailable ? null : (
-        <div className={cn(COLUMN_LABEL, "px-3")}>
-          {effort === null
-            ? gt({ context: "heading for model options" })`Options`
-            : effort.descriptor.label === "Reasoning"
-              ? gt`Reasoning effort`
-              : modelOptionLabel(effort.descriptor.label, messages)}
+        <div className={cn(COLUMN_LABEL, "justify-between gap-3 px-3")}>
+          <span className="shrink-0">
+            {effort === null
+              ? gt({ context: "heading for model options" })`Options`
+              : effort.descriptor.label === "Reasoning"
+                ? gt({ context: "model option name" })`Effort`
+                : modelOptionLabel(effort.descriptor.label, messages)}
+          </span>
+          {/* The list beside it can show another provider, a search or nothing. */}
+          <span className="min-w-0 truncate">{modelName}</span>
         </div>
       )}
       <div
-        className="flex min-h-0 flex-auto flex-col gap-0.5 overflow-y-auto overscroll-contain px-1 pb-1"
+        className="flex min-h-0 flex-auto flex-col overflow-y-auto overscroll-contain px-1 pb-1 sm:pt-1"
         // Capture, so Up and Down on an option row move rows instead of opening its menu.
         onKeyDownCapture={moveBetweenRows}
       >

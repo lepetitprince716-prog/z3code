@@ -64,7 +64,12 @@ export function NetworkSettingsPanel() {
     <SettingsPageContainer
       actions={
         canRead ? (
-          <Button size="sm" variant="outline" disabled={isPending} onClick={refresh}>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-disabled={isPending || undefined}
+            onClick={refresh}
+          >
             <RefreshCwIcon aria-hidden="true" />
             <T>Refresh</T>
           </Button>

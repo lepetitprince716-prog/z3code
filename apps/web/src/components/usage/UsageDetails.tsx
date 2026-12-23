@@ -116,10 +116,13 @@ function FigureTable({
 /** Each day's turns: tokens, cache use, wait and speed, as far as agents reported them. */
 export function TurnDetails({
   usage,
+  canAsk,
   periodLabel,
   formatPeriod,
 }: {
   readonly usage: TurnUsage;
+  /** Whether the agents' own records, which do have tokens, still wait for permission. */
+  readonly canAsk: boolean;
   readonly periodLabel: string;
   readonly formatPeriod: (period: string) => string;
 }) {
@@ -171,7 +174,7 @@ export function TurnDetails({
           }))}
         total={figures(usage.total)}
       />
-      {usage.total.reportedTurns === 0 ? (
+      {usage.total.reportedTurns === 0 && !canAsk ? (
         <p className="text-xs text-secondary-label">
           <T>These agents did not report tokens.</T>
         </p>

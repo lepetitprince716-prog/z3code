@@ -5,7 +5,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { useState } from "react";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -35,10 +35,12 @@ function Picker({
   keybindings = [],
   docked,
   activeInstanceId = instanceId,
+  lockedProvider = null,
 }: {
   keybindings?: ResolvedKeybindingsConfig;
   docked?: boolean;
   activeInstanceId?: ProviderInstanceId;
+  lockedProvider?: ProviderDriverKind | null;
 }) {
   const [model, setModel] = useState("original");
   return (
@@ -48,7 +50,7 @@ function Picker({
         environmentId={null}
         activeInstanceId={activeInstanceId}
         model={model}
-        lockedProvider={null}
+        lockedProvider={lockedProvider}
         instanceEntries={deriveProviderInstanceEntries([
           readyProvider(instanceId),
           readyProvider(otherInstanceId),
@@ -93,6 +95,68 @@ it("draws no effort column for a model without levels", async () => {
   expect(document.body.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   await userEvent.keyboard("{Escape}");
   await expect.element(trigger).toHaveFocus();
+});
+
+it.each([
+  { width: 844, height: 390 },
+  { width: 1280, height: 600 },
+])("keeps the whole picker inside a $width by $height window", async ({ width, height }) => {
+  const { innerWidth, innerHeight } = window;
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
+  };
+  await page.viewport(width, height);
+  await using screen = await render(
+    <div style={{ position: "fixed", top: "60%", right: 40 }}>
+      <Picker docked />
+    </div>,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await expect.element(page.getByPlaceholder("Search models…")).toBeVisible();
+  const content = document.querySelector("[data-model-picker-content]")!;
+  const popup = content.closest("[data-slot=popover-popup]") ?? content;
+  await vi.waitFor(() => {
+    const { top, bottom } = popup.getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+});
+
+it("keeps a model with a favorite button as high as a row of text", async () => {
+  const { innerWidth, innerHeight } = window;
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
+  };
+  await page.viewport(1280, 800);
+  await using screen = await render(<Picker />);
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const row = page.getByRole("option", { name: /Original model/ });
+  await expect.element(row).toBeVisible();
+  expect((row.element() as HTMLElement).offsetHeight).toBe(28);
+});
+
+it("closes on Escape from a model's favorite button", async () => {
+  await using screen = await render(<Picker />);
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const star = page.getByRole("button", { name: "Add to favorites" }).first();
+  await expect.element(star).toBeInTheDocument();
+  await act(() => (star.element() as HTMLElement).focus());
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByPlaceholder("Search models…")).not.toBeInTheDocument();
+});
+
+it("dims the providers a started thread cannot move to", async () => {
+  await using screen = await render(
+    <Picker
+      activeInstanceId={otherInstanceId}
+      lockedProvider={ProviderDriverKind.make("claudeAgent")}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const locked = page.getByRole("button", { name: /Codex/ });
+  await expect.element(locked).toHaveAttribute("aria-disabled", "true");
+  expect(Number(getComputedStyle(locked.element()).opacity)).toBeLessThan(1);
+  expect(getComputedStyle(locked.element()).cursor).toBe("not-allowed");
 });
 
 it("lists the provider in use until another one is picked", async () => {

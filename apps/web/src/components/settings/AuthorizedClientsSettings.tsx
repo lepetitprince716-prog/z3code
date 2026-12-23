@@ -91,6 +91,13 @@ const DEVICE_ICONS: Record<ServerClientSessionRecord["client"]["deviceType"], Lu
   unknown: GlobeIcon,
 };
 
+async function confirmRevoking(message: string, confirmLabel: string) {
+  return (
+    (await requestConfirmDialog(message, { variant: "destructive", confirmLabel })) ??
+    window.confirm(message)
+  );
+}
+
 type PairingLinkListRowProps = {
   pairingLink: ServerPairingLinkRecord;
   credential: string | undefined;
@@ -163,6 +170,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const expiresAbsolute = formatAccessTimestamp(pairingLink.expiresAt, timestampFormat);
 
   const primaryLabel = pairingLink.label ?? gt`Pairing link`;
+  const confirmAndRevoke = async () => {
+    const question = pairingLink.label
+      ? gt`Revoke the pairing link “${{ name: pairingLink.label }}”?`
+      : gt`Revoke this pairing link?`;
+    const message = `${question}\n${gt`Nobody can connect with it afterwards.`}`;
+    if (await confirmRevoking(message, gt`Revoke`)) onRevoke(pairingLink.id);
+  };
   if (expiresAtMs <= nowMs) {
     return null;
   }
@@ -293,7 +307,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           size="sm"
           variant="ghost-muted"
           disabled={revokingPairingLinkId === pairingLink.id}
-          onClick={() => void onRevoke(pairingLink.id)}
+          onClick={() => void confirmAndRevoke()}
         >
           {revokingPairingLinkId === pairingLink.id ? gt`Revoking…` : gt`Revoke`}
         </Button>
@@ -331,6 +345,10 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
     clientSession.client.label ??
     ([clientSession.client.os, clientSession.client.browser].filter(Boolean).join(" · ") ||
       clientSession.subject);
+  const confirmAndRevoke = async () => {
+    const message = `${gt`Revoke the access of “${{ name: primaryLabel }}”?`}\n${gt`It needs a new pairing link to connect again.`}`;
+    if (await confirmRevoking(message, gt`Revoke`)) onRevokeSession(clientSession.sessionId);
+  };
 
   return (
     <SettingsListRow
@@ -369,7 +387,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
           size="sm"
           variant="ghost-muted"
           disabled={revokingClientSessionId === clientSession.sessionId}
-          onClick={() => void onRevokeSession(clientSession.sessionId)}
+          onClick={() => void confirmAndRevoke()}
         >
           {revokingClientSessionId === clientSession.sessionId ? gt`Revoking…` : gt`Revoke`}
         </Button>
@@ -593,7 +611,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
           <Button
             variant="outline"
             disabled={isCreatingPairingLink}
-            onClick={() => setDialogOpen(false)}
+            onClick={() => handlePairingDialogOpenChange(false)}
           >
             <T>Cancel</T>
           </Button>
@@ -635,12 +653,7 @@ export function RevokeOtherClientsButton({
             },
           )}`;
     const message = `${question}\n${gt`Each one needs a new pairing link to connect again.`}`;
-    const confirmed =
-      (await requestConfirmDialog(message, {
-        variant: "destructive",
-        confirmLabel: gt`Revoke`,
-      })) ?? window.confirm(message);
-    if (confirmed) onRevoke();
+    if (await confirmRevoking(message, gt`Revoke`)) onRevoke();
   };
   return (
     <div className="flex justify-end px-3 py-2">

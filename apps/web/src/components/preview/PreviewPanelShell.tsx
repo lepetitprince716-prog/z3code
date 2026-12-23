@@ -90,7 +90,7 @@ function PreviewPanelShellFrame(
   const focusOrigin = useRef<HTMLElement | null>(null);
   const lastBlurred = useRef<EventTarget | null>(null);
   const pressedToggle = useRef<HTMLElement | null>(null);
-  const { width, handlers, observeRow } = props.inlineSize;
+  const { width, observeRow } = props.inlineSize;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -181,7 +181,7 @@ function PreviewPanelShellFrame(
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
+      {isInline && !maximized ? <RightPanelResizeHandle size={props.inlineSize} /> : null}
       {/* The width is committed at once, so the conversation reflows once per open or close.
           Only this layer moves; a closing one stays over the conversation until it is gone.
           The width is passed through explicitly because the property does not inherit. */}

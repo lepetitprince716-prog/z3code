@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({
   session: null as Pick<AuthSessionState, "authenticated" | "scopes"> | null,
   sessionError: null as string | null,
   sessionWaiting: false,
-  phase: "connected" as "connected" | "offline",
+  phase: "connected" as "connected" | "offline" | "reconnecting",
   sessionAtom: {},
   searchAtom: {},
   searchRequests: vi.fn(),
@@ -165,4 +165,18 @@ it("fails closed after a session check fails, even with a cached grant and match
     isPending: false,
   });
   expect(state.contentRequests).not.toHaveBeenCalled();
+});
+
+it("says the workstation is reconnecting instead of how its requests failed", () => {
+  state.session = { authenticated: true, scopes: [AuthFilesystemReadScope] };
+  state.contentError = "Transport error (POST http://127.0.0.1/rpc)";
+  expect(useProjectContentSearch(contentTarget).error).toBe(state.contentError);
+  state.phase = "reconnecting";
+  expect(useProjectContentSearch(contentTarget).error).toBe("Reconnecting…");
+
+  state.sessionError = "Transport error (GET http://127.0.0.1/session)";
+  expect(useProjectContentSearch(contentTarget)).toMatchObject({
+    canReadFiles: false,
+    error: "Reconnecting…",
+  });
 });

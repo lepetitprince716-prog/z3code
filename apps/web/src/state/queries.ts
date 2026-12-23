@@ -430,7 +430,7 @@ export function useProjectPathSearch(
       !hasTarget || fileAccess.isPending
         ? null
         : canReadFiles
-          ? result.error
+          ? result.error && (fileAccess.disconnected ?? result.error)
           : (fileAccess.error ??
             resolve(msg("This connection cannot search files on this workstation."))),
     isPending:
@@ -548,7 +548,7 @@ export function useProjectContentSearch(
             ? resolve(
                 msg`Search is limited to ${{ count: PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH }} characters.`,
               )
-            : result.error,
+            : result.error && (fileAccess.disconnected ?? result.error),
     isPending:
       isCheckingAccess ||
       (canReadFiles && hasQuery && !queryTooLong && (query !== debouncedQuery || result.isPending)),

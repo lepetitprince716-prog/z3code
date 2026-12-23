@@ -93,6 +93,37 @@ function MenuPopup({
   );
 }
 
+// Menu typeahead would otherwise take the letters; arrows still reach the items.
+function keepTypingInField(event: React.KeyboardEvent<HTMLInputElement>) {
+  const { key, shiftKey, ctrlKey, altKey, metaKey } = event;
+  const emptyHorizontal =
+    (key === "ArrowLeft" || key === "ArrowRight") &&
+    !(shiftKey || ctrlKey || altKey || metaKey) &&
+    event.currentTarget.value === "";
+  if (!emptyHorizontal && key !== "ArrowDown" && key !== "ArrowUp" && key !== "Escape") {
+    event.stopPropagation();
+  }
+}
+
+/** A value to type in a menu, lined up with the text of the rows. */
+function MenuTextInput({
+  onKeyDown,
+  ...props
+}: Omit<InputProps, "className" | "size" | "unstyled" | "nativeInput">) {
+  return (
+    <div className="px-2 pb-1">
+      <Input
+        {...props}
+        size="sm"
+        onKeyDown={(event) => {
+          keepTypingInField(event);
+          onKeyDown?.(event);
+        }}
+      />
+    </div>
+  );
+}
+
 /** A menu's filter field, drawn like `ComboboxSearchInput` so every searchable popup matches. */
 function MenuSearchInput({
   busy = false,
@@ -112,15 +143,7 @@ function MenuSearchInput({
         size="sm"
         unstyled
         onKeyDown={(event) => {
-          // Menu typeahead would otherwise take the letters; arrows still reach the items.
-          const { key, shiftKey, ctrlKey, altKey, metaKey } = event;
-          const emptyHorizontal =
-            (key === "ArrowLeft" || key === "ArrowRight") &&
-            !(shiftKey || ctrlKey || altKey || metaKey) &&
-            event.currentTarget.value === "";
-          if (!emptyHorizontal && key !== "ArrowDown" && key !== "ArrowUp" && key !== "Escape") {
-            event.stopPropagation();
-          }
+          keepTypingInField(event);
           onKeyDown?.(event);
         }}
       />
@@ -356,6 +379,7 @@ export {
   MenuPopup,
   MenuPopup as DropdownMenuContent,
   MenuSearchInput,
+  MenuTextInput,
   MenuGroup,
   MenuGroup as DropdownMenuGroup,
   MenuItem,

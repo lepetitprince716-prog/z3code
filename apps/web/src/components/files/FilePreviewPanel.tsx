@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { DownloadIcon, CopyIcon, CheckIcon, Code2Icon, EyeIcon, Table2Icon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -53,13 +53,13 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { toastManager } from "~/components/ui/toast";
 import { type DraftId } from "~/composerDraftStore";
 import { useFileDownload } from "./useFileDownload";
-import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame, isFrameableDocument } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
@@ -72,6 +72,7 @@ import {
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
+import { PathText } from "../ui/path-text";
 import SourceFilePreview from "./ReadOnlySourcePreview";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
@@ -779,7 +780,11 @@ function FilePreviewPanelContent({
   const isImage =
     !isDocument && relativePath !== null && !isVideo && isWorkspaceImagePreviewPath(relativePath);
   const isMedia = isImage || isVideo || isAudio;
-  const isHtml = relativePath !== null && /\.html?$/i.test(relativePath);
+  const serverUrl = useEnvironmentHttpBaseUrl(environmentId);
+  const isHtml =
+    relativePath !== null &&
+    /\.html?$/i.test(relativePath) &&
+    (serverUrl === null || isFrameableDocument(new URL("/", serverUrl).href));
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
   const fileAccess = useFilesystemReadAccess(environmentId, m);
@@ -1137,25 +1142,12 @@ function FilePreviewPanelContent({
                 <p className="text-foreground">
                   {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
                 </p>
-                {attemptedPath ? (
-                  <p className="text-muted-foreground">
-                    <T>
-                      Attempted path
-                      <code className="block break-all font-mono text-xs text-foreground select-all">
-                        <Var>{attemptedPath}</Var>
-                      </code>
-                    </T>
-                  </p>
-                ) : null}
+                <p className="font-mono text-xs text-muted-foreground select-all">
+                  <PathText path={attemptedPath ?? absolutePath ?? relativePath} />
+                </p>
                 {!isHostFile ? (
                   <p className="text-muted-foreground">
-                    <T>
-                      Workspace folder:{" "}
-                      <code className="break-all font-mono text-xs select-all">
-                        <Var>{file.readError?.cwd ?? cwd}</Var>
-                      </code>
-                      . Check the link's path.
-                    </T>
+                    <T>Check the link's path.</T>
                   </p>
                 ) : null}
               </div>

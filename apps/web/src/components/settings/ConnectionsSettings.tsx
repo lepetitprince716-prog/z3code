@@ -28,6 +28,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsFold } from "./SettingsFold";
+import { WorkstationAwayRow } from "./SettingsOfflineNotice";
 import { EnvironmentMenu, SettingsScopeRow } from "./SettingsScopeMenus";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
@@ -52,6 +53,7 @@ import { routeOrigins, useWorkstationDirectory } from "./useWorkstationDirectory
 import {
   readEnvironmentScope,
   useEnvironmentScope,
+  useEnvironmentScopeDenied,
   useEnvironmentSessionState,
 } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
@@ -115,7 +117,7 @@ function AccessSettings() {
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
-      <SettingsScopeRow>
+      <SettingsScopeRow menus={1}>
         <EnvironmentMenu
           ariaLabel={gt`Workstation`}
           value={accessEnvironmentId}
@@ -228,6 +230,7 @@ function ConnectionsSettingsContent({
   const primaryServerConfig = primaryEnvironment?.serverConfig ?? null;
   const canReadAccess = useEnvironmentScope(accessEnvironmentId, AuthAccessReadScope);
   const canWriteAccess = useEnvironmentScope(accessEnvironmentId, AuthAccessWriteScope);
+  const accessDenied = useEnvironmentScopeDenied(accessEnvironmentId, AuthAccessReadScope);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageLocalBackend = isPrimaryAccess && canMaintain;
   const authAccessChanges = useEnvironmentQuery(
@@ -486,9 +489,7 @@ function ConnectionsSettingsContent({
           <>
             {accessEnvironment && accessEnvironment.connection.phase !== "connected" ? (
               <SettingsSection id="authorized-clients" title={gt`Authorized devices`}>
-                <SettingsEmpty
-                  title={gt`Reconnect ${{ label: accessEnvironment.label }} to see who can reach it`}
-                />
+                <WorkstationAwayRow environment={accessEnvironment} />
               </SettingsSection>
             ) : canReadAccess || canWriteAccess ? (
               <SettingsSection
@@ -543,6 +544,13 @@ function ConnectionsSettingsContent({
                     onRevoke={() => void handleRevokeOtherDesktopClients()}
                   />
                 ) : null}
+              </SettingsSection>
+            ) : accessDenied ? (
+              <SettingsSection id="authorized-clients" title={gt`Authorized devices`}>
+                <SettingsEmpty
+                  title={gt`This connection cannot see or manage devices.`}
+                  description={gt`Pair this device again with permission to view who has access.`}
+                />
               </SettingsSection>
             ) : null}
             <SettingsSection

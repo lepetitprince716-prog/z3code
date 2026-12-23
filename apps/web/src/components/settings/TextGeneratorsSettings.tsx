@@ -11,7 +11,7 @@ import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { CheckIcon, MoreHorizontalIcon, PlusIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
@@ -220,6 +220,7 @@ function TextGeneratorWizard({
   const messages = useMessages();
   const gt = useGT();
   const formId = useId();
+  const urlInput = useRef<HTMLInputElement>(null);
   const existing = editing === "new" ? null : editing.config;
   const [step, setStep] = useState(0);
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? "");
@@ -270,7 +271,7 @@ function TextGeneratorWizard({
         if (!open) onClose();
       }}
     >
-      <WizardPopup>
+      <WizardPopup {...(existing === null ? { initialFocus: urlInput } : {})}>
         <WizardHeader
           title={
             existing
@@ -302,6 +303,7 @@ function TextGeneratorWizard({
                     <T>Base URL</T>
                   </Label>
                   <Input
+                    ref={urlInput}
                     id="text-generator-url"
                     placeholder="http://localhost:11434/v1"
                     value={baseUrl}
@@ -310,7 +312,6 @@ function TextGeneratorWizard({
                       setCheckError(null);
                     }}
                     spellCheck={false}
-                    autoFocus={existing === null}
                   />
                 </div>
                 <div className="grid gap-1.5">

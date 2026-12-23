@@ -166,7 +166,7 @@ function adjacentModelPickerProvider(input: {
 }
 
 const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
-const MODEL_LIST_ESTIMATED_ITEM_SIZE = 32;
+const MODEL_LIST_ESTIMATED_ITEM_SIZE = 28;
 
 function modelJumpLabelsByKey(
   modelKeys: ReadonlyArray<string>,
@@ -956,8 +956,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     ?.querySelector("[data-model-picker-sidebar]");
                   const button =
                     sidebar?.querySelector<HTMLButtonElement>(
-                      'button[aria-pressed="true"]:not(:disabled)',
-                    ) ?? sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+                      'button[aria-pressed="true"]:not([data-disabled])',
+                    ) ?? sidebar?.querySelector<HTMLButtonElement>("button:not([data-disabled])");
                   if (button) {
                     e.preventDefault();
                     e.stopPropagation();

@@ -86,6 +86,7 @@ import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
+import { TabStrip } from "./TabStrip";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { observeResize } from "../lib/observeResize";
@@ -104,6 +105,7 @@ import {
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
+const KEYBOARD_RESIZE_STEP = 16;
 
 interface DrawerLayout {
   viewportHeight: number;
@@ -1702,7 +1704,25 @@ export default function ThreadTerminalDrawer({
 
   const resizeHandle = isPanel ? null : (
     <div
-      className="group/resize absolute inset-x-0 top-0 z-20 h-1.5 cursor-row-resize touch-none any-pointer-coarse:h-3"
+      role="separator"
+      aria-label={gt`Terminal height`}
+      aria-orientation="horizontal"
+      aria-valuenow={drawerHeight}
+      aria-valuemin={Math.min(MIN_DRAWER_HEIGHT, maxDrawerHeight)}
+      aria-valuemax={maxDrawerHeight}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        const next = {
+          ArrowUp: drawerHeight + KEYBOARD_RESIZE_STEP,
+          ArrowDown: drawerHeight - KEYBOARD_RESIZE_STEP,
+          Home: MIN_DRAWER_HEIGHT,
+          End: maxDrawerHeight,
+        }[event.key];
+        if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        onHeightChange(clampDrawerHeight(next, maxDrawerHeight));
+      }}
+      className="group/resize absolute inset-x-0 top-0 z-20 h-1.5 cursor-row-resize touch-none outline-none any-pointer-coarse:h-3"
       onPointerDown={handleResizePointerDown}
       onPointerMove={handleResizePointerMove}
       onPointerUp={handleResizePointerEnd}
@@ -1711,7 +1731,7 @@ export default function ThreadTerminalDrawer({
     >
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-transparent transition-colors duration-120 group-hover/resize:bg-input group-active/resize:bg-ring"
+        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-transparent transition-colors duration-120 group-hover/resize:bg-input group-focus-visible/resize:bg-ring group-active/resize:bg-ring"
       />
     </div>
   );
@@ -1762,7 +1782,7 @@ export default function ThreadTerminalDrawer({
       {resizeHandle}
 
       <div className="flex h-9 shrink-0 items-center gap-2 bg-(--terminal-background) pr-1.5 pl-2 pointer-coarse:h-12">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        <TabStrip activeTabId={resolvedActiveTerminalId} scrollLabel={gt`Scroll terminal tabs`}>
           {showTabs &&
             resolvedTerminalGroups.map((terminalGroup) => {
               const isSplit = terminalGroup.terminalIds.length > 1;
@@ -1787,7 +1807,7 @@ export default function ThreadTerminalDrawer({
                 </div>
               );
             })}
-        </div>
+        </TabStrip>
         {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
         <div className="relative z-30 flex shrink-0 items-center gap-0.5 pointer-coarse:gap-3">
           <TerminalActionButton

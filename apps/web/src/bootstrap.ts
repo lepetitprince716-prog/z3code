@@ -1,5 +1,9 @@
 import { showBootError, startFailedRecently } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  recoverFromChunkLoadError,
+} from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
 
@@ -21,6 +25,7 @@ export const boot = import("./main")
   .finally(() => {
     Error.stackTraceLimit = stackTraceLimit;
   })
-  .catch((error: unknown) => {
-    if (!chunkLoadState.reloadScheduled) showBootError(error);
+  .catch(async (error: unknown) => {
+    if (chunkLoadState.failed && (await recoverFromChunkLoadError()) === "reloading") return;
+    showBootError(error);
   });

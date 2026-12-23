@@ -53,6 +53,7 @@ import { cn } from "../../lib/utils";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
+import { useComposerMenuProps } from "./composerEventScope";
 import { DraftProjectName } from "./DraftProjectName";
 
 const ADD_PROJECT_VALUE = "add-project";
@@ -97,6 +98,7 @@ export function DraftHeroHeadline({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
   const pickerFilter = useComboboxFilter();
+  const composerMenuProps = useComposerMenuProps();
   const highlightedPickerValueRef = useRef<string | null>(null);
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
 
@@ -212,8 +214,11 @@ export function DraftHeroHeadline({
     }
     pendingScratchRef.current = null;
     await selectProject(project);
-    // The picker moves out of the headline's sentence, so the trigger that had focus is gone.
-    document.querySelector<HTMLElement>("[data-draft-project-trigger]")?.focus();
+    // On touch the closed picker leaves focus on its trigger, which has just moved out of the
+    // headline's sentence and is a new element.
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>("[data-draft-project-trigger]")?.focus();
+    }
   };
 
   const pickedProjectName = isScratchDraft
@@ -283,6 +288,7 @@ export function DraftHeroHeadline({
       <ComboboxPopup
         align="center"
         className="w-72 overflow-hidden"
+        {...composerMenuProps}
         render={<TooltipScrollDismissArea holdPositionOnExit />}
       >
         <ComboboxSearchInput

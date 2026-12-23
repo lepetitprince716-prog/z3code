@@ -18,6 +18,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { UsageLimits } from "./UsageLimits";
 import { UsageHeading, UsageOverview } from "./UsageOverview";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
+import { UsageUnreadable } from "./UsageUnreadable";
 import { UsageWorkstations } from "./UsageWorkstations";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "./usagePagePreferences";
 import { isUsageProviderKind } from "./usageProviders";
@@ -49,10 +50,18 @@ export function UsagePage() {
   const readableIds = selectedEnvironments
     .filter((environment) => environment.isConnected && environment.canReadDiagnostics)
     .map((environment) => environment.environmentId);
-  const turns = useTurnMeters(window, readableIds);
-  const isConnecting =
+  // When the connection is gone, the figures it brought stay.
+  const [lastReadableIds, setLastReadableIds] = useState(readableIds);
+  if (readableIds.length > 0 && readableIds.join() !== lastReadableIds.join()) {
+    setLastReadableIds(readableIds);
+  }
+  const isAway =
     readableIds.length === 0 &&
-    selectedEnvironments.some((environment) => environment.error === null);
+    selectedEnvironments.some((environment) => !environment.isConnected);
+  const askedIds = isAway
+    ? lastReadableIds.filter((id) => selectedEnvironments.some((env) => env.environmentId === id))
+    : readableIds;
+  const turns = useTurnMeters(window, askedIds);
 
   const updatePreferences = (patch: Partial<typeof preferences>) => {
     const next = { ...preferences, ...patch };
@@ -146,24 +155,20 @@ export function UsagePage() {
                   ? gt`Add a workstation to see its use.`
                   : gt`Choose a workstation to see its use.`}
               </p>
-            ) : readableIds.length === 0 && !isConnecting ? (
-              <div className="flex flex-col gap-1 py-12 text-center text-sm text-muted-foreground">
-                {selectedEnvironments.map((environment) => (
-                  <p key={environment.environmentId}>
-                    {environments.length > 1
-                      ? gt`${{ environment: environment.label }}: ${{ error: environment.error }}`
-                      : environment.error}
-                  </p>
-                ))}
-              </div>
-            ) : turns === null || isConnecting ? (
+            ) : askedIds.length === 0 ? (
+              <UsageUnreadable
+                environments={selectedEnvironments}
+                skeleton={<UsageSkeleton period={period} />}
+              />
+            ) : turns === null ? (
               <UsageSkeleton period={period} />
             ) : (
               <UsageOverview
                 turns={turns}
                 usage={usage}
+                isAway={isAway}
                 window={window}
-                environmentIds={readableIds}
+                environmentIds={askedIds}
                 metric={preferences.metric}
                 hiddenProviders={hiddenProviders}
                 shortcutHint={shortcutHint}

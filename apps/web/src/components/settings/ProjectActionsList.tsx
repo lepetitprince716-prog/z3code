@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { commandForProjectScript } from "../../projectScripts";
 import { ScriptIcon } from "../projectScriptEditor";
+import { settingsItemProps } from "./settingsItemFocus";
 import { SettingsListRow } from "./SettingsListRow";
 
 export function ProjectActionsList({
@@ -26,6 +27,7 @@ export function ProjectActionsList({
     return (
       <SettingsListRow
         key={script.id}
+        {...settingsItemProps(script.id)}
         icon={<ScriptIcon icon={script.icon} />}
         title={script.name}
         titleSuffix={

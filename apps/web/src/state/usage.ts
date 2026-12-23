@@ -262,7 +262,8 @@ export function useUsage(
       ? lastAnswered
       : null;
   const fresh = { window: input, merged, environments: selectedEnvironments };
-  const shown = isPending ? kept : fresh;
+  const isAway = selectedEnvironments.every((environment) => !environment.isConnected);
+  const shown = isPending || (isAway && answeredCount === 0) ? kept : fresh;
 
   return {
     merged,

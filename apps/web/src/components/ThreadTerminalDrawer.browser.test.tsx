@@ -20,6 +20,7 @@ import { useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { extractTerminalLinks } from "../terminal-links";
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../test/render";
 import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
 
@@ -341,6 +342,7 @@ function Drawer(props: {
   terminalIds?: string[];
   activeTerminalId?: string;
   onActiveTerminalChange?: (terminalId: string) => void;
+  onHeightChange?: (height: number) => void;
 }) {
   const terminalIds = props.terminalIds ?? ["term-1"];
   const activeTerminalId = props.activeTerminalId ?? "term-1";
@@ -359,7 +361,7 @@ function Drawer(props: {
       onNewTerminal={() => {}}
       onActiveTerminalChange={props.onActiveTerminalChange ?? (() => {})}
       onCloseTerminal={props.onCloseTerminal}
-      onHeightChange={() => {}}
+      onHeightChange={props.onHeightChange ?? (() => {})}
       onAddTerminalContext={() => {}}
       keybindings={props.keybindings ?? []}
       {...(props.visible === undefined ? {} : { visible: props.visible })}
@@ -851,4 +853,24 @@ it("drops stale queued chunks on session reattach and terminal remount without s
     { data: "after-remount", expectedPid: undefined },
   ]);
   expect(fixture.messages).toEqual([]);
+});
+
+it("changes its height with the arrow keys", async () => {
+  const { other: threadRef } = setup();
+  const onHeightChange = vi.fn();
+  await using screen = await render(
+    <Drawer
+      threadRef={threadRef}
+      visible
+      onCloseTerminal={() => {}}
+      onHeightChange={onHeightChange}
+    />,
+  );
+  const edge = screen.getByRole("separator", { name: "Terminal height" }).element();
+  const start = Number(edge.ariaValueNow);
+  await act(() => edge.focus());
+  await userEvent.keyboard("{ArrowUp}");
+  expect(onHeightChange).toHaveBeenLastCalledWith(start + 16);
+  await userEvent.keyboard("{Home}");
+  expect(onHeightChange).toHaveBeenLastCalledWith(Number(edge.ariaValueMin));
 });

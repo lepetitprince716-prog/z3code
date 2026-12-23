@@ -2610,3 +2610,68 @@ code,
     outline-offset: -3px;
   }
 }
+
+/* Paper gets the conversation, or the Settings or Usage page over it, and nothing around it.
+   printing.ts gives the timeline's rows their order: the list places them by measured heights,
+   which a page of another width does not have. The timeline is virtual, so the rows it holds
+   around the screen are all there is to print. */
+@media print {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+
+  body:not(:has([data-app-modal]))
+    :has(.messages-timeline-scroll)
+    > :not(:has(.messages-timeline-scroll), .messages-timeline-scroll),
+  body:not(:has([data-app-modal])) > :not(#root),
+  [data-workspace-area="panel"],
+  :has(> .messages-timeline-row-frame)[style*="top: -"],
+  body:has([data-app-modal]) > #root,
+  [data-workspace-area="settings-nav"],
+  [data-slot="scroll-area-scrollbar"],
+  :has([data-app-modal]) > :not(:has([data-app-modal]), [data-app-modal]) {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  :has(.messages-timeline-scroll),
+  .messages-timeline-scroll,
+  :has([data-app-modal]),
+  [data-app-modal],
+  [data-app-modal] :is(.min-h-0, .overflow-y-auto, [data-slot="scroll-area-viewport"]) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    mask: none !important;
+    overflow: visible !important;
+  }
+
+  /* Bars and switches are backgrounds, which browsers leave out unless told otherwise. */
+  [data-app-modal],
+  [data-app-modal] * {
+    print-color-adjust: exact;
+  }
+
+  :has(> * > .messages-timeline-row-frame) {
+    display: flex !important;
+    height: auto !important;
+    flex-direction: column;
+  }
+
+  :has(> .messages-timeline-row-frame) {
+    position: static !important;
+    contain: none !important;
+  }
+}

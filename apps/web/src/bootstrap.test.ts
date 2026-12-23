@@ -39,7 +39,7 @@ function createStorageStub(initial: Record<string, string> = {}): Storage {
   };
 }
 
-async function bootWithFailingMainChunk(storage: Storage) {
+async function bootWithFailingMainChunk(storage: Storage, appResponse = new Response()) {
   vi.resetModules();
   mocks.showBootError.mockClear();
   const reload = vi.fn().mockName("location.reload");
@@ -48,6 +48,7 @@ async function bootWithFailingMainChunk(storage: Storage) {
     Object.assign(new EventTarget(), { sessionStorage: storage, location: { reload } }),
   );
   vi.stubGlobal("sessionStorage", storage);
+  vi.stubGlobal("fetch", async () => appResponse);
   try {
     const { boot } = await import("./bootstrap");
     await boot;
@@ -89,5 +90,15 @@ describe("bootstrap", () => {
     );
     expect(mocks.stackTraceLimitInMain).toBe(limit);
     expect(Error.stackTraceLimit).toBe(limit);
+  });
+
+  it("shows the boot error instead of reloading while the app cannot be reached", async () => {
+    const { reload, showBootError } = await bootWithFailingMainChunk(
+      createStorageStub(),
+      new Response(null, { status: 502 }),
+    );
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(showBootError).toHaveBeenCalledTimes(1);
   });
 });

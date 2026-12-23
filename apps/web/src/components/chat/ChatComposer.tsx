@@ -52,6 +52,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts";
+import { sideChatTitle } from "@t3tools/client-runtime/contract-labels";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
@@ -3735,7 +3736,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   // Switching threads lands focus here, so the label names the thread.
                   ariaLabel={
                     activeThreadTitle !== null
-                      ? gt`Message ${{ title: activeThreadTitle }}`
+                      ? gt`Message ${{ title: sideChatTitle(activeThreadTitle, m) }}`
                       : gt({ context: "noun, label of the message input" })`Message`
                   }
                   suggestionListId={composerSuggestionListId}

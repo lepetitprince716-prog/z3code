@@ -704,6 +704,11 @@ export function BranchToolbarBranchSelector({
     },
     messages,
   );
+  // The icon says it is a branch; a narrow strip has no room for more than its name.
+  const shortTriggerLabel =
+    displayMode === "toolbar" && resolvedActiveBranch !== triggerLabel
+      ? resolvedActiveBranch
+      : null;
 
   function selectPickerItem(itemValue: string) {
     if (itemValue === createBranchItemValue) {
@@ -827,9 +832,20 @@ export function BranchToolbarBranchSelector({
               <MiddleTruncate
                 value={triggerLabel}
                 variant="cap-aligned"
-                className="w-full"
+                className={cn(
+                  "w-full",
+                  shortTriggerLabel && "@max-[26rem]/composer-surface:hidden",
+                )}
                 aria-hidden
               />
+              {shortTriggerLabel ? (
+                <MiddleTruncate
+                  value={shortTriggerLabel}
+                  variant="cap-aligned"
+                  className="w-full @min-[26rem]/composer-surface:hidden"
+                  aria-hidden
+                />
+              ) : null}
             </ComposerContextLabel>
           </ComboboxTrigger>
         </span>

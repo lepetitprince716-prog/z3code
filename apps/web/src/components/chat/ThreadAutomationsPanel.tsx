@@ -4,7 +4,15 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, EllipsisIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  CircleAlertIcon,
+  EllipsisIcon,
+  EyeIcon,
+  PencilIcon,
+  PlayIcon,
+  Settings2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,
@@ -22,7 +30,7 @@ import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
-import { scheduleLabel } from "../settings/scheduledTasksSettings.logic";
+import { lastRunFailure, scheduleLabel } from "../settings/scheduledTasksSettings.logic";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -37,13 +45,6 @@ import {
 } from "./threadDetailsPanelStyles";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
-  never: "hidden",
-  running: "bg-running",
-  succeeded: "bg-success",
-  failed: "bg-error",
-};
-
 function taskScheduleLine(
   task: ScheduledTask,
   timestampFormat: TimestampFormat,
@@ -54,7 +55,12 @@ function taskScheduleLine(
     <>
       {/* The schedule repeats all year, so it names the zone and not today's offset. */}
       {scheduleLabel(task.schedule, timestampFormat, timeZone, null, resolve)}
-      {task.enabled && task.nextRunAt !== null ? (
+      {task.lastRunStatus === "running" ? (
+        <>
+          {" · "}
+          <T context="scheduled task run status">Running</T>
+        </>
+      ) : task.enabled && task.nextRunAt !== null ? (
         <>
           {" · "}
           <T>
@@ -186,16 +192,7 @@ export function ThreadAutomationsPanel(props: {
               THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
             )}
           >
-            <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
-              <CalendarClockIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-              <span
-                className={cn(
-                  "absolute -right-1 -top-1 size-1.5 rounded-full",
-                  STATUS_DOT_CLASS[task.lastRunStatus],
-                )}
-                aria-hidden
-              />
-            </span>
+            <CalendarClockIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
             <SharedTooltipTrigger
               render={<div className="min-w-0 flex-1" />}
               label={
@@ -204,6 +201,11 @@ export function ThreadAutomationsPanel(props: {
                   <p className="text-muted-foreground">
                     {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
                   </p>
+                  {task.lastRunStatus === "failed" && lastRunFailure(task, m) === null ? (
+                    <p className="line-clamp-6 text-muted-foreground wrap-anywhere">
+                      {task.lastRunError}
+                    </p>
+                  ) : null}
                 </>
               }
               side="left"
@@ -214,6 +216,12 @@ export function ThreadAutomationsPanel(props: {
               <p className="text-2xs text-muted-foreground">
                 {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
               </p>
+              {task.lastRunStatus === "failed" ? (
+                <p className="flex items-start gap-1 text-2xs text-error-foreground">
+                  <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0" />
+                  {lastRunFailure(task, m) ?? gt`The last run failed`}
+                </p>
+              ) : null}
             </SharedTooltipTrigger>
             <Menu>
               <MenuTrigger
@@ -249,14 +257,18 @@ export function ThreadAutomationsPanel(props: {
                     })
                   }
                 >
-                  <PencilIcon />
-                  <T>Edit</T>
+                  {canOperate ? <PencilIcon /> : <EyeIcon />}
+                  {canOperate ? (
+                    <T>Edit</T>
+                  ) : (
+                    <T context="verb, opens a scheduled task that cannot be changed">View</T>
+                  )}
                 </MenuItem>
               </MenuPopup>
             </Menu>
             <Switch
               checked={task.enabled}
-              disabled={!canOperate || busyTaskId !== null}
+              disabled={!canOperate}
               aria-label={
                 task.enabled
                   ? gt`Pause ${{ title: task.title }}`

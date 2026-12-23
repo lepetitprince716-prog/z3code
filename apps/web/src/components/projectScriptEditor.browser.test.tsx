@@ -1,6 +1,6 @@
 import { act, render, type Screen } from "../../test/render";
 import { EnvironmentId } from "@t3tools/contracts";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { isMacPlatform } from "~/lib/utils";
@@ -110,6 +110,38 @@ describe("project action editor delete", () => {
 
     await expect.element(page.getByText('Delete script "Test"?')).toBeVisible();
   });
+});
+
+it("starts in the name and gives the focus back to the button that opened it", async () => {
+  setup();
+  function Opener() {
+    const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
+        >
+          Open
+        </button>
+        <ProjectScriptEditorDialog
+          environmentId={EnvironmentId.make("test")}
+          request={request}
+          scripts={[]}
+          onSubmit={onSubmit}
+          onClose={() => setRequest(null)}
+          onDelete={onDelete}
+        />
+      </>
+    );
+  }
+  await using screen = await render(<Opener />);
+  const opener = screen.getByRole("button", { name: "Open" });
+  await opener.click();
+  await expect.element(page.getByLabelText("Name")).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect.element(opener).toHaveFocus();
 });
 
 it("says why the fields are closed to a connection that cannot change scripts", async () => {

@@ -17,7 +17,6 @@ import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
 import { SettingsSection } from "./settingsLayout";
-import { SettingsScopeNotice } from "./SettingsScopeNotice";
 
 const SIGNALS = [
   {
@@ -80,21 +79,6 @@ function endpointStatus(
 }
 
 export function TelemetryExportSettings() {
-  const gt = useGT();
-  const { environment, scope } = useSettingsScope();
-  if (scope.kind !== "environment" || !environment) {
-    return (
-      <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
-        <SettingsScopeNotice target="environment">
-          {gt`Choose a workstation to set up its telemetry export.`}
-        </SettingsScopeNotice>
-      </SettingsSection>
-    );
-  }
-  return <TelemetryExportForm key={environment.environmentId} />;
-}
-
-function TelemetryExportForm() {
   const messages = useMessages();
   const gt = useGT();
   const { environment } = useSettingsScope();

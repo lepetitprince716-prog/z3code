@@ -190,16 +190,22 @@ export function SavedBackendListRow({
       expanded={open}
       onOpen={() => setOpen((current) => !current)}
       subtitle={
-        diagnosis ? (
-          <ConnectionDiagnosisSummary
-            diagnosis={diagnosis}
-            retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
-          />
-        ) : (
-          <span className={cn(enabled && status.tone === "error" && "text-destructive")}>
-            {subtitleText}
-          </span>
-        )
+        // The end of the line says that the connection is not encrypted, so a phone shows all of it.
+        <span
+          className={cn(
+            "max-sm:wrap-anywhere max-sm:whitespace-normal",
+            !diagnosis && enabled && status.tone === "error" && "text-destructive",
+          )}
+        >
+          {diagnosis ? (
+            <ConnectionDiagnosisSummary
+              diagnosis={diagnosis}
+              retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
+            />
+          ) : (
+            subtitleText
+          )}
+        </span>
       }
       detail={
         open ? (

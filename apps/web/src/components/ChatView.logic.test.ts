@@ -367,6 +367,31 @@ describe("resolveComposerProviderSelection", () => {
     ).toBeNull();
   });
 
+  it("starts a new thread on a ready agent when its own is known to fail", () => {
+    const broken = entry("codex", "codex", { status: "error" });
+    const ready = entry("claudeAgent");
+    const select = (entries: Array<typeof broken>, replacesUnusable: boolean) =>
+      resolveComposerProviderSelection({
+        entries,
+        candidateInstanceIds: [broken.instanceId],
+        lockedProvider: null,
+        lockedInstanceId: null,
+        replacesUnusable,
+      }).selectedProviderEntry?.instanceId;
+
+    expect(select([broken, ready], true)).toBe("claudeAgent");
+    // Another account of the same agent comes before another agent.
+    expect(select([broken, ready, entry("codex", "codex_work")], true)).toBe("codex_work");
+    // A model picked by hand stays, and so does the only agent there is.
+    expect(select([broken, ready], false)).toBe("codex");
+    expect(select([broken, entry("claudeAgent", "claudeAgent", { status: "error" })], true)).toBe(
+      "codex",
+    );
+    expect(
+      select([entry("codex", "codex", { status: "error", awaitingFirstCheck: true }), ready], true),
+    ).toBe("codex");
+  });
+
   it("does not continue an existing Antigravity thread in another profile after deletion", () => {
     const missingInstanceId = ProviderInstanceId.make("google_work");
     const selection = resolveComposerProviderSelection({

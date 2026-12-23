@@ -9,7 +9,7 @@ import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const deskId = EnvironmentId.make("desk");
-const state = vi.hoisted(() => ({ connected: true }));
+const state = vi.hoisted(() => ({ connected: true, allowed: true }));
 const issuedAt = DateTime.makeUnsafe("2026-12-01T09:00:00.000Z");
 
 function desk() {
@@ -38,7 +38,8 @@ vi.mock(import("~/state/environments"), async (original) => ({
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScope: () => true,
+  useEnvironmentScope: () => state.allowed,
+  useEnvironmentScopeDenied: () => !state.allowed,
   readEnvironmentScope: () => true,
   useEnvironmentSessionState: (() => ({ data: null })) as never,
 }));
@@ -82,6 +83,7 @@ import { ConnectionsSettings } from "./ConnectionsSettings";
 describe("ConnectionsSettings", () => {
   it.each([true, false])("lists who has access only while connected (%s)", async (connected) => {
     state.connected = connected;
+    state.allowed = true;
     await using _screen = await render(
       <AppAtomRegistryProvider>
         <ConnectionsSettings view="access" />
@@ -90,8 +92,22 @@ describe("ConnectionsSettings", () => {
     await expect.element(page.getByText("Authorized devices")).toBeVisible();
     expect(page.getByText("Phone", { exact: true }).query() !== null).toBe(connected);
     expect(page.getByRole("button", { name: "Revoke others" }).query() !== null).toBe(connected);
-    expect(page.getByText("Reconnect Desk to see who can reach it").query() !== null).toBe(
-      !connected,
+    expect(page.getByText("Desk is not connected").query() !== null).toBe(!connected);
+    expect(page.getByRole("button", { name: "Reconnect" }).query() !== null).toBe(!connected);
+  });
+
+  it("says why there is no device list for a connection that may not see it", async () => {
+    state.connected = true;
+    state.allowed = false;
+    await using _screen = await render(
+      <AppAtomRegistryProvider>
+        <ConnectionsSettings view="access" />
+      </AppAtomRegistryProvider>,
     );
+    await expect.element(page.getByText("Authorized devices")).toBeVisible();
+    await expect
+      .element(page.getByText("This connection cannot see or manage devices."))
+      .toBeVisible();
+    expect(page.getByText("Phone", { exact: true }).query()).toBeNull();
   });
 });
