@@ -27,16 +27,9 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import {
-  NumberField,
-  NumberFieldDecrement,
-  NumberFieldGroup,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from "../ui/number-field";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
-import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { SettingsNumberField } from "./SettingsNumberField";
 import { SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
@@ -45,58 +38,6 @@ import {
   useScopedSettingsWriteAllowed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
-
-function SessionLimit({
-  label,
-  unit,
-  value,
-  max,
-  disabled,
-  commit,
-}: {
-  readonly label: string;
-  readonly unit?: string;
-  readonly value: number;
-  readonly max: number;
-  readonly disabled: boolean;
-  readonly commit: (value: number) => void;
-}) {
-  const gt = useGT();
-  return (
-    <NumberField
-      key={value}
-      defaultValue={value}
-      min={1}
-      max={max}
-      size="sm"
-      className="w-40 min-w-0 shrink sm:w-48"
-      disabled={disabled}
-      onValueCommitted={(next) => {
-        if (next !== null && next !== value) commit(Math.round(next));
-      }}
-    >
-      <NumberFieldGroup>
-        <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
-        <span className="flex min-w-0 items-center justify-center">
-          <NumberFieldInput
-            aria-label={label}
-            className="field-sizing-content w-auto grow-0"
-            onKeyDown={commitNumberFieldOnEnter}
-          />
-          {unit ? (
-            <span
-              aria-hidden="true"
-              className="-ms-1 shrink-0 whitespace-nowrap pe-2 text-xs text-muted-foreground"
-            >
-              {unit}
-            </span>
-          ) : null}
-        </span>
-        <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
-      </NumberFieldGroup>
-    </NumberField>
-  );
-}
 
 function SessionTitle({
   environmentId,
@@ -280,13 +221,14 @@ export function SessionLifecycleSettings() {
         {...setting("session-hibernate")}
         description={gt`Stops an idle agent and the servers it started. Pinned threads and threads waiting for you are left alone.`}
         control={
-          <SessionLimit
+          <SettingsNumberField
             label={gt`Idle minutes`}
             unit={gt({ context: "unit after a number of minutes" })`min`}
             value={hibernateAfterIdleMinutes}
+            min={1}
             max={43200}
             disabled={!writable}
-            commit={(value) => update({ sessionLifecycle: { hibernateAfterIdleMinutes: value } })}
+            onCommit={(value) => update({ sessionLifecycle: { hibernateAfterIdleMinutes: value } })}
           />
         }
       />
@@ -298,12 +240,13 @@ export function SessionLifecycleSettings() {
         control={
           <div className="flex w-40 items-center justify-end gap-2 sm:w-48">
             {warmSessionLimit !== null ? (
-              <SessionLimit
+              <SettingsNumberField
                 label={gt`Idle agents`}
                 value={warmSessionLimit}
+                min={1}
                 max={64}
                 disabled={!writable}
-                commit={(value) => update({ sessionLifecycle: { warmSessionLimit: value } })}
+                onCommit={(value) => update({ sessionLifecycle: { warmSessionLimit: value } })}
               />
             ) : null}
             <Switch

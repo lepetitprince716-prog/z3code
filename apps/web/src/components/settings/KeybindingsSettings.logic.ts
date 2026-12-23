@@ -453,13 +453,14 @@ export function filterKeybindingRows(
 ): ReadonlyArray<KeybindingRow> {
   if (query.trim().length === 0) return rows;
   const matches = (text: string) => matchesSearchQuery(text, query);
+  const matchesKeys = (keys: string) => matches(keys) || matches(keys.replaceAll("+", " "));
   return rows.filter((row) => {
     return (
       matches(row.command) ||
       matches(commandLabel(row.command, resolve)) ||
-      matches(row.key) ||
+      matchesKeys(row.key) ||
       // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
-      matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
+      matchesKeys(formatShortcutLabel(row.binding.shortcut, platform)) ||
       matches(row.when) ||
       matches(row.source) ||
       (row.source !== "Default" && matches(resolve(KEYBINDING_SOURCE_LABELS[row.source])))

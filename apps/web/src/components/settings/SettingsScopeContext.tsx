@@ -142,6 +142,12 @@ export function SettingsScopeProvider({
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
 }
 
+/** The workstation while there is just one, so that nothing needs choosing or telling apart. */
+export function useOnlyWorkstation() {
+  const { environments } = useEnvironments();
+  return environments.length === 1 ? environments[0]! : null;
+}
+
 export function useOptionalSettingsScope() {
   return useContext(SettingsScopeContext);
 }

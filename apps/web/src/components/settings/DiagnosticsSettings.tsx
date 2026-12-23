@@ -70,6 +70,8 @@ import {
   threadsThatMayHoldProcesses,
 } from "./DiagnosticsSettings.logic";
 import { formatCpuPercent } from "./ResourceTelemetryDiagnostics.logic";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingsPageContainer,
@@ -156,14 +158,23 @@ function DiagnosticsAccess({ environmentId }: { readonly environmentId: Environm
     },
     m,
   );
+  const deniesDiagnostics = session.data !== null && !access.canReadDiagnostics;
   return (
     <SettingsPageContainer>
       {access.canReadDiagnostics ? (
         <Diagnostics environmentId={environmentId} />
       ) : (
-        <p role="status" className="px-3 text-sm text-muted-foreground sm:px-4">
-          {access.isPending ? gt`Checking diagnostics access…` : access.error}
-        </p>
+        <SettingsGroup>
+          <SettingsEmpty
+            role="status"
+            title={access.isPending ? gt`Checking diagnostics access…` : access.error}
+            description={
+              deniesDiagnostics
+                ? gt`Open z3code on that workstation, or pair again with permission to view diagnostics.`
+                : undefined
+            }
+          />
+        </SettingsGroup>
       )}
     </SettingsPageContainer>
   );

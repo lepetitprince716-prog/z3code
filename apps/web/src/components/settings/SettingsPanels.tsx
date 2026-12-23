@@ -1,7 +1,7 @@
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
-import { msg, T, useGT, useLocale, useMessages, type Msg } from "gt-react";
+import { msg, plural, T, useGT, useLocale, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
@@ -71,23 +71,16 @@ import { isMacPlatform } from "../../lib/utils";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 import {
-  autoSettleDaysField,
-  cancelAutoSettleDaysField,
-  commitAutoSettleDaysField,
-  editAutoSettleDaysField,
-  failAutoSettleDaysField,
   getChangedTypographySettingLabels,
   isProjectGroupingEnabled,
   projectGroupingModeFromToggle,
   readLastEnabledProjectGroupingMode,
   rememberEnabledProjectGroupingMode,
-  syncAutoSettleDaysField,
 } from "./SettingsPanels.logic";
 import {
   SETTINGS_PICKER_TRIGGER,
@@ -103,6 +96,7 @@ import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { SessionLifecycleSettings } from "./SessionLifecycleSettings";
 import { LidSleepSettings } from "./LidSleepSettings";
 import { SettingsFold } from "./SettingsFold";
+import { SettingsNumberField } from "./SettingsNumberField";
 import { SettingsSelect } from "./SettingsSelect";
 import { useSettingReset } from "./useSettingReset";
 import { StorageCleanupSections } from "./StorageSettings";
@@ -357,57 +351,6 @@ export function useSettingsRestore(onRestored?: () => void) {
 }
 
 const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
-
-function AutoSettleDaysInput({
-  value,
-  onCommit,
-}: {
-  value: number;
-  onCommit: (days: number, options: { onFailed: () => void }) => void;
-}) {
-  const gt = useGT();
-  const [stored, setField] = useState(() => autoSettleDaysField(value));
-  const field = syncAutoSettleDaysField(stored, value);
-  if (field !== stored) setField(field);
-
-  const commit = () => {
-    const next = commitAutoSettleDaysField(field);
-    setField(next.field);
-    if (next.submit === null) return;
-    const { revision } = next.field;
-    onCommit(next.submit, {
-      onFailed: () => setField((current) => failAutoSettleDaysField(current, revision)),
-    });
-  };
-
-  return (
-    <Input
-      size="sm"
-      type="number"
-      min={MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
-      max={MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
-      className="w-20"
-      value={field.draft}
-      onChange={(event) => setField(editAutoSettleDaysField(field, event.target.value))}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) {
-          // Base UI's Escape dismiss skips isComposing, not a bare keyCode 229 from an IME.
-          if (event.key === "Escape") event.stopPropagation();
-          return;
-        }
-        if (event.key === "Enter") commit();
-        if (event.key === "Escape" && field.dirty) {
-          // An unhandled Escape closes the settings page, and the blur that follows would save.
-          event.preventDefault();
-          event.stopPropagation();
-          setField(cancelAutoSettleDaysField(field));
-        }
-      }}
-      aria-label={gt`Days of inactivity before auto-settle`}
-    />
-  );
-}
 
 function RestoreDeviceDefaultsSection({ onRestored }: { readonly onRestored: () => void }) {
   const gt = useGT();
@@ -1155,10 +1098,17 @@ export function ThreadsSettingsPanel() {
             settingKeys={["sidebarAutoSettleAfterDays"]}
             title={setting("days-before-auto-settle").title}
             control={
-              <AutoSettleDaysInput
+              <SettingsNumberField
+                label={gt`Days of inactivity before auto-settle`}
+                unit={gt`${plural(
+                  { count: settings.sidebarAutoSettleAfterDays },
+                  { one: "day", other: "days" },
+                )}`}
                 value={settings.sidebarAutoSettleAfterDays}
-                onCommit={(days, options) =>
-                  updateSettings({ sidebarAutoSettleAfterDays: days }, options)
+                min={MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
+                max={MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS}
+                onCommit={(sidebarAutoSettleAfterDays) =>
+                  updateSettings({ sidebarAutoSettleAfterDays })
                 }
               />
             }

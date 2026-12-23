@@ -23,7 +23,7 @@ import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsSelect } from "./SettingsSelect";
 import { useSettingReset } from "./useSettingReset";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { useOnlyWorkstation, useSettingsScope } from "./SettingsScopeContext";
 import {
   SETTINGS_PICKER_TRIGGER,
   SettingResetButton,
@@ -41,6 +41,7 @@ import {
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const onlyWorkstation = useOnlyWorkstation();
   const m = useMessages();
   const { scope, target, targets, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
@@ -135,9 +136,11 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
       status={
         mixedModel
-          ? automaticModel
-            ? gt`Automatic defaults differ. Select one workstation or choose a shared model to edit effort.`
-            : gt`Defaults differ. Select one workstation or choose a shared model to edit effort.`
+          ? onlyWorkstation
+            ? gt`Defaults differ. Choose a shared model to edit effort.`
+            : automaticModel
+              ? gt`Automatic defaults differ. Select one workstation or choose a shared model to edit effort.`
+              : gt`Defaults differ. Select one workstation or choose a shared model to edit effort.`
           : (presentation.providerNote ?? effortDisabledReason)
       }
       resetAction={

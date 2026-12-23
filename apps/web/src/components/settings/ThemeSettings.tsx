@@ -41,6 +41,7 @@ import { Checkbox } from "../ui/checkbox";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
+import { SettingsSearchTarget } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { SELECTED_THEME_SELECTOR, useThemeEditorStore } from "./themeEditorStore";
 import {
@@ -869,13 +870,13 @@ export function ThemeLibrary({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="space-y-2">
+      <SettingsSearchTarget {...setting("color-scheme")} className="space-y-2 outline-none">
         <h3 className="flex min-h-7 items-center px-4 text-sm font-semibold text-foreground">
           {setting("color-scheme").title}
         </h3>
         {renderModeTiles()}
-      </div>
-      <div className="space-y-2">
+      </SettingsSearchTarget>
+      <SettingsSearchTarget {...setting("theme")} className="space-y-2 outline-none">
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4">
           <h3 className="text-sm font-semibold text-foreground">{setting("theme").title}</h3>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -901,7 +902,7 @@ export function ThemeLibrary({
           </div>
         </div>
         {renderPairGrid()}
-      </div>
+      </SettingsSearchTarget>
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();

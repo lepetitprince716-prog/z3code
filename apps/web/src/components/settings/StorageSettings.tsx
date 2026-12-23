@@ -5,13 +5,15 @@ import type {
 } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
-import { useRef, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -25,7 +27,7 @@ import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { m, type MessageResolver } from "../../i18n/messages";
 
-import { Input } from "../ui/input";
+import { DraftInput } from "../ui/draft-input";
 import { Switch } from "../ui/switch";
 import {
   NumberField,
@@ -40,7 +42,8 @@ import { SettingsFold } from "./SettingsFold";
 import { SettingsSelect } from "./SettingsSelect";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import type { ScopedSettingsTarget } from "./scopedSettings";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { useOnlyWorkstation, useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
 import {
   useClearScopedSettings,
@@ -58,8 +61,7 @@ export function WorktreesDirectoryRow() {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["worktreesDirectory"]);
-  const edited = useRef(false);
-  const draft = useRef("");
+  const saved = mixed ? "" : settings.worktreesDirectory;
   if (
     settingsEnvironments.some(
       (environment) =>
@@ -85,28 +87,19 @@ export function WorktreesDirectoryRow() {
         ) : null
       }
       control={
-        <Input
-          key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
+        <DraftInput
+          key={scopeKey}
           aria-label={gt`Worktree location`}
           className="w-full @min-[32rem]/settings-row:w-64"
           size="sm"
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : gt`Default`}
-          defaultValue={mixed ? "" : settings.worktreesDirectory}
-          onFocus={(event) => {
-            draft.current = event.target.value;
-          }}
-          onChange={(event) => {
-            edited.current = true;
-            draft.current = resolvePastedPath(draft.current, event.target.value);
-            event.target.value = draft.current;
-          }}
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (edited.current && (mixed || value !== settings.worktreesDirectory))
-              updateSettings({ worktreesDirectory: value });
-            edited.current = false;
+          value={saved}
+          normalizeDraft={resolvePastedPath}
+          onCommit={(next) => {
+            const worktreesDirectory = next.trim();
+            if (worktreesDirectory !== saved) updateSettings({ worktreesDirectory });
           }}
         />
       }
@@ -116,6 +109,15 @@ export function WorktreesDirectoryRow() {
 
 type SaveOptions = Parameters<ReturnType<typeof useUpdateScopedSettings>>[1];
 
+const FIRST_RETENTION_DAYS = 8;
+const MAX_RETENTION_DAYS = 3650;
+
+interface RetentionProps {
+  readonly label: string;
+  readonly minimum: number;
+}
+
+/** A cleanup rule deletes things, so switching it on only asks for its age. */
 function RetentionControl({
   label,
   value,
@@ -127,17 +129,12 @@ function RetentionControl({
   onChange: (value: number | null, onFailed: () => void) => void;
   minimum?: number;
 }) {
-  const gt = useGT();
+  const [asking, setAsking] = useState<{ days: number } | null>(null);
   const [draft, setDraft] = useState(value);
   const [savedValue, setSavedValue] = useState(value);
-  // Saving an age can start a cleanup sweep, so turning a rule on only opens a draft.
-  // While its first save is in flight this holds that submission.
-  const [enabling, setEnabling] = useState<"draft" | "edited" | { days: number } | null>(null);
-  // Holds an age until Enter or focus leaves the row: one edited before focus moved to the
-  // switch, so switching off never saves it first, or one stepped toward a rule's first age,
-  // so raising it from 8 never saves a shorter age on the way.
+  // Holds an age edited before focus moved to the switch, so switching off never saves it first.
   const [held, setHeld] = useState(false);
-  // Hides a saved rule's age once it is switched off, so no blur can save it after null.
+  // Hides the age once the rule is switched off, so no blur can save it after null.
   const [switchedOff, setSwitchedOff] = useState(false);
   const [edited, setEdited] = useState(false);
   // Base UI NumberField keeps unparseable text (""/"+") internally, so Escape remounts it.
@@ -145,153 +142,217 @@ function RetentionControl({
   if (savedValue !== value) {
     setSavedValue(value);
     setDraft(value);
-    setEnabling(null);
+    setAsking(null);
     setHeld(false);
     setSwitchedOff(false);
   }
-  const pending = typeof enabling === "object" ? enabling : null;
-  const on = (value !== null && !switchedOff) || enabling !== null;
+  const on = value !== null && !switchedOff;
   if (!on && edited) setEdited(false);
   const row = useRef<HTMLDivElement>(null);
+  const ruleSwitch = useRef<HTMLButtonElement>(null);
   const refocusInput = useRef(false);
 
   const commit = (next: number) => {
-    const days = Math.min(3650, Math.max(minimum, Math.round(next)));
+    const days = Math.min(MAX_RETENTION_DAYS, Math.max(minimum, Math.round(next)));
     setDraft(days);
     setHeld(false);
-    if (days === pending?.days) return;
-    if (value !== null) {
-      onChange(days, () => {});
-      return;
-    }
-    const submission = { days };
-    setEnabling(submission);
-    onChange(days, () => setEnabling((current) => (current === submission ? null : current)));
+    onChange(days, () => {});
+  };
+
+  const stopAsking = () => {
+    setAsking(null);
+    ruleSwitch.current?.focus();
   };
 
   const switchOff = () => {
-    setDraft(value);
-    setHeld(false);
-    setEnabling(null);
-    if (value === null && pending === null) return;
-    setSwitchedOff(true);
+    // The age field goes away first, or losing focus to the switch would save what it holds.
+    flushSync(() => {
+      setDraft(value);
+      setHeld(false);
+      setSwitchedOff(true);
+    });
+    ruleSwitch.current?.focus();
     onChange(null, () => setSwitchedOff(false));
   };
 
   return (
     <div
       ref={row}
-      className="flex items-center gap-3"
+      className="flex flex-wrap items-center justify-end gap-3"
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         if (held && draft !== null) commit(draft);
-        else setEnabling((current) => (typeof current === "string" ? null : current));
       }}
-      onKeyDown={(event) => {
-        if (
-          event.key !== "Escape" ||
-          event.nativeEvent.isComposing ||
-          event.keyCode === 229 ||
-          (!held && !edited && typeof enabling !== "string")
-        ) {
-          return;
-        }
-        // An unhandled Escape closes the settings page.
-        event.preventDefault();
-        event.stopPropagation();
-        setDraft(pending?.days ?? value);
-        setHeld(false);
-        setEdited(false);
-        setEnabling((current) => (typeof current === "string" ? null : current));
-        if (edited && typeof enabling !== "string") {
-          refocusInput.current = event.target instanceof HTMLInputElement;
-          setResetKey((current) => current + 1);
-        }
-      }}
+      onKeyDown={(event) =>
+        restoreOnEscape(event, held || edited, () => {
+          setDraft(value);
+          setHeld(false);
+          setEdited(false);
+          if (edited) {
+            refocusInput.current = event.target instanceof HTMLInputElement;
+            setResetKey((current) => current + 1);
+          }
+        })
+      }
     >
       {on ? (
-        <NumberField
+        <RetentionField
           key={resetKey}
+          label={label}
+          minimum={minimum}
           value={draft}
-          min={minimum}
-          max={3650}
-          step={1}
-          size="sm"
-          className="w-auto"
           onValueChange={(next, { reason }) => {
             setDraft(next);
             if (reason === "input-paste") setEdited(true);
-            setEnabling((current) => (current === "draft" ? "edited" : current));
           }}
           onValueCommitted={(next, { reason, event }) => {
             setEdited(false);
             if (next === null) setDraft(value);
             else if (
-              reason === "input-blur"
-                ? event instanceof FocusEvent &&
-                  event.relatedTarget instanceof Node &&
-                  row.current?.contains(event.relatedTarget)
-                : value === null
+              reason === "input-blur" &&
+              event instanceof FocusEvent &&
+              event.relatedTarget instanceof Node &&
+              row.current?.contains(event.relatedTarget)
             ) {
               setDraft(next);
               setHeld(true);
             } else commit(next);
           }}
-        >
-          <NumberFieldGroup>
-            <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
-            <NumberFieldInput
-              ref={(node) => {
-                if (!node || !refocusInput.current) return;
-                refocusInput.current = false;
-                node.focus();
-                node.select();
-              }}
-              aria-label={gt`${{ label }} in days`}
-              autoFocus={value === null}
-              size={5}
-              className="w-auto grow-0 text-right"
-              // Any typed or pasted edit replaces a held age: NumberField commits it on blur itself,
-              // and text it cannot parse yet must not leave the held age to be saved.
-              onChange={() => {
-                setHeld(false);
-                setEdited(true);
-              }}
-              onPaste={() => setHeld(false)}
-              onBlur={() => setEdited(false)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (event.key === "Enter") {
-                  // Blurring lets NumberField parse the visible text and commit it once. It
-                  // skips an unedited value, so an untouched draft is committed here.
-                  const input = event.currentTarget;
-                  const shown =
-                    draft !== null && input.value === new Intl.NumberFormat().format(draft);
-                  if (enabling === "draft" && shown) commit(draft);
-                  commitNumberFieldOnEnter(event);
-                }
-              }}
-            />
-            <span aria-hidden="true" className="self-center pr-2 text-xs">
-              {gt`${plural({ count: draft ?? 0 }, { one: "day", other: "days" })}`}
-            </span>
-            <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
-          </NumberFieldGroup>
-        </NumberField>
+          input={{
+            ref: (node) => {
+              if (!node || !refocusInput.current) return;
+              refocusInput.current = false;
+              node.focus();
+              node.select();
+            },
+            // Any typed or pasted edit replaces a held age: NumberField commits it on blur itself,
+            // and text it cannot parse yet must not leave the held age to be saved.
+            onChange: () => {
+              setHeld(false);
+              setEdited(true);
+            },
+            onPaste: () => setHeld(false),
+            onBlur: () => setEdited(false),
+            onKeyDown: commitNumberFieldOnEnter,
+          }}
+        />
+      ) : asking !== null ? (
+        <FirstRetentionAge
+          label={label}
+          minimum={minimum}
+          initialDays={asking.days}
+          onCancel={stopAsking}
+          onTurnOn={(days) => {
+            stopAsking();
+            onChange(days, () => setAsking({ days }));
+          }}
+        />
       ) : null}
       <Switch
+        ref={ruleSwitch}
         aria-label={label}
         checked={on}
         // Keeps focus in the age field, so switching off never commits an edited age first.
         onMouseDown={(event) => event.preventDefault()}
-        onCheckedChange={(enabled) => {
-          if (enabled) {
-            setDraft(8);
-            setEnabling("draft");
-          } else switchOff();
+        onCheckedChange={() => {
+          if (on) switchOff();
+          else if (asking !== null) stopAsking();
+          else setAsking({ days: FIRST_RETENTION_DAYS });
         }}
       />
     </div>
+  );
+}
+
+function FirstRetentionAge({
+  label,
+  minimum,
+  initialDays,
+  onTurnOn,
+  onCancel,
+}: RetentionProps & {
+  readonly initialDays: number;
+  readonly onTurnOn: (days: number) => void;
+  readonly onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState<number | null>(initialDays);
+  // NumberField reports nothing for text without a number and keeps its last one.
+  const [readable, setReadable] = useState(true);
+  const days =
+    draft === null || !readable
+      ? null
+      : Math.min(MAX_RETENTION_DAYS, Math.max(minimum, Math.round(draft)));
+  const turnOn = () => {
+    if (days !== null) onTurnOn(days);
+  };
+  return (
+    <div
+      className="flex items-center gap-3"
+      onKeyDown={(event) => restoreOnEscape(event, true, onCancel)}
+    >
+      <RetentionField
+        label={label}
+        minimum={minimum}
+        value={draft}
+        onValueChange={(next) => {
+          setDraft(next);
+          setReadable(true);
+        }}
+        input={{
+          autoFocus: true,
+          onChange: (event) => setReadable(/\d/.test(event.currentTarget.value)),
+          onKeyDown: (event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) {
+              return;
+            }
+            event.preventDefault();
+            turnOn();
+          },
+        }}
+      />
+      <Button size="sm" disabled={days === null} onClick={turnOn}>
+        <T>Turn on</T>
+      </Button>
+    </div>
+  );
+}
+
+function RetentionField({
+  label,
+  minimum,
+  value,
+  input,
+  ...field
+}: RetentionProps &
+  Pick<ComponentProps<typeof NumberField>, "onValueChange" | "onValueCommitted"> & {
+    readonly value: number | null;
+    readonly input: ComponentProps<typeof NumberFieldInput>;
+  }) {
+  const gt = useGT();
+  return (
+    <NumberField
+      value={value}
+      min={minimum}
+      max={MAX_RETENTION_DAYS}
+      step={1}
+      size="sm"
+      className="w-auto"
+      {...field}
+    >
+      <NumberFieldGroup>
+        <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
+        <NumberFieldInput
+          {...input}
+          aria-label={gt`${{ label }} in days`}
+          size={5}
+          className="field-sizing-content w-auto min-w-12 grow-0 text-right"
+        />
+        <span aria-hidden="true" className="self-center pr-2 text-xs">
+          {gt`${plural({ count: value ?? 0 }, { one: "day", other: "days" })}`}
+        </span>
+        <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
+      </NumberFieldGroup>
+    </NumberField>
   );
 }
 
@@ -584,6 +645,14 @@ function supportsStorageCleanup(
 function StorageCleanupScopeNotice() {
   const gt = useGT();
   const { settingsEnvironments } = useSettingsScope();
+  const onlyWorkstation = useOnlyWorkstation();
+  if (onlyWorkstation) {
+    return (
+      <SettingsEmpty
+        title={gt`Update z3code on ${{ environment: onlyWorkstation.label }} to use storage cleanup.`}
+      />
+    );
+  }
   return (
     <SettingsScopeNotice
       inline
@@ -607,6 +676,7 @@ export function WorktreeCleanupSection() {
   const { scope, environments, connectedEnvironments, settingsEnvironments, targets, target } =
     useSettingsScope();
   const scopedSettings = useScopedSettings();
+  const onlyWorkstation = useOnlyWorkstation();
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const isOfflineProject = isProjectScope && connectedEnvironments.length === 0;
   const settings = {
@@ -647,7 +717,9 @@ export function WorktreeCleanupSection() {
     return (
       <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
         <SettingsScopeNotice inline target="all">
-          {gt`Update z3code on the selected workstations to set worktree cleanup for a project.`}
+          {onlyWorkstation
+            ? gt`Update z3code on ${{ environment: onlyWorkstation.label }} to set worktree cleanup for a project.`
+            : gt`Update z3code on the selected workstations to set worktree cleanup for a project.`}
         </SettingsScopeNotice>
       </SettingsSection>
     );
@@ -671,7 +743,9 @@ export function WorktreeCleanupSection() {
                 ? gt`Worktrees stay until you delete them.`
                 : mode === "custom"
                   ? undefined
-                  : gt`Uses each workstation's rules.`
+                  : onlyWorkstation
+                    ? gt`Uses the rules for all projects.`
+                    : gt`Uses each workstation's rules.`
             }
             serverScoped
             settingKeys={["worktreeCleanup"]}

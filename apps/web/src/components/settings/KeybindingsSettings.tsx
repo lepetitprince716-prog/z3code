@@ -795,6 +795,8 @@ function useKeybindingRowEditor({
 type KeybindingRowEditor = ReturnType<typeof useKeybindingRowEditor>;
 
 interface KeybindingRowActions {
+  /** This connection may look but not change, so rows show their keys without offering anything. */
+  readOnly: boolean;
   allRows: ReadonlyArray<KeybindingRow>;
   variables: ReadonlyArray<WhenVariableOption>;
   onSave: (input: ServerUpsertKeybindingInput) => void;
@@ -873,14 +875,18 @@ function ShortcutPillButton({
         className,
       )}
     >
-      {shortcut === null ? (
-        <span className="text-sm text-muted-foreground">
-          <T context="keyboard shortcut with no key assigned">Unassigned</T>
-        </span>
-      ) : (
-        <KeybindingPill shortcut={shortcut} />
-      )}
+      <ShortcutKeys shortcut={shortcut} />
     </button>
+  );
+}
+
+function ShortcutKeys({ shortcut }: { shortcut: KeybindingShortcut | null }) {
+  return shortcut === null ? (
+    <span className="text-sm text-muted-foreground">
+      <T context="keyboard shortcut with no key assigned">Unassigned</T>
+    </span>
+  ) : (
+    <KeybindingPill shortcut={shortcut} />
   );
 }
 
@@ -1138,7 +1144,7 @@ function KeybindingRowTitle({ row }: { row: KeybindingRow }) {
     >
       {commandLabel(row.command, m)}
       {row.source === "Default" ? null : (
-        <span className="text-xs font-normal text-muted-foreground">
+        <span className="shrink-0 text-xs font-normal whitespace-nowrap text-muted-foreground">
           {m(KEYBINDING_SOURCE_LABELS[row.source])}
         </span>
       )}
@@ -1151,9 +1157,11 @@ function KeybindingRowWhen({
   editor,
   variables,
   defaultOpen,
+  readOnly,
 }: {
   row: KeybindingRow;
   editor: KeybindingRowEditor;
+  readOnly: boolean;
   variables: ReadonlyArray<WhenVariableOption>;
   defaultOpen: boolean;
 }) {
@@ -1161,25 +1169,39 @@ function KeybindingRowWhen({
   const m = useMessages();
   return (
     <span className="flex h-6 items-center gap-1.5">
-      <span className="text-xs leading-none text-muted-foreground">
+      <span className="shrink-0 text-xs leading-none whitespace-nowrap text-muted-foreground">
         {gt({ context: "heading for keybinding conditions" })`When`}
       </span>
-      <WhenClauseControl
-        editLabel={gt`Edit when clause for ${{ command: commandLabel(row.command, m) }}`}
-        expression={editor.whenDraftExpression}
-        value={editor.whenDraft}
-        variables={variables}
-        onChange={(whenDraft) => editor.setDraft({ whenDraft })}
-        onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
-        defaultOpen={defaultOpen}
-      />
+      {readOnly ? (
+        <span className="min-w-0 truncate font-mono text-xs">{row.when || gt`Always`}</span>
+      ) : (
+        <WhenClauseControl
+          editLabel={gt`Edit when clause for ${{ command: commandLabel(row.command, m) }}`}
+          expression={editor.whenDraftExpression}
+          value={editor.whenDraft}
+          variables={variables}
+          onChange={(whenDraft) => editor.setDraft({ whenDraft })}
+          onValidityChange={(isWhenDraftValid) => editor.setDraft({ isWhenDraftValid })}
+          defaultOpen={defaultOpen}
+        />
+      )}
     </span>
   );
 }
 
 function KeybindingSettingsRow(props: KeybindingRowProps) {
-  const { row, isSaving, anchorId, allRows, variables, onSave, onReset, onUnassign, onRemove } =
-    props;
+  const {
+    row,
+    isSaving,
+    anchorId,
+    allRows,
+    variables,
+    readOnly,
+    onSave,
+    onReset,
+    onUnassign,
+    onRemove,
+  } = props;
   const editor = useKeybindingRowEditor({ row, allRows, onSave });
   const status = useKeybindingStatus(
     row.isUnassigned && !editor.isDirty ? "" : editor.keyDraft,
@@ -1207,26 +1229,33 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
             editor={editor}
             variables={variables}
             defaultOpen={isEditingWhen}
+            readOnly={readOnly}
           />
         ) : null
       }
       status={status}
       control={
-        <KeybindingKeyControl
-          row={row}
-          editor={editor}
-          isSaving={isSaving}
-          menu={
-            <KeybindingRowMenu
-              row={row}
-              isSaving={isSaving}
-              onEditWhen={showsWhen || row.isUnassigned ? undefined : () => setIsEditingWhen(true)}
-              onReset={onReset}
-              onUnassign={onUnassign}
-              onRemove={onRemove}
-            />
-          }
-        />
+        readOnly ? (
+          <ShortcutKeys shortcut={row.isUnassigned ? null : parseKeybindingShortcut(row.key)} />
+        ) : (
+          <KeybindingKeyControl
+            row={row}
+            editor={editor}
+            isSaving={isSaving}
+            menu={
+              <KeybindingRowMenu
+                row={row}
+                isSaving={isSaving}
+                onEditWhen={
+                  showsWhen || row.isUnassigned ? undefined : () => setIsEditingWhen(true)
+                }
+                onReset={onReset}
+                onUnassign={onUnassign}
+                onRemove={onRemove}
+              />
+            }
+          />
+        )
       }
     />
   );
@@ -1455,7 +1484,7 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
       status={status}
       description={
         <span className="flex h-6 items-center gap-1.5">
-          <span className="text-xs leading-none text-muted-foreground">
+          <span className="shrink-0 text-xs leading-none whitespace-nowrap text-muted-foreground">
             {gt({ context: "heading for keybinding conditions" })`When`}
           </span>
           <NewKeybindingWhen draft={draft} variables={variables} />
@@ -1565,6 +1594,8 @@ export function KeybindingsSettingsPanel() {
   const canWriteSettings =
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every((target) => writableIds.has(target.environmentId));
+  const isOffline = connectedEnvironments.length === 0;
+  const readOnly = !canWriteSettings && !isOffline;
   const keybindingsConfigPath = primaryEnvironment?.serverConfig?.keybindingsConfigPath ?? null;
   const availableEditors = primaryEnvironment?.serverConfig?.availableEditors ?? [];
   const upsertKeybinding = useAtomCommand(serverEnvironment.upsertKeybinding, {
@@ -1746,6 +1777,7 @@ export function KeybindingsSettingsPanel() {
   };
 
   const rowActions: KeybindingRowActions = {
+    readOnly,
     allRows,
     variables: whenVariables,
     onSave: saveKeybinding,
@@ -1802,13 +1834,13 @@ export function KeybindingsSettingsPanel() {
           }}
           inputRef={searchInputRef}
         />
-        {canWriteSettings || connectedEnvironments.length === 0 ? null : (
+        {readOnly ? (
           <p className="px-3 text-xs text-muted-foreground">
             {gt`This connection can view keybindings but cannot change them.`}
           </p>
-        )}
+        ) : null}
       </SettingsSearchTarget>
-      <div ref={listRef} inert={!canWriteSettings} className="flex flex-col gap-8">
+      <div ref={listRef} inert={isOffline} className="flex flex-col gap-8">
         {isAddingBinding ? (
           // The button that opens it stays in reach however far down the page is.
           <SettingsGroup ref={(group) => group?.scrollIntoView({ block: "center" })}>

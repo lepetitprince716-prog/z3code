@@ -335,7 +335,7 @@ function ScopeMenu({
           )
         }
       >
-        <div className="w-full sm:w-72">
+        <div className="w-72 phone:w-full">
           <MenuRadioGroup
             value={value}
             onValueChange={(next) => {

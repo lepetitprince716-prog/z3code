@@ -16,7 +16,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { useOnlyWorkstation, useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageHeaderContent } from "./SettingsPageHeader";
 import {
   isProjectScopedSettingKey,
@@ -89,7 +89,8 @@ function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): vo
   const scroll = () =>
     scrollTarget.scrollIntoView({
       behavior: prefersReducedMotion ? "auto" : "smooth",
-      block: "center",
+      // The middle of a block taller than the page would leave its heading out of view.
+      block: scrollTarget.offsetHeight > window.innerHeight / 2 ? "start" : "center",
     });
   scroll();
   const panel = target.parentElement?.closest<HTMLElement>(
@@ -357,6 +358,7 @@ export function SettingsRow({
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryEnvironment = usePrimaryEnvironment();
+  const onlyWorkstation = useOnlyWorkstation();
   const primaryCanWrite = useEnvironmentScope(primaryEnvironmentId, AuthSettingsWriteScope);
   const writableIds = useEnvironmentsWithScope(
     context?.connectedEnvironments ?? [],
@@ -429,11 +431,17 @@ export function SettingsRow({
           isConnected
             ? lackingPermissionMessage()
             : context
-              ? gt`Reconnect the selected workstation to change this setting.`
+              ? onlyWorkstation
+                ? gt`Reconnect ${{ environment: onlyWorkstation.label }} to change this setting.`
+                : gt`Reconnect the selected workstation to change this setting.`
               : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
         )
       : environmentWide && control
-        ? inertControl(gt`Workstation-wide setting. Select a workstation to change it.`)
+        ? inertControl(
+            onlyWorkstation
+              ? gt`The same for every project. Select All projects to change it.`
+              : gt`Workstation-wide setting. Select a workstation to change it.`,
+          )
         : deviceReadOnly && control
           ? inertControl(gt`Saved on this device. Select All projects to change it.`)
           : control;
@@ -638,7 +646,7 @@ export function SettingsPageContainer({
       />
       {/* Positioned, or hidden headings far down the page would stretch the frame around it. */}
       <div
-        className="topbar-scroll-fade scrollbar-gutter-both relative flex-1 overflow-y-auto"
+        className="topbar-scroll-fade scrollbar-gutter-both relative flex-1 scroll-pt-8 overflow-y-auto"
         data-settings-page-scroll
       >
         <div

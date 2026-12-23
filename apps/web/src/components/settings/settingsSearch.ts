@@ -55,7 +55,8 @@ export interface SettingsSearchItem {
   readonly localBackendManagementOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
   readonly peerLinksOnly?: boolean;
-  readonly fastWorktreeCheckoutOnly?: boolean;
+  /** Only workstations that report this can show the row. */
+  readonly capability?: "fastWorktreeCheckout" | "lidSleep";
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -68,6 +69,7 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoSettlement: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasLidSleepEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -275,14 +277,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Color scheme"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance light dark system mode")],
-    targetId: "appearance",
   },
   {
     id: "theme",
     title: msg("Themes"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance colors palette custom import")],
-    targetId: "appearance",
   },
   {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
@@ -515,7 +515,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Fast worktree checkout"),
     to: "/settings/labs",
     scope: "environment",
-    fastWorktreeCheckoutOnly: true,
+    capability: "fastWorktreeCheckout",
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
@@ -645,7 +645,8 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "lid-sleep",
     title: msg("Run with the lid closed"),
     to: "/settings/maintenance",
-    scope: "environment-defaults",
+    scope: "environment",
+    capability: "lidSleep",
     searchTerms: [msg("MacBook closed lid sleep pmset sudo")],
   },
   {
@@ -1015,6 +1016,7 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["appearance", "/settings/appearance"],
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
   ["about", "/settings/about"],
@@ -1041,6 +1043,7 @@ export function getSettingsSearchTargetScope(targetId: string) {
     ? {
         title: item.title,
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
+        capability: item.capability,
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
       }
     : null;
@@ -1072,6 +1075,26 @@ export function getThreadAutoSettlementSearchAvailability(
       selected.length > 0 &&
       selected.every((environment) => eligibleEnvironmentIds.includes(environment.environmentId)),
   };
+}
+
+/**
+ * What a link to a setting needs first. With a single workstation there is nothing to choose, so
+ * the setting opens at once, for every project if a project cannot have its own.
+ */
+export function settingsSearchTargetStep(
+  requiredScope: SettingsSearchScope | null,
+  scopeKind: ResolvedSettingsScope["kind"],
+  hasOnlyWorkstation: boolean,
+): "open" | "open-for-all-projects" | "choose-scope" {
+  if (scopeKind === "unavailable") return "open";
+  if (isSettingsSearchScopeAvailable(requiredScope, scopeKind)) return "open";
+  if (
+    hasOnlyWorkstation &&
+    (requiredScope === "environment" || requiredScope === "environment-defaults")
+  ) {
+    return scopeKind === "all" ? "open" : "open-for-all-projects";
+  }
+  return "choose-scope";
 }
 
 export function isSettingsSearchScopeAvailable(
@@ -1128,8 +1151,9 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
-      (!item.fastWorktreeCheckoutOnly ||
+      (item.capability !== "fastWorktreeCheckout" ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (item.capability !== "lidSleep" || availability.hasLidSleepEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true),
   );
 }

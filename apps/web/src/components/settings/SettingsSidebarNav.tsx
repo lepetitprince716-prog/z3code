@@ -83,7 +83,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/archived": ArchiveIcon,
 };
 
-function scrollResultIntoView(row: HTMLElement | null) {
+function scrollRowIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
 }
 
@@ -338,7 +338,7 @@ export function SettingsSidebarNav({
                   role="presentation"
                   ref={
                     scrollActiveResult && index === activeResultIndex
-                      ? scrollResultIntoView
+                      ? scrollRowIntoView
                       : undefined
                   }
                 >
@@ -400,6 +400,7 @@ export function SettingsSidebarNav({
                         key={to}
                         to={to}
                         isActive={isActive}
+                        ref={isActive ? scrollRowIntoView : undefined}
                         data-settings-section={to}
                         aria-current={isActive ? "page" : undefined}
                         onPointerEnter={() => preloadSection(to)}

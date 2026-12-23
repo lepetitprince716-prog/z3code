@@ -1,7 +1,6 @@
 import { useGT } from "gt-react";
-import { useRef } from "react";
 
-import { Textarea } from "../ui/textarea";
+import { DraftTextarea } from "../ui/draft-input";
 import { SettingsRow, SettingResetButton } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
@@ -17,9 +16,9 @@ export function ThreadTitleInstructionsSettings() {
   const settings = useScopedSettings();
   const { targets } = useSettingsScope();
   const scopeKey = targets.map((target) => `${target.environmentId}:${target.projectId}`).join(",");
-  const edited = useRef(false);
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["threadTitleInstructions"]);
+  const saved = mixed ? "" : settings.threadTitleInstructions;
 
   return (
     <SettingsRow
@@ -36,24 +35,19 @@ export function ThreadTitleInstructionsSettings() {
       }
     >
       <div className="mt-2 pb-1">
-        <Textarea
-          key={`${scopeKey}:${mixed}:${settings.threadTitleInstructions}`}
+        <DraftTextarea
+          key={scopeKey}
           aria-label={gt`Thread title instructions`}
-          onChange={() => {
-            edited.current = true;
-          }}
           rows={3}
-          defaultValue={mixed ? "" : settings.threadTitleInstructions}
+          value={saved}
           placeholder={
             mixed
               ? gt`Mixed. Enter instructions to apply to everything selected.`
               : gt`Keep titles to a few words. Lead with the main subject.`
           }
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (edited.current && (mixed || value !== settings.threadTitleInstructions))
-              updateSettings({ threadTitleInstructions: value });
-            edited.current = false;
+          onCommit={(next) => {
+            const threadTitleInstructions = next.trim();
+            if (threadTitleInstructions !== saved) updateSettings({ threadTitleInstructions });
           }}
         />
       </div>

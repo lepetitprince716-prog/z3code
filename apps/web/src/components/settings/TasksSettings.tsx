@@ -1,9 +1,8 @@
 import { DEFAULT_TASK_ACTOR_TEMPLATE, type TaskSettings } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { useGT } from "gt-react";
-import { useRef } from "react";
 
-import { Input } from "../ui/input";
+import { DraftInput } from "../ui/draft-input";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
@@ -71,8 +70,7 @@ function TaskTextRow({
   const value = useScopedSettings((settings) => settings.tasks[field]);
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["tasks"]);
-  const edited = useRef(false);
-  const draft = useRef("");
+  const saved = mixed ? "" : value;
   const scopeKey = targets.map((target) => target.environmentId).join(",");
   const save = (next: string) => updateSettings({ tasks: { [field]: next } });
 
@@ -92,29 +90,19 @@ function TaskTextRow({
         ) : null
       }
       control={
-        <Input
-          key={`${scopeKey}:${mixed}:${value}`}
+        <DraftInput
+          key={scopeKey}
           aria-label={label}
           className="w-full @min-[32rem]/settings-row:w-64"
           size="sm"
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : placeholder}
-          defaultValue={mixed ? "" : value}
-          onFocus={(event) => {
-            draft.current = event.target.value;
-          }}
-          onChange={(event) => {
-            edited.current = true;
-            if (path) {
-              draft.current = resolvePastedPath(draft.current, event.target.value);
-              event.target.value = draft.current;
-            }
-          }}
-          onBlur={(event) => {
-            const next = event.target.value.trim();
-            if (edited.current && (mixed || next !== value)) save(next);
-            edited.current = false;
+          value={saved}
+          {...(path ? { normalizeDraft: resolvePastedPath } : {})}
+          onCommit={(draft) => {
+            const next = draft.trim();
+            if (next !== saved) save(next);
           }}
         />
       }

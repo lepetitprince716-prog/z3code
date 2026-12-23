@@ -23,6 +23,7 @@ import { SettingsPageFrame } from "../components/settings/SettingsPageHeader";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
+  useOnlyWorkstation,
   useSettingsScope,
 } from "../components/settings/SettingsScopeContext";
 import { useEnvironments } from "../state/environments";
@@ -46,14 +47,15 @@ import {
 import {
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
-  isSettingsSearchScopeAvailable,
   movedSettingsPath,
+  settingsSearchTargetStep,
 } from "../components/settings/settingsSearch";
 
 const SETTINGS_WIDE_QUERY = "(min-width: 768px)";
 
-/** Pages of plain settings, which show their last known values while a workstation is away. */
+/** Pages which show what they last read, and keep what is being typed, while a workstation is away. */
 const SETTINGS_KEPT_OFFLINE: ReadonlySet<string> = new Set([
+  "/settings/instructions",
   "/settings/threads",
   "/settings/worktrees",
   "/settings/keybindings",
@@ -77,6 +79,7 @@ function SettingsScopeBoundary({
     settingsEnvironments,
   } = useSettingsScope();
   const { environments } = useEnvironments();
+  const onlyWorkstation = useOnlyWorkstation();
   const gt = useGT();
   const m = useMessages();
   // A pending navigation's hash targets the page still loading, not the one on screen.
@@ -89,6 +92,7 @@ function SettingsScopeBoundary({
     : null;
   if (
     scope.kind !== "unavailable" &&
+    onlyWorkstation === null &&
     searchTarget &&
     targetAvailability &&
     !targetAvailability.isTargetAvailable
@@ -105,19 +109,42 @@ function SettingsScopeBoundary({
       </SettingsScopeNotice>
     );
   }
-  if (
-    scope.kind !== "unavailable" &&
-    searchTarget &&
-    !isSettingsSearchScopeAvailable(searchTarget.scope, scope.kind)
-  ) {
+  const step = searchTarget
+    ? settingsSearchTargetStep(searchTarget.scope, scope.kind, onlyWorkstation !== null)
+    : "open";
+  if (step === "open-for-all-projects") {
+    return (
+      <Navigate
+        to={pathname}
+        search={{ project: undefined, machine: undefined, checkout: undefined }}
+        hash={hash}
+        state
+        replace
+      />
+    );
+  }
+  if (searchTarget && step === "choose-scope") {
     const target =
       searchTarget.scope === "environment" ||
       searchTarget.scope === "project" ||
       searchTarget.scope === "checkout"
         ? searchTarget.scope
         : "all";
+    const { capability } = searchTarget;
     return (
-      <SettingsScopeNotice target={target} targetId={hash}>
+      <SettingsScopeNotice
+        target={target}
+        targetId={hash}
+        {...(capability
+          ? {
+              eligibleEnvironmentIds: environments
+                .filter(
+                  ({ serverConfig }) => serverConfig?.environment.capabilities[capability] === true,
+                )
+                .map(({ environmentId }) => environmentId),
+            }
+          : {})}
+      >
         {gt`${{ title: m(searchTarget.title) }} can't be changed here. Choose where it applies to continue.`}
       </SettingsScopeNotice>
     );

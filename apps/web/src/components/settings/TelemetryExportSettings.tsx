@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -215,6 +216,12 @@ export function TelemetryExportSettings() {
                     });
                     setMessage(null);
                   }}
+                  onKeyDown={(event) =>
+                    restoreOnEscape(event, values[key] !== saved[key], () => {
+                      setDraft(({ [key]: _typed, ...others }) => others);
+                      setMessage(null);
+                    })
+                  }
                 />
                 {canCheck && isHttpUrl(saved[key]) && (
                   <Button
