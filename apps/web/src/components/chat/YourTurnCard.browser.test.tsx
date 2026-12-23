@@ -6,9 +6,10 @@ import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { heldClock } from "../../../test/heldClock";
+import { releaseEnter, repeatEnter } from "../../../test/heldKey";
 import { render } from "../../../test/render";
 import type { PendingApproval } from "../../session-logic";
 
@@ -230,6 +231,31 @@ it("takes a second click for the request that was there, not for the one that to
   expect(onRespondToApproval).toHaveBeenLastCalledWith(second.requestId, "accept");
 });
 
+it("answers once however long Enter is held on the answer", async () => {
+  const { card, onRespondToApproval } = setup();
+  const [first, second] = [approval("first", "vp test"), approval("second", "git push")];
+  const lines = vi.fn();
+  using clock = heldClock();
+  const chat = (approvals: ReadonlyArray<PendingApproval>) => (
+    <div data-chat-composer-overlay>
+      {card({ approvals })}
+      <textarea aria-label="Message" onKeyDown={lines} />
+    </div>
+  );
+  await using screen = await render(chat([first, second]));
+  clock.skip(APPROVAL_KEY_GUARD_MS);
+  button("Approve").element().focus();
+  await userEvent.keyboard("{Enter>}");
+  page.getByRole("textbox", { name: "Message" }).element().focus();
+  await screen.rerender(chat([second]));
+  await repeatEnter();
+  expect(lines).not.toHaveBeenCalled();
+  await releaseEnter();
+  await repeatEnter();
+  expect(lines).toHaveBeenCalled();
+  expect(onRespondToApproval).toHaveBeenCalledOnce();
+});
+
 it("says what sending a message declines, also while the requests are folded", async () => {
   const { card } = setup();
   const [first, second] = [approval("first", "vp test"), approval("second", "git push")];
@@ -267,8 +293,16 @@ it("keeps an answer where it was when its key no longer applies", async () => {
 it("disables the answers it cannot send and says why", async () => {
   const { card } = setup();
   const pending = approval("command-approval", "git push");
-  await using screen = await render(card({ approvals: [pending], canOperateThread: false }));
+  await using screen = await render(
+    card({
+      approvals: [pending],
+      canOperateThread: false,
+      keyHints: { accept: "Ctrl+Enter", decline: "Ctrl+Backspace" },
+      keysApply: true,
+    }),
+  );
   await expect.element(button("Approve")).toBeDisabled();
+  await expect.element(page.getByText("Ctrl+Enter")).not.toBeInTheDocument();
   await expect.element(button("More approval options")).toBeDisabled();
 
   await screen.rerender(card({ approvals: [pending], respondingRequestIds: [pending.requestId] }));

@@ -327,6 +327,12 @@ it("takes a side chat's digits only from its own pane", async () => {
   expect([main.mock.calls.length, side.mock.calls.length]).toEqual([1, 2]);
 });
 
+it("names no key for options this connection cannot choose", async () => {
+  await using screen = await render(<Panel disabled />);
+  await expect.element(screen.getByRole("button", { name: /Incremental/ })).toBeDisabled();
+  await expect.element(screen.getByText(/^1$/)).not.toBeInTheDocument();
+});
+
 it("starts a long question at its beginning when its first option is given the focus", async () => {
   await using screen = await render(
     <div data-your-turn-card className="flex h-48 flex-col">

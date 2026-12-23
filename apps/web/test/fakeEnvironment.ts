@@ -344,6 +344,36 @@ export function threadAwaitingApproval(name: string, commands: ReadonlyArray<str
   return { thread: waiting, live, requests };
 }
 
+/** The same, which also waits for the answer to an optional question. */
+export function threadAwaitingAnswer(name: string, commands: ReadonlyArray<string> = []) {
+  const { thread, live, requests } = threadAwaitingApproval(name, [...commands, "question"]);
+  const requestId = requests.at(-1)!;
+  const asked: FakeThread = {
+    ...thread,
+    runtimeRequests: thread.runtimeRequests!.map((request) =>
+      request.id === requestId ? { ...request, kind: "user_input" } : request,
+    ),
+    items: thread.items.map((item) =>
+      item.type === "approval_request" && item.requestId === requestId
+        ? {
+            ...item,
+            type: "user_input_request" as const,
+            questions: [
+              {
+                id: "region",
+                header: "Region",
+                question: "Which region?",
+                required: false,
+                options: [{ label: "eu", description: "Frankfurt" }],
+              },
+            ],
+          }
+        : item,
+    ),
+  };
+  return { thread: asked, live, requestId };
+}
+
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
 
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {

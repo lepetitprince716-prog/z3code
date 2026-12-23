@@ -12,10 +12,12 @@ import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
+  threadAwaitingAnswer,
+  threadAwaitingApproval,
   threadWithHistory,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 // The socket is the only fake layer.
 vi.mock(
@@ -33,7 +35,11 @@ vi.mock(
 // The app keeps the session it first read, so this one has a file of its own.
 it("says in the message box that this connection cannot change threads", async () => {
   const thread = threadWithHistory("read-only", 1);
-  using _environment = installFakeEnvironment([thread], { scopes: ["orchestration:read"] });
+  const waiting = threadAwaitingApproval("read-only-approval", ["vp test export"]).thread;
+  const asked = threadAwaitingAnswer("read-only-question").thread;
+  using _environment = installFakeEnvironment([thread, waiting, asked], {
+    scopes: ["orchestration:read"],
+  });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -51,4 +57,21 @@ it("says in the message box that this connection cannot change threads", async (
   await userEvent.click(editor);
   await userEvent.keyboard("please continue");
   await expect.element(page.getByRole("status").filter({ hasText: reason })).toBeVisible();
+
+  for (const [{ id }, request] of [
+    [waiting, "Run this command?"],
+    [asked, "Which region?"],
+  ] as const) {
+    await act(() =>
+      router.navigate({
+        to: "/$environmentId/$threadId",
+        params: { environmentId: ENVIRONMENT_ID, threadId: id },
+      }),
+    );
+    await expect.element(page.getByText(request).first()).toBeVisible();
+    await userEvent.click(editor);
+    await userEvent.keyboard("please continue");
+    await expect.element(page.getByRole("status").filter({ hasText: reason })).toBeVisible();
+    await expect.element(page.getByText(/Sending your message/)).not.toBeInTheDocument();
+  }
 });

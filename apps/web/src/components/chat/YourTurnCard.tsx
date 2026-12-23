@@ -32,6 +32,7 @@ import { ApprovalText } from "./ApprovalText";
 import { approvalOptions, ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerSurface } from "./ComposerSurface";
+import { suppressHeldKey } from "./suppressHeldKey";
 import { RequestError, RequestGone, WhyAsked, YourTurnActions, YourTurnItem } from "./YourTurnItem";
 
 export interface ApprovalAnswerHandle {
@@ -144,7 +145,7 @@ function ApprovalRequest({
               requestId={approval.requestId}
               disabled={!canAnswer}
               options={approval.options}
-              keyHints={keyHints}
+              keyHints={canOperate ? keyHints : null}
               keysApply={keysApply}
               onRespondToApproval={respond}
             />
@@ -159,7 +160,7 @@ function ApprovalRequest({
           <ApprovalText
             text={detail}
             label={m(copy.detailLabel)}
-            className="max-h-[min(10rem,20dvh)]"
+            className="max-h-[round(down,min(10rem,20dvh),--spacing(5))]"
           />
         </div>
         {approval.appName ? (
@@ -294,6 +295,10 @@ export function YourTurnCard({
       // Answering is not a reason to open the message box on a phone.
       data-chat-composer-collapsed-controls="true"
       className="min-h-0 shrink"
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.repeat)
+          suppressHeldKey(event.key, event.currentTarget.closest("[data-chat-composer-overlay]"));
+      }}
     >
       {/* This conversation's own requests are announced with its turn. */}
       <span role="status" className="sr-only">

@@ -117,6 +117,8 @@ import {
 } from "../../composerDraftStore";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import { suppressHeldKey } from "./suppressHeldKey";
+import { useAnswerFocus } from "./useAnswerFocus";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
@@ -1486,6 +1488,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (isLiteralPendingAnswer) return;
     promptRef.current = prompt;
   }, [isLiteralPendingAnswer, prompt, promptRef]);
+  useAnswerFocus(composerFormRef, focusComposer, {
+    optionsOnly: isChoiceOnlyPendingQuestion,
+    canAnswer: canOperateThread && !activePendingIsResponding,
+  });
   if (!activePendingProgress) {
     const boundedCursor = promptCursorClamper.clamp(prompt, composerCursor);
     if (boundedCursor !== composerCursor) setComposerCursor(boundedCursor);
@@ -2217,6 +2223,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ) {
       return true;
     }
+    // Only the question's own button gives an empty answer, or one whose option is folded away.
+    if (
+      activePendingProgress &&
+      !hasTypedAnswer &&
+      (activePendingProgress.selectedOptionValues.length === 0 ||
+        !composerFormRef.current?.querySelector('[data-pending-user-input-toggle="expanded"]'))
+    ) {
+      event?.preventDefault();
+      return false;
+    }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
     if (showResumeAction && !activePendingProgress && promptRef.current.trim().length === 0) {
       event?.preventDefault();
@@ -2416,7 +2432,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       resolveActiveComposerTrigger,
       readComposerSnapshot,
       applyPromptReplacement,
-      submitComposer: (submitEvent, mode, intent) =>
+      submitComposer: (submitEvent, mode, intent) => {
+        suppressHeldKey(event.key, composerFormRef.current);
         submitComposer(submitEvent, mode, intent, {
           fromShortcut: true,
           ctrlEnter:
@@ -2425,7 +2442,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             !event.metaKey &&
             !event.shiftKey &&
             !event.altKey,
-        }),
+        });
+      },
       promptSuggestion: offeredPromptSuggestion,
       dismissPromptSuggestion,
     })(key, event, isTaskItem);
@@ -3576,7 +3594,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         requestErrors={requestErrors}
         canOperateThread={canOperateThread}
         draftDeclines={
-          hasMessageToSend && activePendingProgress === null && !isEditingQueuedMessage
+          canOperateThread &&
+          hasMessageToSend &&
+          activePendingProgress === null &&
+          !isEditingQueuedMessage
         }
         keyHints={pendingUserInputs.length > 0 ? null : approvalKeyHints(keybindings)}
         keysApply={!hasMessageToSend && !isEditingQueuedMessage && pendingUserInputs.length === 0}
@@ -3774,7 +3795,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                           ? gt`Choose an option above`
                           : activePendingProgress.activeQuestion?.options.length === 0
                             ? gt`Type your answer`
-                            : gt`Type your own answer, or leave this blank to use the selected option`
+                            : activePendingProgress.selectedOptionValues.length > 0
+                              ? gt`Type your own answer, or leave this blank to use the selected option`
+                              : gt`Choose an option above, or type your own answer`
                         : isComposerApprovalState
                           ? activePendingApproval?.supportsFeedback
                             ? gt`Send feedback to decline this request`
@@ -3834,7 +3857,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             message={providerInputSubmissionError?.message ?? composerSubmissionError}
           />
           {/* The placeholder that said so is gone once there is text. */}
-          {!canOperateThread && !isComposerCollapsedMobile && hasMessageToSend ? (
+          {!canOperateThread &&
+          !isComposerCollapsedMobile &&
+          (hasMessageToSend || hasTypedAnswer) ? (
             <p role="status" className="px-4 pb-2 text-muted-foreground text-sm">
               {gt`This connection cannot change threads.`}
             </p>

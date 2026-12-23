@@ -3,7 +3,7 @@ import {
   EventId,
   NodeId,
   type OrchestrationV2TurnItem,
-  RuntimeRequestId,
+  RunId,
   TurnItemId,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
@@ -24,13 +24,16 @@ import {
   ENVIRONMENT_ID,
   installFakeEnvironment,
   pushThreadItem,
+  pushThreadSnapshot,
   pushThreadShell,
   runningThread,
+  threadAwaitingAnswer,
   threadAwaitingApproval,
   type FakeDriver,
   type FakeThread,
 } from "../../../test/fakeEnvironment";
 import { heldClock } from "../../../test/heldClock";
+import { CONTROL, repeatEnter } from "../../../test/heldKey";
 import { act, render } from "../../../test/render";
 
 const composer = vi.hoisted(() => ({ renders: 0 }));
@@ -146,6 +149,24 @@ it("does not re-render while a turn streams its reply and its steps", async () =
   expect(composer.renders).toBe(settled);
 });
 
+/** The request of that index is answered, and leaves the conversation. */
+function pushResolved(thread: FakeThread, runId: RunId, index: number) {
+  const request = thread.runtimeRequests![index]!;
+  pushThreadItem(thread.id, (sequence) => ({
+    kind: "event",
+    sequence,
+    event: {
+      id: EventId.make(`event-${sequence}`),
+      threadId: thread.id,
+      runId,
+      nodeId: request.nodeId,
+      occurredAt: at(5),
+      type: "runtime-request.updated",
+      payload: { ...request, status: "resolved", resolvedAt: at(5) },
+    },
+  }));
+}
+
 const decisions = () =>
   dispatchedCommands().flatMap((command) =>
     command.type === "runtime-request.respond" ? [[command.requestId, command.decision]] : [],
@@ -200,49 +221,105 @@ it("approves and declines from the keyboard while the message box is empty", asy
 });
 
 it("asks for the answer to a question before it offers to decline a command", async () => {
-  const { thread } = threadAwaitingApproval("question-first", ["vp test export"]);
-  const requestId = RuntimeRequestId.make("question-first-question");
-  const approval = thread.items.at(-1)!;
-  using _environment = installFakeEnvironment([
-    {
-      ...thread,
-      runtimeRequests: [
-        ...thread.runtimeRequests!,
-        { ...thread.runtimeRequests![0]!, id: requestId, kind: "user_input" },
-      ],
-      items: [
-        ...thread.items,
-        {
-          ...approval,
-          id: TurnItemId.make("question-first-item"),
-          ordinal: approval.ordinal + 1,
-          type: "user_input_request",
-          status: "waiting",
-          requestId,
-          questions: [
-            {
-              id: "region",
-              header: "Region",
-              question: "Which region?",
-              options: [{ label: "eu", description: "Frankfurt" }],
-            },
-          ],
-        } as OrchestrationV2TurnItem,
-      ],
-    },
-  ]);
+  const { thread } = threadAwaitingAnswer("question-first", ["vp test export"]);
+  using _environment = installFakeEnvironment([thread]);
   await using _app = await openThread(thread);
   await expect.element(page.getByText("Which region?").first()).toBeVisible();
   await expect
     .element(page.getByTestId("composer-editor"))
+    .toHaveAttribute("aria-placeholder", "Choose an option above, or type your own answer");
+});
+
+const answers = () =>
+  dispatchedCommands().flatMap((command) =>
+    command.type === "runtime-request.respond" && "answers" in command ? [command.answers] : [],
+  );
+
+it("answers an optional question from the message box only with what is chosen or typed", async () => {
+  const { thread } = threadAwaitingAnswer("optional", ["vp test export"]);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openThread(thread);
+  await expect.element(page.getByText("Which region?").first()).toBeVisible();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Enter}");
+
+  // An option of the folded question is out of sight, so the message box does not send it.
+  await page.getByRole("button", { name: /eu/ }).click();
+  await expect
+    .element(editor)
     .toHaveAttribute(
       "aria-placeholder",
       "Type your own answer, or leave this blank to use the selected option",
     );
+  await page.getByRole("button", { expanded: false, name: /vp test export/ }).click();
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Enter}");
+  expect(answers()).toEqual([]);
+
+  await page.getByRole("button", { expanded: false, name: /Which region/ }).click();
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(answers()).toEqual([{ region: "eu" }]));
+});
+
+it("sends an optional question unanswered from its own button", async () => {
+  const { thread } = threadAwaitingAnswer("skipped");
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openThread(thread);
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await vi.waitFor(() => expect(answers()).toEqual([{}]));
+});
+
+it("adds no lines to the message box while the key that approved is still held", async () => {
+  const { thread, live, requests } = threadAwaitingApproval("held", ["vp test export"]);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  using clock = heldClock();
+  await using _app = await openThread(thread);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  clock.skip(600);
+  await userEvent.keyboard("{Control>}{Enter>}");
+  await vi.waitFor(() => expect(decisions()).toEqual([[requests[0], "accept"]]));
+  await act(() => pushResolved(thread, live.id, 0));
+  await expect.element(page.getByText("Run this command?")).not.toBeInTheDocument();
+  await repeatEnter(CONTROL);
+  await repeatEnter();
+  await userEvent.keyboard("{/Enter}{/Control}");
+  expect(editor.element().querySelectorAll("p")).toHaveLength(1);
+  await userEvent.keyboard("{Shift>}{Enter}{/Shift}");
+  await vi.waitFor(() => expect(editor.element().querySelectorAll("p")).toHaveLength(2));
+});
+
+it("shows a key for a queued message that the waiting request does not take", async () => {
+  const { thread, live } = threadAwaitingApproval("queued-hint", ["vp test export"]);
+  const queued = { ...live, id: RunId.make("queued-hint-run"), ordinal: 3 };
+  const busy: FakeThread = {
+    ...thread,
+    runs: [
+      thread.runs[0]!,
+      { ...live, status: "preparing", completedAt: null },
+      { ...queued, status: "queued", startedAt: null, completedAt: null },
+    ],
+  };
+  const keys = async () =>
+    [
+      ...page
+        .getByRole("button", { name: /^Send now/ })
+        .element()
+        .querySelectorAll("kbd"),
+    ].map((key) => key.textContent);
+  using _environment = installFakeEnvironment([busy]);
+  await using _app = await openThread(busy);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  await vi.waitFor(async () => expect(await keys()).toContain("Shift"));
+  await act(() => pushResolved(thread, live.id, 0));
+  await vi.waitFor(async () => expect(await keys()).not.toContain("Shift"));
 });
 
 it("lets the last request fade where it stood while the message box is already in place", async () => {
-  const { thread, live, requests } = threadAwaitingApproval("leaving", ["vp test export"]);
+  const { thread, live } = threadAwaitingApproval("leaving", ["vp test export"]);
   using _environment = installFakeEnvironment([thread]);
   await using screen = await openThread(thread);
   await expect.element(page.getByText("Run this command?").first()).toBeVisible();
@@ -260,27 +337,39 @@ it("lets the last request fade where it stood while the message box is already i
     }
   });
   seen.observe(screen.container, { subtree: true, childList: true });
-  await act(() =>
-    pushThreadItem(thread.id, (sequence) => ({
-      kind: "event",
-      sequence,
-      event: {
-        id: EventId.make(`event-${sequence}`),
-        threadId: thread.id,
-        runId: live.id,
-        nodeId: NodeId.make(`node-${requests[0]}`),
-        occurredAt: at(5),
-        type: "runtime-request.updated",
-        payload: { ...thread.runtimeRequests![0]!, status: "resolved", resolvedAt: at(5) },
-      },
-    })),
-  );
+  await act(() => pushResolved(thread, live.id, 0));
   await vi.waitFor(() => expect(copy).toEqual({ top, reachable: false, takenForNew: false }));
   expect(screen.container.querySelector("[data-your-turn-card]")).toBeNull();
   await vi.waitFor(() =>
     expect(screen.container.querySelector("[data-slot=composer-shell] > [inert]")).toBeNull(),
   );
   seen.disconnect();
+});
+
+it("keeps the last request where it fades, at its place in the text, when the next one comes", async () => {
+  const command = Array.from({ length: 30 }, (_, line) => `echo line ${line}`).join("\n");
+  const { thread, live } = threadAwaitingApproval("followed", [command, "git push origin main"]);
+  const first = { ...thread, runtimeRequests: thread.runtimeRequests!.slice(0, 1) };
+  using _environment = installFakeEnvironment([first]);
+  await using screen = await openThread(first);
+  await expect.element(page.getByText("Run this command?").first()).toBeVisible();
+  const card = screen.container.querySelector("[data-your-turn-card]")!;
+  const scrolled = (root: Element) =>
+    [...root.querySelectorAll("*")].map((part) => part.scrollTop).filter((top) => top > 0);
+  for (const part of card.querySelectorAll("*")) part.scrollTop = 60;
+  const [{ bottom }, places] = [card.getBoundingClientRect(), scrolled(card)];
+  expect(places).not.toEqual([]);
+
+  const copy = () => screen.container.querySelector("[data-slot=composer-shell] > [inert]")!;
+  await act(() => pushResolved(first, live.id, 0));
+  await vi.waitFor(() => expect(copy()).not.toBeNull());
+  for (const fade of copy().getAnimations()) fade.pause();
+  expect(scrolled(copy())).toEqual(places);
+  await act(() =>
+    pushThreadSnapshot({ ...thread, runtimeRequests: thread.runtimeRequests!.slice(1) }),
+  );
+  await expect.element(page.getByText("git push origin main").first()).toBeVisible();
+  expect(copy().getBoundingClientRect().bottom).toBeCloseTo(bottom, 0);
 });
 
 it("keeps a waiting request, its answers, the message box and Stop inside a short window", async () => {

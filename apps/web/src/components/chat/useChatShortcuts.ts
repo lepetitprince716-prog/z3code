@@ -48,12 +48,19 @@ const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 // The narrow right panel renders as a sheet-popup, so it must not block closing itself.
 const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
 
+// The stash and the suggestions open over the request, but only over the one of their own chat.
+const COMPOSER_LAYER = '[data-composer-drawer-layer="true"]';
 // A popover, such as the reason for a request, stands beside what it explains and covers nothing.
-const COVERING_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="popover-popup"])`;
+// Those of the composer, such as the model picker, open over the request.
+const COVERING_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="popover-popup"]:not([data-chat-composer-floating-layer="true"])), ${COMPOSER_LAYER}`;
 
 /** Whether something else has the chat's place in front, so its requests cannot be answered unseen. */
 const isRequestCovered = (sideChatPane: Element | null) =>
-  [...document.querySelectorAll(COVERING_LAYER)].some((layer) => !layer.contains(sideChatPane));
+  [...document.querySelectorAll<HTMLElement>(COVERING_LAYER)].some((layer) =>
+    layer.matches(COMPOSER_LAYER)
+      ? layer.dataset.sideChat === sideChatPane?.getAttribute("data-side-chat-pane")
+      : !layer.contains(sideChatPane),
+  );
 
 /**
  * Whether something in front of the chat keeps the key from its request. The message box can hold

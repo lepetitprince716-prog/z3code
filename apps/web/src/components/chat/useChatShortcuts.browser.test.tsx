@@ -335,7 +335,7 @@ function Waiting(props: { name: string; answered: string[]; side?: boolean; shee
     </div>
   );
   if (!props.side) return composer;
-  const pane = <div data-side-chat-pane>{composer}</div>;
+  const pane = <div data-side-chat-pane={props.name}>{composer}</div>;
   return props.sheet ? (
     <div role="dialog" data-slot="sheet-popup" data-open="">
       {pane}
@@ -399,6 +399,21 @@ it("does not answer a request behind a dialog or a menu, but does beside a popov
   );
   await expect.element(page.getByRole("menu")).toBeVisible();
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+  await screen.rerender(chat(<div data-composer-drawer-layer="true">Stash</div>));
+  await expect.element(page.getByText("Stash")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+  await screen.rerender(
+    chat(
+      <Popover open>
+        <PopoverTrigger>Model</PopoverTrigger>
+        <PopoverPopup data-chat-composer-floating-layer="true">Models</PopoverPopup>
+      </Popover>,
+    ),
+  );
+  await expect.element(page.getByText("Models")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
   expect(answered).toEqual([]);
 
   await screen.rerender(
@@ -412,4 +427,26 @@ it("does not answer a request behind a dialog or a menu, but does beside a popov
   await expect.element(page.getByText("Because")).toBeVisible();
   await userEvent.keyboard("{Control>}{Enter}{/Control}");
   expect(answered).toEqual(["main accept"]);
+});
+
+it("does not answer a request behind the stash of its own chat, but does beside another chat's", async () => {
+  const answered: string[] = [];
+  const chats = (stashOf?: string) => (
+    <>
+      <Waiting name="main" answered={answered} />
+      <Waiting name="side" answered={answered} side />
+      <div data-composer-drawer-layer="true" data-side-chat={stashOf}>
+        Stash
+      </div>
+    </>
+  );
+  await using screen = await render(chats(), options);
+  for (const stashOf of [undefined, "side"]) {
+    await screen.rerender(chats(stashOf));
+    for (const name of ["main", "side"]) {
+      await userEvent.click(screen.getByLabelText(`Message ${name}`));
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    }
+  }
+  expect(answered).toEqual(["side accept", "main accept"]);
 });

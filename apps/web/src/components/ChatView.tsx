@@ -3,6 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { YourTurnCard, type ApprovalAnswerHandle } from "./chat/YourTurnCard";
 import { approvalKeyHints } from "./chat/approvalRequest";
+import { suppressHeldKey } from "./chat/suppressHeldKey";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -2878,10 +2879,14 @@ export default function ChatView(props: ChatViewProps) {
       // The key belongs to the request even when it does not answer now, and a repeat of it must
       // not reach whatever takes the request's place.
       "approval.accept": ({ event }) => {
-        if (!event.repeat) approvalAnswerRef.current?.answer("accept");
+        if (event.repeat) return;
+        suppressHeldKey(event.key, composerOverlayElement);
+        approvalAnswerRef.current?.answer("accept");
       },
       "approval.decline": ({ event }) => {
-        if (!event.repeat) approvalAnswerRef.current?.answer("decline");
+        if (event.repeat) return;
+        suppressHeldKey(event.key, composerOverlayElement);
+        approvalAnswerRef.current?.answer("decline");
       },
       "thread.stop": ({ event }) => {
         if (!canInterruptRunningThread) return false;
@@ -3168,8 +3173,13 @@ export default function ChatView(props: ChatViewProps) {
       })
       .finally(() => pendingDraftWork.end(draftKey));
   });
+  // The key shown works from the message box, so it is none that a waiting request takes there.
   const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
-    context: { terminalFocus: false },
+    context: {
+      composerFocus: true,
+      composerEmpty: pendingUserInputs.length === 0,
+      approvalPending: pendingApprovals.length > 0 || childSubagentPendingRequest === "approval",
+    },
   });
   const steerShortcut =
     (steerShortcuts[0]?.key === "enter" &&

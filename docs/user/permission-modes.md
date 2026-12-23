@@ -17,7 +17,7 @@ Permission modes never stop an agent from asking clarifying questions.
 
 The request opens above the message box with the full command, file change or permission, and the turn waits for you.
 
-- **Approve** (`mod+Enter`) or **Decline** (`mod+Backspace`) it. The shortcuts work while the message box is empty, and only for the request that is open. In a side chat they answer the side chat's request.
+- **Approve** (`mod+Enter`) or **Decline** (`mod+Backspace`) it. The shortcuts work while the message box is empty and no menu covers the request, and only for the request that is open. In a side chat they answer the side chat's request.
 - A click or key press within half a second of a request opening doesn't answer it, so a double click can't approve the next one.
 - Sending a message while requests wait declines them. The card says so as you type.
 - More choices, such as approving for the session or stopping the turn, are in the menu next to **Decline**.

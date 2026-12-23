@@ -29,6 +29,8 @@ interface PanelGlideMotionProps extends PanelLayout {
 interface Leaving {
   readonly element: HTMLElement;
   readonly rect: DOMRect;
+  /** How far each part of it was scrolled, which a copy does not take along. */
+  readonly scrolled: ReadonlyArray<number>;
 }
 
 interface Before {
@@ -67,17 +69,25 @@ const surfacesOf = (column: HTMLElement) =>
 const leaving = (element: HTMLElement): Leaving => ({
   element: element.cloneNode(true) as HTMLElement,
   rect: element.getBoundingClientRect(),
+  scrolled: Array.from(element.querySelectorAll("*"), (part) => part.scrollTop),
 });
 
-/** What left the page in this commit fades as a copy where it stood. */
-function fadeOut(place: HTMLElement | null, left: Leaving | null, duration: number) {
+/** What left the page in this commit fades as a copy where it stood, held to the edge that stays. */
+function fadeOut(
+  place: HTMLElement | null,
+  left: Leaving | null,
+  duration: number,
+  edge: "top" | "bottom",
+) {
   if (!left || !place) return;
   const origin = place.getBoundingClientRect();
-  const { element, rect } = left;
+  const { element, rect, scrolled } = left;
   Object.assign(element.style, {
     position: "absolute",
     left: `${rect.left - origin.left}px`,
-    top: `${rect.top - origin.top}px`,
+    ...(edge === "top"
+      ? { top: `${rect.top - origin.top}px` }
+      : { bottom: `${origin.bottom - rect.bottom}px` }),
     width: `${rect.width}px`,
     height: `${rect.height}px`,
     margin: "0",
@@ -86,6 +96,9 @@ function fadeOut(place: HTMLElement | null, left: Leaving | null, duration: numb
   element.inert = true;
   element.setAttribute("aria-hidden", "true");
   place.append(element);
+  for (const [index, part] of element.querySelectorAll("*").entries()) {
+    if (scrolled[index]) part.scrollTop = scrolled[index];
+  }
   const animation = element.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration,
     easing: GLIDE_EASING,
@@ -144,7 +157,9 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
       delete before.request.element.dataset.yourTurnCard;
       delete before.request.element.dataset.composerBannerSurface;
       // In the composer, whose width decides how the card is laid out.
-      fadeOut(find(column, '[data-slot="composer-shell"]'), before.request, REQUEST_FADE_MS);
+      // It grows upwards when the next request comes, so the copy stands on its lower edge.
+      const shell = find(column, '[data-slot="composer-shell"]');
+      fadeOut(shell, before.request, REQUEST_FADE_MS, "bottom");
     }
     // The composer's place on the start screen follows from this commit alone. Started here, the
     // browser sees it stay where it was; the observer below corrects it for the details card.
@@ -228,7 +243,7 @@ class PanelGlideMotion extends Component<PanelGlideMotionProps> {
       // The page clips what reaches under the sidebar, so a title from there starts at the edge.
       glideFrom(title, { x: Math.max(from, edge), y: 0 }, duration, from < edge);
     }
-    fadeOut(find(column, "[data-chat-canvas]"), before.headline, duration / 2);
+    fadeOut(find(column, "[data-chat-canvas]"), before.headline, duration / 2, "top");
   }
 
   override render() {

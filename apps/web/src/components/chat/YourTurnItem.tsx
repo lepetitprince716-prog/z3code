@@ -82,7 +82,7 @@ export function YourTurnItem({
           type="button"
           aria-expanded={false}
           {...toggleProps}
-          className="focus-ring flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-start text-sm hover:bg-accent sm:h-9"
+          className="focus-ring flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-start text-sm hover:bg-accent sm:h-9 sm:pointer-coarse:h-10"
           onClick={toggle}
         >
           {dot}

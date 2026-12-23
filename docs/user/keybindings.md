@@ -13,7 +13,7 @@ To free a shortcut, choose **Unassign** from its row menu (**Reset to default** 
 | Opposite queue/steer action | `mod+Enter`     | Uses the non-default follow-up behavior while a turn runs.                                                                               |
 | Start thread in background  | `mod+Alt+Enter` | Also `mod+Enter` in a new thread; opens a fresh draft immediately.                                                                       |
 | Send and go to next thread  | `mod+Enter`     | In an idle thread. Add `Shift` if sending needs `mod+Enter`.                                                                             |
-| Send first queued message   | `Ctrl+Enter`    | Empty or unfocused composer on Windows/Linux; `mod+Shift+Enter` also works while typing. Steers if running, or starts a turn if stopped. |
+| Send first queued message   | `Ctrl+Enter`    | On Windows/Linux: empty or unfocused composer, no request waiting. Otherwise `mod+Shift+Enter`. Steers if running, or starts a new turn. |
 | Approve a request           | `mod+Enter`     | While the turn waits for approval and the composer is empty (`approval.accept`).                                                         |
 | Decline a request           | `mod+Backspace` | Same conditions (`approval.decline`).                                                                                                    |
 | Pick model                  | `mod+shift+m`   | `mod+shift+up/down` switches providers inside the picker.                                                                                |

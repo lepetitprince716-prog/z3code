@@ -28,7 +28,7 @@ interface PendingUserInputPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   error: string | null;
-  /** The question takes no typed answer, so its first option holds the focus. */
+  /** The question takes no typed answer, so the chosen option, or the first, holds the focus. */
   optionsOnly: boolean;
   onToggleOption: (questionId: string, optionValue: string) => void;
   onAdvance: () => void;
@@ -193,6 +193,11 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
             onPrevious={questionIndex > 0 ? onPrevious : null}
             onAdvance={onAdvance}
             canAdvance={canAdvance}
+            answered={
+              customAnswerActive ||
+              progress.selectedOptionValues.length > 0 ||
+              (progress.activeDraft?.attachmentCount ?? 0) > 0
+            }
             isLastQuestion={progress.isLastQuestion}
             isResponding={isResponding}
             disabled={responseDisabled}
@@ -211,6 +216,7 @@ export const ComposerPendingUserInputPanel = memo(function ComposerPendingUserIn
         optionsOnly={optionsOnly}
         textAlign={questionTextAlign}
         shortcutBadgePrefix={shortcutBadgePrefix}
+        keysApply={!disabled}
         onToggleOption={onToggleOption}
         onAdvance={onAdvance}
       />

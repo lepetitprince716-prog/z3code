@@ -40,7 +40,7 @@ export function ApprovalText({
       />
       {cut ? (
         <>
-          <span className="block font-sans text-xs text-warning-foreground">
+          <span className="block pt-1 font-sans text-xs text-warning-foreground">
             {gt`${plural(
               { count: hiddenLength },
               {
@@ -57,13 +57,13 @@ export function ApprovalText({
             onClipped={setEndClipped}
           />
           {clipped || endClipped ? (
-            <span className="block font-sans text-xs text-warning-foreground">
+            <span className="block pt-1 font-sans text-xs text-warning-foreground">
               <T>Scroll each part to read all of it.</T>
             </span>
           ) : null}
         </>
       ) : clipped ? (
-        <span className="block font-sans text-xs text-warning-foreground">
+        <span className="block pt-1 font-sans text-xs text-warning-foreground">
           <T>Scroll to read all of it.</T>
         </span>
       ) : null}
