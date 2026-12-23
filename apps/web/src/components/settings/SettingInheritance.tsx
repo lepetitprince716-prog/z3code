@@ -329,7 +329,7 @@ export function SettingInheritance({
         />
       </SharedTooltipTrigger>
       <PopoverPopup align="start" width="md" padding="none">
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {groups.map((members) => {
             const first = members[0];
             if (!first) return null;
@@ -341,7 +341,7 @@ export function SettingInheritance({
                     key={layer.key}
                     className={cn(
                       "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1",
-                      layer.effective && "bg-foreground/[0.06]",
+                      layer.effective && "bg-muted",
                     )}
                   >
                     <span
@@ -359,7 +359,7 @@ export function SettingInheritance({
                           ? "text-foreground"
                           : layer.set
                             ? "text-muted-foreground"
-                            : "text-muted-foreground/60",
+                            : "text-secondary-label",
                       )}
                     >
                       <span className="max-w-32 truncate">{layer.value}</span>
@@ -510,7 +510,7 @@ export function SettingInheritance({
                     </ul>
                   );
                   return (
-                    <div className="mt-2 border-t border-border/60 pt-2">
+                    <div className="mt-2 border-t border-border pt-2">
                       {foldOverrides ? (
                         <Collapsible>
                           {header}

@@ -21,13 +21,13 @@ export const COMPOSER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Se
   COMPOSER_SHORTCUT_KEYS,
 );
 
-const openControl =
-  (composerRef: ComposerHandleRef, control: Parameters<ChatComposerHandle["openControl"]>[0]) =>
+const toggleControl =
+  (composerRef: ComposerHandleRef, control: Parameters<ChatComposerHandle["toggleControl"]>[0]) =>
   ({ event }: { readonly event: KeyboardEvent }) => {
-    if (!event.repeat) composerRef.current?.openControl(control);
+    if (!event.repeat) composerRef.current?.toggleControl(control);
   };
 
-/** Chords that open or step the composer's controls and its branch toolbar. Held keys do not repeat them. */
+/** Chords that open, close or step the composer's controls and its branch toolbar. Held keys do not repeat them. */
 export function composerShortcutCommands(
   composerRef: ComposerHandleRef,
   branchToolbarRef: { readonly current: BranchToolbarHandle | null },
@@ -44,12 +44,12 @@ export function composerShortcutCommands(
     "composer.decreaseEffort": ({ event }) => {
       if (!event.repeat) composerRef.current?.stepReasoningEffort(-1);
     },
-    "composer.host": openControl(composerRef, "composer.host"),
-    "composer.effort": openControl(composerRef, "composer.effort"),
-    "composer.mode": openControl(composerRef, "composer.mode"),
-    "composer.workspace": openControl(composerRef, "composer.workspace"),
+    "composer.host": toggleControl(composerRef, "composer.host"),
+    "composer.effort": toggleControl(composerRef, "composer.effort"),
+    "composer.mode": toggleControl(composerRef, "composer.mode"),
+    "composer.workspace": toggleControl(composerRef, "composer.workspace"),
     "composer.branch": ({ event }) => {
-      if (!event.repeat) branchToolbarRef.current?.openBranchPicker();
+      if (!event.repeat) branchToolbarRef.current?.toggleBranchPicker();
     },
     "composer.previousWorktree": ({ event }) => {
       if (!event.repeat) branchToolbarRef.current?.usePreviousWorktree();

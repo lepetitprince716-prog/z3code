@@ -378,9 +378,11 @@ export function UsagePriceOverrides({
                 </Menu>
               </div>
             ) : null}
-            <span className="text-xs text-muted-foreground">
-              <T>USD / million tokens</T>
-            </span>
+            {rows.length > 0 ? (
+              <span className="text-xs text-muted-foreground">
+                <T>USD / million tokens</T>
+              </span>
+            ) : null}
           </div>
           {selected.length === 0 ? (
             <p className="text-sm text-muted-foreground">

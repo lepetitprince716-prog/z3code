@@ -10,7 +10,7 @@ import type { UsageRow } from "./usageView";
 
 const FIRST_ROWS = 6;
 const ROW_CLASS =
-  "col-span-full grid h-8 grid-cols-subgrid items-center rounded-lg px-2 text-sm max-sm:h-10";
+  "col-span-full grid h-8 grid-cols-subgrid items-center rounded-lg px-2 text-sm pointer-coarse:h-10 max-sm:h-10";
 
 /** The largest entries first, each with a bar against the largest. */
 export function UsageRanking({

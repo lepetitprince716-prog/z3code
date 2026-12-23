@@ -643,6 +643,13 @@ it("keeps the phone's message box folded until its button is pressed", async () 
   await expect.element(expand).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+
+  await userEvent.keyboard("Ask this later");
+  await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
+  await page.getByText(`Answer 0 for ${thread.id}.`).click();
+  await expect.element(expand).toBeVisible();
+  await page.getByRole("button", { name: "Stashed prompts: 1. Open stash." }).click();
+  await expect.element(page.getByText("Ask this later")).toBeVisible();
 });
 
 it("shows the attachment limit when pasting an oversized file", async () => {

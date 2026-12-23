@@ -98,6 +98,31 @@ describe("add surface launcher", () => {
   });
 });
 
+describe("the page of an empty panel", () => {
+  it("puts focus on its first action, which the arrow keys move on from", async () => {
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(SUBAGENTS_SURFACE).props as RightPanelTabsProps)}
+        open
+        surfaces={[]}
+        activeSurfaceId={null}
+        filesAvailable
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    const defaults = screen.container.querySelectorAll<HTMLElement>(
+      "[data-workspace-focus-default]",
+    );
+    expect(defaults).toHaveLength(1);
+    expect(defaults[0]).toBeInstanceOf(HTMLButtonElement);
+    await act(() => defaults[0]!.focus());
+    await expect.element(screen.getByRole("button", { name: /^Files/ })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(screen.getByRole("button", { name: /^Terminal/ })).toHaveFocus();
+  });
+});
+
 describe("preview file tab context menu", () => {
   it("offers Keep open on preview file tabs and omits it on kept file tabs", async () => {
     showContextMenu.mockReset();

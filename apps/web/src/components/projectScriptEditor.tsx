@@ -21,13 +21,22 @@ import {
   WrenchIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import React, { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import React, {
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   keybindingValueForCommand,
   decodeProjectScriptKeybindingRule,
 } from "~/lib/projectScriptKeybindings";
+import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { keybindingFromKeyboardEvent } from "~/components/settings/KeybindingsSettings.logic";
+import { formatShortcutLabel } from "~/keybindings";
 import { commandForProjectScript, nextProjectScriptId } from "~/projectScripts";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
@@ -187,6 +196,7 @@ export function ProjectScriptEditorDialog({
   }
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useComposerMenuState(!canEditActions);
   const [deleteName, setDeleteName] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -199,13 +209,14 @@ export function ProjectScriptEditorDialog({
         }}
       >
         {/* The form owns its fields so a keystroke re-renders it, not the dialog chrome. */}
-        <DialogPopup>
+        <DialogPopup initialFocus={nameInput}>
           {shown ? (
             <ProjectScriptEditorForm
               key={shown.key}
               environmentId={environmentId}
               editScope={editScope}
               request={shown.request}
+              nameInput={nameInput}
               scripts={scripts}
               validationError={validationError}
               onValidationError={setValidationError}
@@ -263,6 +274,7 @@ function ProjectScriptEditorForm({
   environmentId,
   editScope,
   request,
+  nameInput,
   scripts,
   validationError,
   onValidationError: setValidationError,
@@ -273,6 +285,7 @@ function ProjectScriptEditorForm({
   environmentId: EnvironmentId;
   editScope: typeof AuthOrchestrationOperateScope | typeof AuthSettingsWriteScope;
   request: ProjectScriptEditorRequest;
+  nameInput: RefObject<HTMLInputElement | null>;
   scripts: ReadonlyArray<ProjectScript>;
   validationError: string | null;
   onValidationError: (error: string | null) => void;
@@ -310,6 +323,7 @@ function ProjectScriptEditorForm({
   );
 
   const isEditing = request.scriptId != null;
+  const shortcut = parseKeybindingShortcut(keybinding);
 
   const close = () => {
     pendingSubmissionRef.current = null;
@@ -436,13 +450,19 @@ function ProjectScriptEditorForm({
         <DialogTitle>{isEditing ? <T>Edit script</T> : <T>Add script</T>}</DialogTitle>
         <DialogDescription>
           <T>
-            Scripts are commands for this project. Run them from the top bar or with a shortcut.
+            Scripts are commands for this project. Run them from the thread's details or with a
+            shortcut.
           </T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <form id={formId} onSubmit={submit}>
           <fieldset className="space-y-4" disabled={isSaving || !canEditActions}>
+            {canEditActions ? null : (
+              <p className="text-sm text-muted-foreground">
+                {gt`This connection cannot change project scripts.`}
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="script-name">
                 <T>Name</T>
@@ -469,10 +489,11 @@ function ProjectScriptEditorForm({
                           <button
                             key={entry.id}
                             type="button"
-                            className={`relative flex flex-col items-center gap-2 rounded-md border px-2 py-2 text-xs dark:border-transparent ${
+                            aria-pressed={isSelected}
+                            className={`focus-ring relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border px-2 py-2 text-xs ${
                               isSelected
-                                ? "border-primary/70 bg-primary/10 ring-inset dark:ring-1 dark:ring-primary/30"
-                                : "border-border/70 hover:bg-accent/60 dark:bg-white/[0.035]"
+                                ? "border-primary bg-accent"
+                                : "border-transparent bg-muted hover:bg-accent"
                             }`}
                             onClick={() => {
                               setIcon(entry.id);
@@ -488,8 +509,8 @@ function ProjectScriptEditorForm({
                   </PopoverPopup>
                 </Popover>
                 <Input
+                  ref={nameInput}
                   id="script-name"
-                  autoFocus
                   placeholder={gt({ context: "example action name" })`Test`}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -505,7 +526,7 @@ function ProjectScriptEditorForm({
                 disabled={!canWriteSettings}
                 id="script-keybinding"
                 placeholder={gt`Press shortcut`}
-                value={keybinding}
+                value={shortcut ? formatShortcutLabel(shortcut) : keybinding}
                 readOnly
                 onKeyDown={captureKeybinding}
               />
@@ -529,48 +550,54 @@ function ProjectScriptEditorForm({
                 onChange={(event) => setCommand(event.target.value)}
               />
             </div>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run automatically on worktree creation</T>
-              </span>
-              <Switch
-                checked={runOnWorktreeCreate}
-                onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
-              />
-            </label>
-            <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
-                runOnWorktreeCreate ? "" : "opacity-60"
-              }`}
-            >
-              <span>
-                <T>Wait for it to finish before the agent starts</T>
-              </span>
-              <Switch
-                checked={waitForSetup}
-                disabled={!runOnWorktreeCreate}
-                onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Run in the thread's worktree when the thread settles</T>
-              </span>
-              <Switch
-                checked={runOnSettle}
-                onCheckedChange={(checked) => setRunOnSettle(Boolean(checked))}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
-              <span>
-                <T>Stop this script when the thread settles</T>
-              </span>
-              <Switch
-                checked={stopOnSettle}
-                onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
-              />
-            </label>
-            {validationError && <p className="text-sm text-destructive">{validationError}</p>}
+            <div className="rounded-lg bg-muted py-1">
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Run automatically on worktree creation</T>
+                </span>
+                <Switch
+                  checked={runOnWorktreeCreate}
+                  onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
+                />
+              </label>
+              <label
+                className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${
+                  runOnWorktreeCreate ? "" : "opacity-64"
+                }`}
+              >
+                <span>
+                  <T>Wait for it to finish before the agent starts</T>
+                </span>
+                <Switch
+                  checked={waitForSetup}
+                  disabled={!runOnWorktreeCreate}
+                  onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Run in the thread's worktree when the thread settles</T>
+                </span>
+                <Switch
+                  checked={runOnSettle}
+                  onCheckedChange={(checked) => setRunOnSettle(Boolean(checked))}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span>
+                  <T>Stop this script when the thread settles</T>
+                </span>
+                <Switch
+                  checked={stopOnSettle}
+                  onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
+                />
+              </label>
+            </div>
+            {validationError && (
+              <p role="alert" className="text-sm text-destructive">
+                {validationError}
+              </p>
+            )}
           </fieldset>
         </form>
       </DialogPanel>

@@ -41,7 +41,7 @@ export function AgentRowLayout({
           <div className="line-clamp-2 text-xs break-words text-muted-foreground">{detail}</div>
         ) : null}
       </div>
-      <div className="shrink-0">{trailing}</div>
+      <div className="flex shrink-0 items-center">{trailing}</div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type * as React from "react";
 
-import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { PHONE_LAYOUT_QUERY, useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 import { POPUP_GROUP_LABEL_CLASS, POPUP_SHEET_BACKDROP_CLASS } from "./popup-styles";
@@ -126,7 +126,7 @@ function SelectPopup({
   matchTriggerWidth?: boolean;
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
-  const isPhone = useMediaQuery("max-sm");
+  const isPhone = useMediaQuery(PHONE_LAYOUT_QUERY);
   return (
     <SelectPrimitive.Portal>
       <OpenPopupRegistration />
@@ -147,7 +147,7 @@ function SelectPopup({
           // Laying the chosen row over the trigger measures the rows, so that placement opens at
           // full size.
           className={cn(
-            "popup-motion popup-sheet dropdown-glass relative origin-(--transform-origin) rounded-xl text-popover-foreground shadow-popup outline-none [-webkit-app-region:no-drag] sm:data-[side=none]:scale-100 sm:data-[side=none]:transition-none",
+            "popup-motion popup-sheet dropdown-glass relative origin-(--transform-origin) rounded-xl text-popover-foreground shadow-popup outline-none [-webkit-app-region:no-drag] data-[side=none]:scale-100 data-[side=none]:transition-none",
             matchTriggerWidth && "min-w-(--anchor-width)",
           )}
           data-slot="select-popup"
@@ -181,7 +181,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
   return (
     <SelectPrimitive.Item
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-h-7 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 pointer-coarse:min-h-10 phone:min-h-11 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       data-slot="select-item"

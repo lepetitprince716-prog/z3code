@@ -68,7 +68,7 @@ import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 
 export interface BranchToolbarBranchSelectorHandle {
-  open: () => void;
+  toggle: () => void;
 }
 
 interface BranchToolbarBranchSelectorProps {
@@ -626,10 +626,6 @@ export function BranchToolbarBranchSelector({
     });
   };
 
-  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
-    ? null
-    : resolveDefaultWorktreeBaseBranch(refs);
-
   const refreshStaleRefs = useEffectEvent(() => {
     if (branchCwd === null || !shouldLoadBranches) return;
     void refreshLocalStatusForPicker({
@@ -639,6 +635,9 @@ export function BranchToolbarBranchSelector({
   });
   // A checkout made outside z3code, such as a clone finishing, leaves refs listed before it.
   const statusBranch = branchStatusQuery.data?.refName ?? null;
+  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
+    ? null
+    : resolveDefaultWorktreeBaseBranch(refs, statusBranch);
   const refreshRefsMissingStatusBranch = useEffectEvent((branch: string | null) => {
     if (branch === null || branchCwd === null) return;
     // Kept until the checkout reports another branch, so every selector on it skips the refresh.
@@ -693,13 +692,24 @@ export function BranchToolbarBranchSelector({
   useImperativeHandle(
     ref,
     () => ({
-      open: () => {
-        if (isInitialBranchesLoadPending || isBranchActionPending || isBranchMenuOpen) return;
+      toggle: () => {
+        if (isBranchMenuOpen) {
+          handleOpenChange(false);
+          onComposerFocusRequest?.();
+          return;
+        }
+        if (isInitialBranchesLoadPending || isBranchActionPending) return;
         closeOpenPopups();
         handleOpenChange(true);
       },
     }),
-    [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
+    [
+      handleOpenChange,
+      isBranchActionPending,
+      isBranchMenuOpen,
+      isInitialBranchesLoadPending,
+      onComposerFocusRequest,
+    ],
   );
 
   const triggerLabel = resolveBranchTriggerLabel(
@@ -710,6 +720,11 @@ export function BranchToolbarBranchSelector({
     },
     messages,
   );
+  // The icon says it is a branch; a narrow strip has no room for more than its name.
+  const shortTriggerLabel =
+    displayMode === "toolbar" && resolvedActiveBranch !== triggerLabel
+      ? resolvedActiveBranch
+      : null;
 
   function selectPickerItem(itemValue: string) {
     if (itemValue === createBranchItemValue) {
@@ -829,13 +844,24 @@ export function BranchToolbarBranchSelector({
                 displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5 shrink-0"
               }
             />
-            <ComposerContextLabel displayMode={displayMode}>
+            <ComposerContextLabel kind="branch" displayMode={displayMode}>
               <MiddleTruncate
                 value={triggerLabel}
                 variant="cap-aligned"
-                className="w-full"
+                className={cn(
+                  "w-full",
+                  shortTriggerLabel && "@max-[26rem]/composer-surface:hidden",
+                )}
                 aria-hidden
               />
+              {shortTriggerLabel ? (
+                <MiddleTruncate
+                  value={shortTriggerLabel}
+                  variant="cap-aligned"
+                  className="w-full @min-[26rem]/composer-surface:hidden"
+                  aria-hidden
+                />
+              ) : null}
             </ComposerContextLabel>
           </ComboboxTrigger>
         </span>

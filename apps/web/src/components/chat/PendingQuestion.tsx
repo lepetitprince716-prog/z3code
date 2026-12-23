@@ -23,6 +23,7 @@ export function PendingQuestionOptions({
   optionsOnly,
   textAlign = "text-start",
   shortcutBadgePrefix = "",
+  keysApply = true,
   onToggleOption,
   onAdvance,
 }: {
@@ -34,14 +35,17 @@ export function PendingQuestionOptions({
   selected: ReadonlyArray<boolean>;
   disabled: boolean;
   canAdvance: boolean;
-  /** The question takes no typed answer, so its first option holds the focus. */
+  /** The question takes no typed answer, so the chosen option, or the first, holds the focus. */
   optionsOnly: boolean;
   textAlign?: "text-start" | "text-left" | "text-right";
   shortcutBadgePrefix?: string;
+  /** False when this connection cannot answer, so the options do not name their keys. */
+  keysApply?: boolean;
   onToggleOption: (questionId: string, optionValue: string) => void;
   onAdvance: () => void;
 }) {
   const shown = questionText(question.question, useMessages());
+  const focusIndex = Math.max(0, selected.indexOf(true));
   return (
     <div ref={ref} className="flex flex-col px-2 pt-1.5 wrap-anywhere">
       {question.options.map((option, index) => {
@@ -56,7 +60,7 @@ export function PendingQuestionOptions({
               aria-pressed={isSelected}
               disabled={disabled}
               data-question-option
-              data-workspace-focus-default={optionsOnly && index === 0 ? "" : undefined}
+              data-workspace-focus-default={optionsOnly && index === focusIndex ? "" : undefined}
               onClick={() => onToggleOption(question.id, optionValue)}
               onKeyDown={(event) => {
                 // Space still clears the option; Enter on a chosen one sends it.
@@ -66,7 +70,7 @@ export function PendingQuestionOptions({
               }}
               className={cn(
                 textAlign,
-                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-3 text-foreground outline-none transition-colors duration-120 hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent sm:min-h-8 sm:py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2.5",
+                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-3 text-foreground focus-ring transition-colors duration-120 hover:bg-accent disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent sm:min-h-8 sm:py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2.5",
                 isSelected && "bg-accent",
               )}
             >
@@ -90,12 +94,12 @@ export function PendingQuestionOptions({
                   </span>
                 ) : null}
               </span>
-              {index < 9 ? (
+              {index < 9 && keysApply ? (
                 <span
                   data-key-hint
                   className="flex h-5 shrink-0 items-center pointer-coarse:hidden"
                 >
-                  <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
+                  <Kbd variant="outline">{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                 </span>
               ) : null}
             </button>
@@ -120,6 +124,7 @@ export function PendingQuestionActions({
   onPrevious,
   onAdvance,
   canAdvance,
+  answered = true,
   isLastQuestion,
   isResponding,
   disabled,
@@ -130,6 +135,8 @@ export function PendingQuestionActions({
   onPrevious: (() => void) | null;
   onAdvance: () => void;
   canAdvance: boolean;
+  /** False while going on would leave the question without an answer. */
+  answered?: boolean;
   isLastQuestion: boolean;
   isResponding: boolean;
   disabled: boolean;
@@ -163,7 +170,7 @@ export function PendingQuestionActions({
       ) : null}
       <Button
         size="multiline-touch"
-        variant={canAdvance ? "default" : "secondary"}
+        variant={canAdvance && answered ? "default" : "secondary"}
         className="@max-[480px]/composer-surface:flex-1"
         disabled={disabled || !canAdvance}
         onClick={onAdvance}

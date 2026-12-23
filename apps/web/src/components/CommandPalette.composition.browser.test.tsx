@@ -2,7 +2,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render } from "../../test/render";
@@ -157,6 +157,11 @@ vi.mock("../state/queries", async (original) => ({
 vi.mock("../state/session", async (original) => ({
   ...(await original<typeof import("../state/session")>()),
   useEnvironmentScope: (_environmentId: unknown, scope: string) => scope !== scopes.denied,
+  useEnvironmentsWithScope: (
+    environments: ReadonlyArray<{ environmentId: string }>,
+    scope: string,
+  ) =>
+    new Set(scope === scopes.denied ? [] : environments.map(({ environmentId }) => environmentId)),
   readEnvironmentScope: () => true,
 }));
 vi.mock("../state/filesystem", async (original) => ({
@@ -238,4 +243,19 @@ it.each([
   expect(scopes.openDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
   );
+});
+
+it("offers a read-only connection no project to add, and says why where it was asked for", async () => {
+  setup(AuthOrchestrationOperateScope);
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+  await act(() => openCommandPalette());
+  await expect.element(page.getByRole("option", { name: /^Go to file/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /^Add project/ })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("option", { name: /^New project/ })).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await expect.element(page.getByText("This connection cannot add projects.")).toBeVisible();
+  await expect.element(page.getByText("Local folder", { exact: true })).not.toBeInTheDocument();
 });

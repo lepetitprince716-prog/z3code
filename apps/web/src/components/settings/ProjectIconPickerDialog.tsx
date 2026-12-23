@@ -158,7 +158,7 @@ function ProjectIconPickerBody({
                   aria-pressed={color === option.value}
                   className={cn(
                     "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    color === option.value && "border-foreground/64",
+                    color === option.value && "border-foreground",
                   )}
                   onClick={() => setColor(option.value)}
                 >

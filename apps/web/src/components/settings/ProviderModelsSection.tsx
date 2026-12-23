@@ -347,7 +347,7 @@ export function ProviderModelsSection({
 
   return (
     <div>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-1">
+      <div className="flex min-h-11 flex-wrap items-center gap-2 px-3 py-1">
         {showFilter ? (
           <Input
             value={filter}
@@ -366,34 +366,34 @@ export function ProviderModelsSection({
             aria-label={gt`Filter models`}
           />
         ) : null}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {gt`${plural(
-              { count: models.length },
-              {
-                one: part`${{ count: models.length }} model`,
-                other: part`${{ count: models.length }} models`,
-              },
-            )}`}
-            {favoriteCount > 0
-              ? ` · ${gt`${plural(
-                  { count: favoriteCount },
-                  {
-                    one: part`${{ count: favoriteCount }} favorite`,
-                    other: part`${{ count: favoriteCount }} favorites`,
-                  },
-                )}`}`
-              : ""}
-            {hiddenCount > 0
-              ? ` · ${gt`${plural(
-                  { count: hiddenCount },
-                  {
-                    other: part`${{ count: hiddenCount }} hidden`,
-                  },
-                )}`}`
-              : ""}
-          </span>
-          {builtInModels.length > 0 ? (
+        <span className="text-xs text-muted-foreground">
+          {gt`${plural(
+            { count: models.length },
+            {
+              one: part`${{ count: models.length }} model`,
+              other: part`${{ count: models.length }} models`,
+            },
+          )}`}
+          {favoriteCount > 0
+            ? ` · ${gt`${plural(
+                { count: favoriteCount },
+                {
+                  one: part`${{ count: favoriteCount }} favorite`,
+                  other: part`${{ count: favoriteCount }} favorites`,
+                },
+              )}`}`
+            : ""}
+          {hiddenCount > 0
+            ? ` · ${gt`${plural(
+                { count: hiddenCount },
+                {
+                  other: part`${{ count: hiddenCount }} hidden`,
+                },
+              )}`}`
+            : ""}
+        </span>
+        <div className="ms-auto flex items-center gap-2">
+          {canWritePreferences && builtInModels.length > 0 ? (
             <Button
               type="button"
               size="sm"
@@ -409,13 +409,13 @@ export function ProviderModelsSection({
               {allBuiltInModelsHidden ? gt`Enable all` : gt`Disable all`}
             </Button>
           ) : null}
+          {canManageCustomModels && driverKind !== "antigravity" && !isAdding ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
+              <PlusIcon />
+              <T>Add custom model</T>
+            </Button>
+          ) : null}
         </div>
-        {driverKind !== "antigravity" && !isAdding ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => setIsAdding(true)}>
-            <PlusIcon />
-            <T>Add custom model</T>
-          </Button>
-        ) : null}
       </div>
       <div ref={listRef}>
         {visibleModels.length === 0 ? (

@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthInstructionsManageScope,
+  AuthSettingsWriteScope,
   WORKSTATION_NOTE_MAX_BYTES,
   type ConfigInventory,
   type EnvironmentId,
@@ -20,10 +21,21 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 
-import { useEnvironments } from "../../state/environments";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
+import {
+  useEnvironment,
+  useEnvironments,
+  type EnvironmentPresentation,
+} from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
+import {
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+  useEnvironmentsWithScope,
+} from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -79,6 +91,8 @@ interface Peer {
 
 interface Actions {
   readonly peers: ReadonlyArray<Peer>;
+  /** Nothing can be changed while the workstation is away. */
+  readonly away: boolean;
   readonly edit: (file: InstructionFile, styleBlock?: boolean) => void;
   readonly share: (file: InstructionFile, tool: InstructionTool) => void;
   readonly acceptStyle: (leak: InstructionStyleLeak, accepted: boolean) => void;
@@ -137,17 +151,19 @@ function usePeers(current: EnvironmentId): ReadonlyArray<Peer> {
   }));
 }
 
+const isAway = (environment: EnvironmentPresentation | null) =>
+  environment !== null && environment.connection.phase !== "connected";
+
 export function InstructionsSettingsPanel() {
-  const { environment, scope } = useSettingsScope();
-  if (environment === null) {
-    return (
-      <SettingsPageContainer>
-        <SettingsGroup>
-          <SettingsEmpty title={<T>Connect a workstation to see its instruction files.</T>} />
-        </SettingsGroup>
-      </SettingsPageContainer>
-    );
+  const { environment: connected, environments, scope } = useSettingsScope();
+  const [shownId, setShownId] = useState(connected?.environmentId ?? null);
+  const shown = environments.find(({ environmentId }) => environmentId === shownId) ?? null;
+  // An open editor belongs to its workstation, so a break in the connection does not move the page.
+  const environment = isAway(shown) ? shown : connected;
+  if (environment !== null && environment.environmentId !== shownId) {
+    setShownId(environment.environmentId);
   }
+  if (environment === null) return <NothingRead />;
   const projectId =
     scope.kind === "checkout"
       ? scope.checkout.id
@@ -158,10 +174,19 @@ export function InstructionsSettingsPanel() {
   return <InstructionsPage key={`${target.environmentId}:${projectId ?? ""}`} target={target} />;
 }
 
+function NothingRead() {
+  return (
+    <SettingsPageContainer>
+      <SettingsGroup>
+        <SettingsEmpty title={<T>Connect a workstation to see its instruction files.</T>} />
+      </SettingsGroup>
+    </SettingsPageContainer>
+  );
+}
+
 function InstructionsPage({ target }: { readonly target: Target }) {
   const gt = useGT();
-  const canManage = useEnvironmentScope(target.environmentId, AuthInstructionsManageScope);
-  if (!canManage) {
+  if (useEnvironmentScopeDenied(target.environmentId, AuthInstructionsManageScope)) {
     return (
       <SettingsPageContainer>
         <SettingsSection id="instructions" title={gt`Instruction files`}>
@@ -185,8 +210,9 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const gt = useGT();
   const setting = useSearchableSetting();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const save = useAtomCommand(serverEnvironment.updateSettings);
+  const environments = useEnvironment(environmentId)?.label;
+  const writable = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const update = useUpdateEnvironmentSettings(environmentId);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (settings === null) return null;
@@ -194,17 +220,29 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const text = draft ?? saved;
   const bytes = new TextEncoder().encode(text).byteLength;
   const tooLong = bytes > WORKSTATION_NOTE_MAX_BYTES;
-  const commit = async () => {
+  const commit = () => {
     setSaving(true);
-    const result = await save({ environmentId, input: { patch: { workstationNote: text } } });
-    setSaving(false);
-    if (result._tag === "Success") setDraft(null);
+    update(
+      { workstationNote: text },
+      {
+        onSaved: () => {
+          setSaving(false);
+          setDraft(null);
+        },
+        onFailed: () => setSaving(false),
+      },
+    );
   };
   return (
     <SettingsSection id="instructions-local" title={gt`This workstation`}>
       <SettingsRow
         {...setting("workstation-note")}
         description={gt`Every new agent session on this workstation reads it.`}
+        status={
+          writable
+            ? null
+            : gt`This connection lacks permission to change settings on ${{ environments }}.`
+        }
         control={
           <div className="flex items-center gap-2">
             {bytes > WORKSTATION_NOTE_MAX_BYTES * 0.8 ? (
@@ -220,11 +258,7 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
               </Button>
             ) : null}
             {text !== saved ? (
-              <Button
-                size="sm"
-                disabled={!writable || saving || tooLong}
-                onClick={() => void commit()}
-              >
+              <Button size="sm" disabled={!writable || saving || tooLong} onClick={commit}>
                 <T>Save</T>
               </Button>
             ) : null}
@@ -240,6 +274,9 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
             aria-invalid={tooLong}
             placeholder={gt`For example: Use this workstation for builds and browser tests.`}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) =>
+              restoreOnEscape(event, text !== saved && !saving, () => setDraft(null))
+            }
           />
         </div>
       </SettingsRow>
@@ -263,6 +300,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
     reportFailure: false,
   });
   const peers = usePeers(target.environmentId);
+  const away = isAway(useEnvironment(target.environmentId));
   const [editing, setEditing] = useState<{
     readonly file: InstructionFile;
     readonly styleBlock: boolean;
@@ -281,6 +319,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
   };
 
   if (query.data === null) {
+    if (away) return <NothingRead />;
     return (
       <SettingsPageContainer>
         <SettingsSection id="instructions" title={gt`Instruction files`}>
@@ -308,6 +347,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
     });
   const actions: Actions = {
     peers,
+    away,
     edit: (file, styleBlock = false) => setEditing({ file, styleBlock }),
     update: (file, peer) => setUpdating({ file, peer }),
     share: async (file, tool) => {
@@ -440,7 +480,7 @@ function FileRow({
         <span className="flex gap-2">
           {sharers.length === 0 ? null : (
             <Menu>
-              <MenuTrigger render={<Button variant="outline" size="sm" />}>
+              <MenuTrigger disabled={actions.away} render={<Button variant="outline" size="sm" />}>
                 <T>Share with</T>
               </MenuTrigger>
               <MenuPopup align="end">
@@ -455,7 +495,7 @@ function FileRow({
           <Button
             variant="outline"
             size="sm"
-            disabled={!file.editable}
+            disabled={actions.away || !file.editable}
             onClick={() => actions.edit(file, styleBlock)}
           >
             {file.exists ? gt({ context: "verb, opens a file in an editor" })`Edit` : gt`Create`}
@@ -485,7 +525,12 @@ function Copies({ file, actions }: { readonly file: InstructionFile; readonly ac
               : gt`Missing on ${{ workstation: peer.label }}`}
           </span>
           {file.exists && state.copy.editable ? (
-            <Button variant="outline" size="compact" onClick={() => actions.update(file, peer)}>
+            <Button
+              variant="outline"
+              size="compact"
+              disabled={actions.away}
+              onClick={() => actions.update(file, peer)}
+            >
               {gt({ context: "verb, copies this workstation's file to another" })`Update`}
             </Button>
           ) : null}
@@ -646,6 +691,7 @@ function ToolSection({
             <Button
               variant="outline"
               size="sm"
+              disabled={actions.away}
               onClick={() => actions.acceptStyle(intended, false)}
             >
               <T>Check again</T>
@@ -829,7 +875,7 @@ function StyleRow({
           <Button
             variant="outline"
             size="sm"
-            disabled={!styleFile.editable}
+            disabled={actions.away || !styleFile.editable}
             onClick={() => actions.edit(styleFile, blockMissing)}
           >
             {blockMissing ? gt`Add style` : gt`Edit style`}
@@ -866,7 +912,12 @@ function StyleCheck({
             </T>
           }
           control={
-            <Button variant="outline" size="sm" onClick={() => actions.acceptStyle(leak, true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={actions.away}
+              onClick={() => actions.acceptStyle(leak, true)}
+            >
               <T>This is intended</T>
             </Button>
           }
@@ -881,7 +932,7 @@ function StyleCheck({
             <Button
               variant="outline"
               size="sm"
-              disabled={!file.editable}
+              disabled={actions.away || !file.editable}
               onClick={() => actions.edit(file)}
             >
               {gt({ context: "verb, opens a file in an editor" })`Edit`}
@@ -893,7 +944,7 @@ function StyleCheck({
   );
 }
 
-function InstructionFileEditor({
+export function InstructionFileEditor({
   target,
   file,
   styleBlock,
@@ -925,7 +976,10 @@ function InstructionFileEditor({
           .filter((peer) => copyState(file, peer.read).kind === "different")
           .map((peer) => peer.label)
       : [];
-  const fileAtom = file.exists
+  const environment = useEnvironment(target.environmentId);
+  const away = isAway(environment);
+  const [exists, setExists] = useState(file.exists);
+  const fileAtom = exists
     ? serverEnvironment.instructionFile({
         environmentId: target.environmentId,
         input: { ...targetInput(target), fileId: file.id },
@@ -939,9 +993,26 @@ function InstructionFileEditor({
   const [busy, setBusy] = useState(false);
   // With a value: the file changed on disk since it was read; null means it was removed.
   const [conflict, setConflict] = useState<string | null | undefined>(undefined);
-  const loaded = file.exists ? contents.data : { content: "", hash: null };
+  const [asksToDiscard, setAsksToDiscard] = useState(false);
+  const isTouch = useMediaQuery({ pointer: "coarse" });
+  const latest = !exists
+    ? { content: "", hash: null }
+    : contents.isPending || contents.error !== null
+      ? null
+      : contents.data;
+  // Holds what was on disk when the file was opened. A later read must not replace the text.
+  const [loaded, setLoaded] = useState(latest);
+  if (loaded === null && latest !== null) setLoaded(latest);
   const initialText =
     loaded === null ? "" : styleBlock ? withStyleBlock(loaded.content) : loaded.content;
+
+  const close = () => {
+    // A text field gives back every line break as \n.
+    const changed =
+      textRef.current !== null && textRef.current.value !== initialText.replaceAll(/\r\n?/g, "\n");
+    if (changed) setAsksToDiscard(true);
+    else onClose();
+  };
 
   const failed = (title: string, failure: unknown) =>
     toastManager.add({
@@ -1010,13 +1081,22 @@ function InstructionFileEditor({
   };
 
   const reload = () => {
+    setExists(conflict !== null);
     setConflict(undefined);
+    setLoaded(null);
     if (fileAtom !== null) registry.refresh(fileAtom);
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogPopup className="sm:max-w-3xl">
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+      <DialogPopup
+        className="sm:max-w-3xl"
+        initialFocus={(openType) =>
+          (openType === "touch"
+            ? textRef.current?.closest<HTMLElement>('[data-slot="dialog-popup"]')
+            : textRef.current) ?? true
+        }
+      >
         <DialogHeader>
           <DialogTitle>
             <span className="font-mono text-sm break-all">{file.path}</span>
@@ -1041,10 +1121,15 @@ function InstructionFileEditor({
                   <AlertDescription>
                     <T>This file changed on disk after you opened it.</T>
                     <span className="mt-2 flex gap-2">
-                      <Button size="sm" variant="outline" onClick={reload}>
+                      <Button size="sm" variant="outline" disabled={away} onClick={reload}>
                         <T>Load the new version</T>
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => void save(conflict)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={away}
+                        onClick={() => void save(conflict)}
+                      >
                         <T>Overwrite it</T>
                       </Button>
                     </span>
@@ -1055,6 +1140,8 @@ function InstructionFileEditor({
                 <Textarea
                   key={loaded.hash ?? "new"}
                   ref={textRef}
+                  autoFocus={!isTouch}
+                  onFocus={() => setAsksToDiscard(false)}
                   defaultValue={initialText}
                   rows={20}
                   spellCheck={false}
@@ -1062,6 +1149,11 @@ function InstructionFileEditor({
                   className="[&_textarea]:max-h-[60vh]"
                 />
               </div>
+              {away ? (
+                <p role="status" className="text-xs">
+                  {gt`${{ environment: environment?.label }} is not connected. Your text stays here; save it once the workstation is back.`}
+                </p>
+              ) : null}
               {alsoTo.length === 0 ? null : (
                 <p className="text-xs text-muted-foreground">
                   {gt`Saving also writes it to ${{
@@ -1082,22 +1174,40 @@ function InstructionFileEditor({
             </div>
           )}
         </DialogPanel>
-        <DialogFooter>
-          {file.previous ? (
-            <Button variant="ghost" disabled={busy || loaded === null} onClick={() => void undo()}>
-              <T>Undo last save</T>
+        {asksToDiscard ? (
+          <DialogFooter key="discard" className="sm:items-center">
+            <p role="alert" className="text-sm max-sm:order-last sm:me-auto">
+              <T>Discard your changes?</T>
+            </p>
+            <Button variant="destructive-outline" onClick={onClose}>
+              <T>Discard</T>
             </Button>
-          ) : null}
-          <Button variant="outline" onClick={onClose}>
-            <T>Cancel</T>
-          </Button>
-          <Button
-            disabled={busy || loaded === null}
-            onClick={() => void save(loaded?.hash ?? null)}
-          >
-            <T>Save</T>
-          </Button>
-        </DialogFooter>
+            <Button autoFocus onClick={() => textRef.current?.focus()}>
+              <T>Keep editing</T>
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            {file.previous ? (
+              <Button
+                variant="ghost"
+                disabled={away || busy || loaded === null}
+                onClick={() => void undo()}
+              >
+                <T>Undo last save</T>
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={onClose}>
+              <T>Cancel</T>
+            </Button>
+            <Button
+              disabled={away || busy || loaded === null}
+              onClick={() => void save(loaded?.hash ?? null)}
+            >
+              <T>Save</T>
+            </Button>
+          </DialogFooter>
+        )}
       </DialogPopup>
     </Dialog>
   );

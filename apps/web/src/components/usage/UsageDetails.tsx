@@ -28,7 +28,7 @@ import type { TurnUsage, UsagePeriods } from "./usageView";
 export function UsageDetails({ children }: { readonly children: ReactNode }) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex h-7 items-center gap-1 rounded-md text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-10">
+      <CollapsibleTrigger className="group flex h-7 items-center gap-1 rounded-md text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10 max-sm:h-10">
         <T context="heading of a fold with exact figures">Details</T>
         <ChevronRightIcon
           aria-hidden
@@ -116,10 +116,13 @@ function FigureTable({
 /** Each day's turns: tokens, cache use, wait and speed, as far as agents reported them. */
 export function TurnDetails({
   usage,
+  canAsk,
   periodLabel,
   formatPeriod,
 }: {
   readonly usage: TurnUsage;
+  /** Whether the agents' own records, which do have tokens, still wait for permission. */
+  readonly canAsk: boolean;
   readonly periodLabel: string;
   readonly formatPeriod: (period: string) => string;
 }) {
@@ -171,7 +174,7 @@ export function TurnDetails({
           }))}
         total={figures(usage.total)}
       />
-      {usage.total.reportedTurns === 0 ? (
+      {usage.total.reportedTurns === 0 && !canAsk ? (
         <p className="text-xs text-secondary-label">
           <T>These agents did not report tokens.</T>
         </p>

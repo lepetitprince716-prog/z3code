@@ -67,7 +67,7 @@ function MenuPopup({
         alignOffset={alignOffset}
         anchor={anchor}
         collisionAvoidance={collisionAvoidance}
-        className="popup-sheet-positioner z-[130] sm:data-anchor-hidden:pointer-events-none sm:data-anchor-hidden:opacity-0"
+        className="popup-sheet-positioner z-[130] data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0"
         data-slot="menu-positioner"
         render={renderClosingPositioner}
         side={side}
@@ -79,8 +79,8 @@ function MenuPopup({
             // Drag hit-testing ignores z-index; opt portaled menus out to keep overlapping rows
             // hoverable.
             "[-webkit-app-region:no-drag]",
-            "sm:max-w-[calc(100vw-2rem)]",
-            width === "content" ? "sm:w-max" : "sm:min-w-40",
+            "max-w-[calc(100vw-2rem)]",
+            width === "content" ? "w-max" : "min-w-40",
             className,
           )}
           data-slot="menu-popup"
@@ -90,6 +90,37 @@ function MenuPopup({
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>
+  );
+}
+
+// Menu typeahead would otherwise take the letters; arrows still reach the items.
+function keepTypingInField(event: React.KeyboardEvent<HTMLInputElement>) {
+  const { key, shiftKey, ctrlKey, altKey, metaKey } = event;
+  const emptyHorizontal =
+    (key === "ArrowLeft" || key === "ArrowRight") &&
+    !(shiftKey || ctrlKey || altKey || metaKey) &&
+    event.currentTarget.value === "";
+  if (!emptyHorizontal && key !== "ArrowDown" && key !== "ArrowUp" && key !== "Escape") {
+    event.stopPropagation();
+  }
+}
+
+/** A value to type in a menu, lined up with the text of the rows. */
+function MenuTextInput({
+  onKeyDown,
+  ...props
+}: Omit<InputProps, "className" | "size" | "unstyled" | "nativeInput">) {
+  return (
+    <div className="px-2 pb-1">
+      <Input
+        {...props}
+        size="sm"
+        onKeyDown={(event) => {
+          keepTypingInField(event);
+          onKeyDown?.(event);
+        }}
+      />
+    </div>
   );
 }
 
@@ -112,15 +143,7 @@ function MenuSearchInput({
         size="sm"
         unstyled
         onKeyDown={(event) => {
-          // Menu typeahead would otherwise take the letters; arrows still reach the items.
-          const { key, shiftKey, ctrlKey, altKey, metaKey } = event;
-          const emptyHorizontal =
-            (key === "ArrowLeft" || key === "ArrowRight") &&
-            !(shiftKey || ctrlKey || altKey || metaKey) &&
-            event.currentTarget.value === "";
-          if (!emptyHorizontal && key !== "ArrowDown" && key !== "ArrowUp" && key !== "Escape") {
-            event.stopPropagation();
-          }
+          keepTypingInField(event);
           onKeyDown?.(event);
         }}
       />
@@ -146,14 +169,14 @@ function MenuItem({
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:not-data-[variant=destructive]:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 [&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0",
+        "flex min-h-7 cursor-pointer select-none items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-inset:ps-8 data-[variant=destructive]:text-destructive-foreground data-highlighted:not-data-[variant=destructive]:text-accent-foreground data-disabled:opacity-64 pointer-coarse:min-h-10 phone:min-h-11 [&>svg:not([class*='size-'])]:size-4 [&>svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:[&>svg:not([class*='text-'])]:text-current [&>svg]:pointer-events-none [&>svg]:shrink-0",
         variant === "ghost" &&
           buttonVariants({
             variant: "ghost",
             size: "compact",
-            className: "h-auto min-h-11 w-full sm:min-h-7",
+            className: "h-auto min-h-7 w-full pointer-coarse:min-h-10 phone:min-h-11",
           }),
-        density === "touch" && "sm:min-h-10",
+        density === "touch" && "min-h-10",
         className,
       )}
       data-density={density}
@@ -191,7 +214,7 @@ function MenuCheckboxItem({
     <MenuPrimitive.CheckboxItem
       checked={checked}
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-h-7 cursor-pointer items-center gap-3 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 pointer-coarse:min-h-10 phone:min-h-11 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       data-slot="menu-checkbox-item"
@@ -225,7 +248,7 @@ function MenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioIte
   return (
     <MenuPrimitive.RadioItem
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex min-h-7 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 pointer-coarse:min-h-10 phone:min-h-11 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       data-slot="menu-radio-item"
@@ -307,8 +330,8 @@ function MenuSubTrigger({
   return (
     <MenuPrimitive.SubmenuTrigger
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-popup-open:bg-accent data-inset:ps-8 data-highlighted:text-accent-foreground data-popup-open:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&_svg]:pointer-events-none [&>svg]:shrink-0",
-        density === "touch" && "sm:min-h-10",
+        "flex min-h-7 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-foreground text-sm outline-none data-disabled:pointer-events-none data-highlighted:bg-accent data-popup-open:bg-accent data-inset:ps-8 data-highlighted:text-accent-foreground data-popup-open:text-accent-foreground data-disabled:opacity-64 pointer-coarse:min-h-10 phone:min-h-11 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&_svg]:pointer-events-none [&>svg]:shrink-0",
+        density === "touch" && "min-h-10",
         className,
       )}
       data-density={density}
@@ -356,6 +379,7 @@ export {
   MenuPopup,
   MenuPopup as DropdownMenuContent,
   MenuSearchInput,
+  MenuTextInput,
   MenuGroup,
   MenuGroup as DropdownMenuGroup,
   MenuItem,

@@ -8,7 +8,13 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   applyThemeColorPreview,
   THEME_COLOR_ROLES,
@@ -40,6 +46,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { getThemeRoleLabel, ThemeColorField } from "./ThemeColorPicker";
 import { ThemeCssEditor } from "./ThemeCssEditor";
+import { themeEditorLeaveRef } from "./themeEditorStore";
 import {
   clearThemeInspectorHover,
   clearThemeInspectorHighlights,
@@ -400,6 +407,7 @@ export function ThemeEditorPanel({
   } | null>(null);
   // Seed during render so the first open frame cannot preview the previous session's colors.
   const [seededOpen, setSeededOpen] = useState(false);
+  const [seed, setSeed] = useState({ name, css, colorsByAppearance });
   if (seededOpen !== open) {
     setSeededOpen(open);
     if (open) {
@@ -417,21 +425,52 @@ export function ThemeEditorPanel({
         }
       }
 
-      setName(editingTheme?.label ?? seedName ?? "");
+      const nextName = editingTheme?.label ?? seedName ?? "";
+      const nextCss = sourceTheme?.css ?? "";
+      setSeed({ name: nextName, css: nextCss, colorsByAppearance: nextColors });
+      setName(nextName);
       setActiveAppearance(nextAppearance);
       // Open unmanaged themes in advanced mode to preserve imported or hand-tuned colors.
       setIsAdvanced(sourceTheme !== null && sourceTheme.managed !== true);
       setSimpleColorsDirtyByAppearance({ light: false, dark: false });
       setShouldRegenerateGuidedColors(sourceTheme !== null && sourceTheme.managed !== true);
       setColorsByAppearance(nextColors);
-      setCss(sourceTheme?.css ?? "");
-      setCssOpen(Boolean(sourceTheme?.css));
+      setCss(nextCss);
+      setCssOpen(nextCss !== "");
       setSelectedRole(null);
       setUsageCount(null);
       setIsInspecting(false);
       setError(null);
     }
   }
+
+  const changed =
+    name !== seed.name ||
+    css !== seed.css ||
+    (["light", "dark"] as const).some((appearance) =>
+      THEME_COLOR_ROLES.some(
+        (role) =>
+          colorsByAppearance[appearance][role] !== seed.colorsByAppearance[appearance][role],
+      ),
+    );
+  /** What waits for an answer to "Discard your changes?". */
+  const [leaving, setLeaving] = useState<{ readonly go: () => void } | null>(null);
+  const lastFieldRef = useRef<HTMLElement | null>(null);
+  const leave = (go: () => void) => {
+    if (!changed) {
+      go();
+      return;
+    }
+    setIsMinimized(false);
+    setLeaving({ go });
+  };
+  useImperativeHandle(themeEditorLeaveRef, () => leave);
+  const close = () => leave(() => onOpenChange(false));
+  const keepEditing = () => {
+    setLeaving(null);
+    if (lastFieldRef.current?.isConnected) lastFieldRef.current.focus();
+    else panelRef.current?.querySelector("input")?.focus();
+  };
 
   const nameTargetId = themeIdFromName(name);
   const normalizedName = name.trim().normalize("NFC").toLowerCase();
@@ -1213,7 +1252,7 @@ export function ThemeEditorPanel({
         // Base UI's document listener can dismiss on a bare IME Escape (keyCode 229).
         event.stopPropagation();
         if (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229) return;
-        onOpenChange(false);
+        close();
       }}
       ref={panelRef}
       role="dialog"
@@ -1295,7 +1334,7 @@ export function ThemeEditorPanel({
           aria-label={gt`Close the theme editor`}
           size="icon-xs"
           variant="ghost"
-          onClick={() => onOpenChange(false)}
+          onClick={close}
         >
           <XIcon />
         </Button>
@@ -1303,13 +1342,14 @@ export function ThemeEditorPanel({
 
       {isMinimized ? null : (
         <>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          <div
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+            onFocus={(event) => {
+              lastFieldRef.current = event.target;
+              setLeaving(null);
+            }}
+          >
             {renderNameField()}
-            {error ? (
-              <p aria-live="polite" className="text-sm text-destructive-foreground">
-                {error}
-              </p>
-            ) : null}
             {renderAppearanceButtons()}
             <div className="space-y-3">
               {renderColorsHeader()}
@@ -1333,35 +1373,60 @@ export function ThemeEditorPanel({
                       files are ignored.
                     </T>
                   </p>
-                  <ThemeCssEditor value={css} onChange={setCss} />
+                  <ThemeCssEditor
+                    value={css}
+                    onChange={(next) => {
+                      setCss(next);
+                      setError(null);
+                    }}
+                  />
                 </>
               ) : null}
             </div>
           </div>
-          <div className="flex items-center justify-end gap-2 px-4 pt-2 pb-4">
-            <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
-              <T>Cancel</T>
-            </Button>
-            <Button disabled={!name.trim()} size="sm" onClick={handleSubmit}>
-              {isEditing ? (
-                mergeTarget ? (
-                  gt`Merge into “${{ label: mergeTarget.label }}”`
+          {error ? (
+            <p role="alert" className="px-4 pt-2 text-sm text-destructive-foreground">
+              {error}
+            </p>
+          ) : null}
+          {leaving ? (
+            <div key="leave" className="flex items-center gap-2 px-4 pt-2 pb-4">
+              <p role="alert" className="me-auto text-sm">
+                <T>Discard your changes?</T>
+              </p>
+              <Button size="sm" variant="destructive-outline" onClick={leaving.go}>
+                <T>Discard</T>
+              </Button>
+              <Button autoFocus size="sm" onClick={keepEditing}>
+                <T>Keep editing</T>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-end gap-2 px-4 pt-2 pb-4">
+              <Button size="sm" variant="ghost" onClick={close}>
+                <T>Cancel</T>
+              </Button>
+              <Button disabled={!name.trim()} size="sm" onClick={handleSubmit}>
+                {isEditing ? (
+                  mergeTarget ? (
+                    gt`Merge into “${{ label: mergeTarget.label }}”`
+                  ) : (
+                    gt`Save changes`
+                  )
+                ) : mergeTarget ? (
+                  <>
+                    <PlusIcon />
+                    {activeAppearance === "light" ? gt`Add light palette` : gt`Add dark palette`}
+                  </>
                 ) : (
-                  gt`Save changes`
-                )
-              ) : mergeTarget ? (
-                <>
-                  <PlusIcon />
-                  {activeAppearance === "light" ? gt`Add light palette` : gt`Add dark palette`}
-                </>
-              ) : (
-                <>
-                  <PaintbrushIcon />
-                  <T>Create theme</T>
-                </>
-              )}
-            </Button>
-          </div>
+                  <>
+                    <PaintbrushIcon />
+                    <T>Create theme</T>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
           <div
             aria-hidden
             className="absolute bottom-0 right-0 z-10 flex size-5 cursor-se-resize touch-none select-none items-end justify-end p-1 text-icon-muted"

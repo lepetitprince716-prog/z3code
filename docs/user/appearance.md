@@ -10,6 +10,8 @@ Customize z3code's theme, light/dark appearance, fonts, math rendering, motion, 
 
 z3code comes with six themes: z3code, Rose, Grove, Ocean, Ember and Iris. Each has a light and a dark version. The colors for "waiting for you", success and information adjust to the theme you choose, so they stay readable on any background.
 
+The same goes for quiet text such as times and descriptions: where a theme's color would be too faint on one of its surfaces, z3code shows it slightly lighter or darker. The saved theme keeps the color you chose.
+
 ## Fonts
 
 z3code brings its own fonts, Geist for text and Geist Mono for code, and uses the operating system's font for Chinese. Nothing is downloaded.
@@ -32,11 +34,11 @@ Turn on **Settings → Appearance → Render math** to render LaTeX in agent rep
 
 ## Motion
 
-The sidebar, the right panel and the terminal drawer slide open and closed. Adjust **Settings → Appearance → Panel animations** (0–400 ms); at 0 they open immediately, as they do when the operating system asks for reduced motion.
+The sidebar, the right panel and the terminal drawer slide open and closed. On a phone the settings list and its pages slide too. Adjust **Settings → Appearance → Panel animations** (0–400 ms); at 0 they open immediately, as they do when the operating system asks for reduced motion.
 
 ## Custom themes
 
-Choose **Create theme** in **Settings → Appearance** to edit a palette, import a z3code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, and **Import theme…** beside it to add a z3code or VS Code theme. A theme made for light or dark is used only for that appearance; the other keeps its theme. A theme you made can be exported as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 ### Custom CSS
 
@@ -65,7 +67,7 @@ z3code theme show            # List the default and all published themes
 
 Save an exported theme JSON into `~/.z3code/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `z3code theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
-You can also use a minimal palette format. z3code generates the remaining tokens:
+You can also use a minimal palette format. z3code generates the remaining colors from the canvas and the accent, and the text and rows of the sidebar from `sidebar` if you set it:
 
 ```json
 {

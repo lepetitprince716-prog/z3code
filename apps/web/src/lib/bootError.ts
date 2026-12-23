@@ -244,8 +244,10 @@ export function showBootError(error: unknown) {
   ]);
 
   rememberFailure();
+  const mark = document.getElementById("boot-shell-logo");
   bootShell.replaceChildren(
     element("div", { id: "boot-error" }, [
+      ...(mark ? [mark] : []),
       message,
       element("div", { id: "boot-error-actions" }, [reload]),
       more,

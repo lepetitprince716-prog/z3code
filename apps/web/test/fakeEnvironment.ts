@@ -2,6 +2,7 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
+  type AuthEnvironmentScope,
   AuthStandardClientScopes,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
@@ -343,6 +344,36 @@ export function threadAwaitingApproval(name: string, commands: ReadonlyArray<str
   return { thread: waiting, live, requests };
 }
 
+/** The same, which also waits for the answer to an optional question. */
+export function threadAwaitingAnswer(name: string, commands: ReadonlyArray<string> = []) {
+  const { thread, live, requests } = threadAwaitingApproval(name, [...commands, "question"]);
+  const requestId = requests.at(-1)!;
+  const asked: FakeThread = {
+    ...thread,
+    runtimeRequests: thread.runtimeRequests!.map((request) =>
+      request.id === requestId ? { ...request, kind: "user_input" } : request,
+    ),
+    items: thread.items.map((item) =>
+      item.type === "approval_request" && item.requestId === requestId
+        ? {
+            ...item,
+            type: "user_input_request" as const,
+            questions: [
+              {
+                id: "region",
+                header: "Region",
+                question: "Which region?",
+                required: false,
+                options: [{ label: "eu", description: "Frankfurt" }],
+              },
+            ],
+          }
+        : item,
+    ),
+  };
+  return { thread: asked, live, requestId };
+}
+
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
 
 function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
@@ -673,6 +704,8 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** What this browser may do; everything a paired client may by default. */
+    readonly scopes?: ReadonlyArray<AuthEnvironmentScope>;
   },
 ): Disposable {
   threads = fixtures;
@@ -705,7 +738,7 @@ export function installFakeEnvironment(
       return json({
         authenticated: true,
         auth,
-        scopes: AuthStandardClientScopes,
+        scopes: options?.scopes ?? AuthStandardClientScopes,
         sessionMethod: "browser-session-cookie",
         expiresAt: "2099-01-01T00:00:00.000Z",
       });

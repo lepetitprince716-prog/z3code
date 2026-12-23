@@ -63,9 +63,13 @@ export class PrimaryEnvironmentRequestError extends Schema.TaggedError<PrimaryEn
   }
 
   override get message(): string {
-    return m(
-      msg`Primary workstation request failed during ${{ operation: this.operation }} (HTTP ${{ status: this.status }}).`,
-    );
+    return isTransportError(this.cause)
+      ? m(
+          msg(
+            "Couldn't reach this workstation. Check that z3code is running there, then try again.",
+          ),
+        )
+      : m(msg`This workstation could not answer (HTTP ${{ status: this.status }}). Try again.`);
   }
 }
 

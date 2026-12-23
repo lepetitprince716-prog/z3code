@@ -41,7 +41,7 @@ Choose your default follow-up behavior in **Settings → Chat → Follow-up beha
 Shortcuts while a turn is running:
 
 - **Opposite action**: `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) uses the non-default action. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`.
-- **Send oldest queued message now**: `Ctrl+Enter` sends the first queued message immediately outside the terminal and other text inputs (including while typing in the composer on macOS, or when the composer is empty on Windows/Linux). `Cmd+Shift+Enter` (macOS) or `Ctrl+Shift+Enter` (Windows/Linux) works from anywhere outside the terminal, including while typing in the composer. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
+- **Send oldest queued message now**: `Ctrl+Enter` sends the first queued message immediately outside the terminal and other text inputs (including while typing in the composer on macOS, or when the composer is empty and no request waits on Windows/Linux). `Cmd+Shift+Enter` (macOS) or `Ctrl+Shift+Enter` (Windows/Linux) works from anywhere outside the terminal, including while typing in the composer. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
 
 - **Edit most recently queued message**: `Option+Up` (macOS) or `Alt+Up` (Windows/Linux) at the start of the composer (`thread.editQueuedMessage`).
 
@@ -49,7 +49,7 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 ## Custom models and defaults
 
-- **Remembered defaults**: z3code remembers the provider, model, and options you last picked for a new thread. Changing them in an existing thread only affects that thread. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default. If that provider cannot run, a line under the composer says why, names the provider the thread uses instead, and links to its settings.
+- **Remembered defaults**: z3code remembers the provider, model, and options you last picked for a new thread. Changing them in an existing thread only affects that thread. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default. If that provider cannot run, a line under the composer says why, names the provider the thread uses instead, and links to its settings. A model you pick yourself stays selected.
 - **Custom models**: Add unlisted models in **Settings → Providers → Models** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
@@ -95,6 +95,7 @@ Rewinding removes later messages from the active thread and provider history (re
 
 Press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and its attachments (wait for uploads to finish first). Press the same shortcut in an empty composer to restore the stash (or open the stash menu if you have multiple).
 
+- The bookmark in the message box shows how many prompts are stashed. Select it to open the stash menu.
 - Holds up to 100 prompts in browser storage; stashes are never auto-deleted.
 - Stashes with uploaded files must be restored on their original workstation. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
 

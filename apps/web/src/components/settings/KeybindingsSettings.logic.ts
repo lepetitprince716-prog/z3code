@@ -62,6 +62,10 @@ export interface KeybindingRow {
   readonly isUnassigned: boolean;
   readonly defaultKey: string | null;
   readonly defaultWhen: string;
+  /** No other row carries this command's default, so resetting this one brings it back. */
+  readonly replacesDefault: boolean;
+  /** A row beside it has the same command or key, and only the condition says when each applies. */
+  readonly differsByCondition: boolean;
   readonly binding: ResolvedKeybindingRule;
   readonly conflicts: ReadonlyArray<string>;
   readonly previewLabels: ReadonlyArray<string>;
@@ -179,24 +183,28 @@ function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
   return source;
 }
 
+/** Whether a default still has a row of its own, in use or unassigned. */
+function isDefaultBound(entry: ResolvedKeybindingRule, keybindings: ResolvedKeybindingsConfig) {
+  return keybindings.some(
+    (other) =>
+      other.command === entry.command &&
+      shortcutToKeybindingInput(other.shortcut) === shortcutToKeybindingInput(entry.shortcut) &&
+      [whenAstToExpression(entry.whenAst), "false"].includes(whenAstToExpression(other.whenAst)),
+  );
+}
+
 function defaultBindingForBinding(
   binding: ResolvedKeybindingRule,
   keybindings: ResolvedKeybindingsConfig,
 ): ResolvedKeybindingRule | undefined {
   const bindingKey = shortcutToKeybindingInput(binding.shortcut);
   const bindingWhen = whenAstToExpression(binding.whenAst);
-  const isBound = (entry: ResolvedKeybindingRule) =>
-    keybindings.some(
-      (other) =>
-        other.command === entry.command &&
-        shortcutToKeybindingInput(other.shortcut) === shortcutToKeybindingInput(entry.shortcut) &&
-        [whenAstToExpression(entry.whenAst), "false"].includes(whenAstToExpression(other.whenAst)),
-    );
   // An edited row does not record which default it replaced; a default the command still has,
   // or that is unassigned, cannot be it.
   const findDefault = (matches: (entry: ResolvedKeybindingRule) => boolean) =>
-    DEFAULT_RESOLVED_KEYBINDINGS.find((entry) => matches(entry) && !isBound(entry)) ??
-    DEFAULT_RESOLVED_KEYBINDINGS.find(matches);
+    DEFAULT_RESOLVED_KEYBINDINGS.find(
+      (entry) => matches(entry) && !isDefaultBound(entry, keybindings),
+    ) ?? DEFAULT_RESOLVED_KEYBINDINGS.find(matches);
 
   return (
     DEFAULT_RESOLVED_KEYBINDINGS.find(
@@ -220,7 +228,7 @@ function defaultBindingForBinding(
   );
 }
 
-function keybindingRowId(command: KeybindingCommand, key: string, when: string): string {
+export function keybindingRowId(command: KeybindingCommand, key: string, when: string): string {
   return `${command}\u0000${key}\u0000${when}`;
 }
 
@@ -324,6 +332,11 @@ export function groupKeybindingRows(
   });
 }
 
+// Two areas may share a key: "Terminal: Close" and "Right panel: Close" say where each applies.
+function keyWithinArea(binding: ResolvedKeybindingRule, platform: string): string {
+  return `${binding.command.split(".")[0]} ${shortcutConflictKey(binding.shortcut, platform)}`;
+}
+
 export function buildKeybindingRows(
   keybindings: ResolvedKeybindingsConfig,
   platform = navigator.platform,
@@ -350,6 +363,14 @@ export function buildKeybindingRows(
       laterBindings.add(conditionKey);
     }
   }
+  const conditions = new Map<string, Set<string>>();
+  for (const binding of keybindings) {
+    const when = whenAstToExpression(binding.whenAst);
+    if (when === "false") continue;
+    for (const shared of [binding.command, keyWithinArea(binding, platform)]) {
+      conditions.set(shared, (conditions.get(shared) ?? new Set()).add(when));
+    }
+  }
   const rowsById = new Map<string, KeybindingRow>();
   for (const [index, binding] of keybindings.entries()) {
     const defaultBinding = defaultBindingForBinding(binding, keybindings);
@@ -368,6 +389,17 @@ export function buildKeybindingRows(
         key === shortcutToKeybindingInput(defaultBinding.shortcut),
       defaultKey: defaultBinding ? shortcutToKeybindingInput(defaultBinding.shortcut) : null,
       defaultWhen: whenAstToExpression(defaultBinding?.whenAst),
+      replacesDefault:
+        defaultBinding !== undefined &&
+        !isDefaultBound(
+          defaultBinding,
+          keybindings.filter((other) => other !== binding),
+        ),
+      differsByCondition:
+        when !== "false" &&
+        [binding.command, keyWithinArea(binding, platform)].some(
+          (shared) => conditions.get(shared)!.size > 1,
+        ),
       binding,
       conflicts: [],
       previewLabels: [...previewLabels[index]!],
@@ -421,13 +453,14 @@ export function filterKeybindingRows(
 ): ReadonlyArray<KeybindingRow> {
   if (query.trim().length === 0) return rows;
   const matches = (text: string) => matchesSearchQuery(text, query);
+  const matchesKeys = (keys: string) => matches(keys) || matches(keys.replaceAll("+", " "));
   return rows.filter((row) => {
     return (
       matches(row.command) ||
       matches(commandLabel(row.command, resolve)) ||
-      matches(row.key) ||
+      matchesKeys(row.key) ||
       // The row shows the platform label ("Ctrl+K"), not the stored "mod+k".
-      matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
+      matchesKeys(formatShortcutLabel(row.binding.shortcut, platform)) ||
       matches(row.when) ||
       matches(row.source) ||
       (row.source !== "Default" && matches(resolve(KEYBINDING_SOURCE_LABELS[row.source])))

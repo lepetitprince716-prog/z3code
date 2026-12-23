@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 
 import { useProjects } from "~/state/entities";
 
@@ -13,6 +14,7 @@ export interface ActiveProjectTarget {
 }
 
 export function useActiveProjectTarget(): ActiveProjectTarget | null {
+  const gt = useGT();
   const { activeDraftThread, activeThread } = useHandleNewThread();
   const projects = useProjects();
   const thread = activeThread ?? activeDraftThread;
@@ -30,7 +32,7 @@ export function useActiveProjectTarget(): ActiveProjectTarget | null {
   return {
     environmentId: project.environmentId,
     cwd,
-    projectName: project.title,
+    projectName: project.isScratch ? gt`No project` : project.title,
     threadRef: scopeThreadRef(thread.environmentId, threadId),
   };
 }

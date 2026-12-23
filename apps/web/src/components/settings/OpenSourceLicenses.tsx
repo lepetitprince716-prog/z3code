@@ -89,22 +89,22 @@ function LicenseNoticeRow({
       <article>
         <div className="flex min-h-11 items-center rounded-lg transition-colors duration-120 hover:bg-accent">
           <CollapsibleTrigger className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-            <ChevronRightIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-120 group-data-panel-open:rotate-90 motion-reduce:transition-none"
-            />
             <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]">
               <span className="min-w-0 basis-full font-medium text-foreground sm:basis-auto">
                 {entry.name}
               </span>
               {entry.version ? (
-                <code className="text-xs text-muted-foreground">{entry.version}</code>
+                <span className="text-xs text-muted-foreground tabular-nums">{entry.version}</span>
               ) : null}
               <span className="text-xs text-muted-foreground sm:ms-auto">
                 {/^SEE LICENSE IN/i.test(entry.license) ? gt`Own license` : entry.license} ·{" "}
                 {formatLicenseBundles(entry.bundles, messages)}
               </span>
             </span>
+            <ChevronRightIcon
+              aria-hidden
+              className="size-3.5 shrink-0 text-secondary-label transition-transform duration-120 group-data-panel-open:rotate-90 motion-reduce:transition-none"
+            />
           </CollapsibleTrigger>
           {entry.sourceUrl ? (
             <Button
@@ -117,11 +117,13 @@ function LicenseNoticeRow({
             >
               <ExternalLinkIcon aria-hidden />
             </Button>
-          ) : null}
+          ) : (
+            <span aria-hidden className="size-8 shrink-0" />
+          )}
         </div>
         <CollapsiblePanel>
           {open ? (
-            <div className="px-3 pt-1 pb-4 sm:px-9">
+            <div className="px-3 pt-1 pb-4">
               <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-muted-foreground select-text">
                 {entry.noticeText}
               </pre>
@@ -147,7 +149,7 @@ function LicenseCount({
         ? gt`${plural(
             { count: totalCount },
             {
-              one: part`${{ count: totalCount }} notices`,
+              one: part`${{ count: totalCount }} notice`,
               other: part`${{ count: totalCount }} notices`,
             },
           )}`

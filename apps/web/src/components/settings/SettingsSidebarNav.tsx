@@ -40,6 +40,8 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { SidebarInput } from "../ui/sidebar";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { PROJECTS_SETTINGS_PATH, settingsSectionSearch } from "./settingsScopeNavigation";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
@@ -81,7 +83,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/archived": ArchiveIcon,
 };
 
-function scrollResultIntoView(row: HTMLElement | null) {
+function scrollRowIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
 }
 
@@ -98,7 +100,7 @@ function SettingsNavRow({
       type="button"
       {...props}
       className={cn(
-        "flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:min-h-11 max-md:gap-3 max-md:px-3",
+        "flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-sm outline-none transition-colors duration-120 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11 max-md:min-h-11 max-md:gap-3 max-md:px-3",
         isActive
           ? "bg-sidebar-row-selected font-medium text-sidebar-foreground"
           : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground max-md:text-sidebar-foreground",
@@ -125,6 +127,7 @@ export function SettingsSidebarNav({
   const m = useMessages();
   const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
+  const sharedSearch = useOptionalSettingsScope()?.sharedSearch ?? {};
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
@@ -190,6 +193,7 @@ export function SettingsSidebarNav({
   const handleSectionClick = (to: SettingsPath) => {
     void navigate({
       to,
+      search: () => settingsSectionSearch(to, sharedSearch),
       hash: "",
       replace: !isListPage,
       hashScrollIntoView: false,
@@ -209,8 +213,12 @@ export function SettingsSidebarNav({
       scrollToSettingsTarget(targetId);
       return;
     }
+    // A setting of a project opens in the project at hand, if there is one.
+    const staysInProject =
+      item.to === PROJECTS_SETTINGS_PATH && item.scope !== "environment-defaults";
     void navigate({
       to: item.to,
+      ...(staysInProject ? {} : { search: () => settingsSectionSearch(item.to, sharedSearch) }),
       hash: targetId,
       replace: !isListPage,
       hashScrollIntoView: false,
@@ -256,6 +264,7 @@ export function SettingsSidebarNav({
     <nav
       {...navArea}
       role="navigation"
+      data-sidebar-palette=""
       className={cn(
         "flex w-56 shrink-0 flex-col bg-sidebar text-sidebar-foreground outline-none max-md:w-full",
         className,
@@ -268,7 +277,7 @@ export function SettingsSidebarNav({
         {close}
       </header>
       <div className="px-2 md:pt-3">
-        <div className="flex h-8 items-center gap-2.5 rounded-lg bg-sidebar-control-surface px-2.5 max-md:h-10 max-md:px-3">
+        <div className="flex h-8 items-center gap-2.5 rounded-lg bg-sidebar-control-surface px-2.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-inset has-[input:focus-visible]:ring-ring max-md:h-10 max-md:px-3">
           <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground" />
           {/* Native search inputs clear on Escape even during IME composition. */}
           <SidebarInput
@@ -329,7 +338,7 @@ export function SettingsSidebarNav({
                   role="presentation"
                   ref={
                     scrollActiveResult && index === activeResultIndex
-                      ? scrollResultIntoView
+                      ? scrollRowIntoView
                       : undefined
                   }
                 >
@@ -391,6 +400,7 @@ export function SettingsSidebarNav({
                         key={to}
                         to={to}
                         isActive={isActive}
+                        ref={isActive ? scrollRowIntoView : undefined}
                         data-settings-section={to}
                         aria-current={isActive ? "page" : undefined}
                         onPointerEnter={() => preloadSection(to)}

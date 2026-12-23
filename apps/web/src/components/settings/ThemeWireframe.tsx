@@ -28,12 +28,12 @@ function ThemeWireframePane({
     >
       <span className="absolute inset-0" style={{ backgroundColor: colors.canvas }} />
       <span
-        className="absolute inset-y-0 left-0 flex w-[26%] flex-col justify-start gap-1.5 px-1.5 pt-2"
+        className="absolute inset-y-0 left-0 flex w-[26%] flex-col justify-start gap-1.5 px-1.5 @max-[12rem]/wireframe:px-0.5 pt-2"
         style={{ backgroundColor: colors.sidebar }}
       >
         {[58, 82, 70, 46].map((width, row) => (
           <span
-            className="flex h-3.5 items-center gap-1.5 rounded-sm px-1.5"
+            className="flex h-3.5 items-center gap-1.5 rounded-sm px-1.5 @max-[12rem]/wireframe:gap-0.5 @max-[12rem]/wireframe:px-0.5"
             key={width}
             style={row === 1 ? { backgroundColor: colors.sidebarRowSelected } : undefined}
           >
@@ -43,7 +43,7 @@ function ThemeWireframePane({
             />
             {row === 0 ? (
               <span
-                className="ms-auto size-1.5 shrink-0 rounded-full"
+                className="ms-auto size-1.5 shrink-0 @max-[12rem]/wireframe:size-1 rounded-full"
                 style={{ backgroundColor: attention }}
               />
             ) : null}
@@ -87,7 +87,7 @@ export function ThemeWireframe({
     <span
       aria-hidden
       className={cn(
-        "relative block w-full overflow-hidden rounded-lg border border-border",
+        "@container/wireframe relative block w-full overflow-hidden rounded-lg border border-border forced-color-adjust-none",
         className,
       )}
     >

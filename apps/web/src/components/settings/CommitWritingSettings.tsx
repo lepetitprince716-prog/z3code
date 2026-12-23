@@ -5,6 +5,8 @@ import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
+import { DraftTextarea } from "../ui/draft-input";
 import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -108,6 +110,9 @@ export function CommitWritingSettingsSection() {
                 <Textarea
                   value={allInstructions ?? ""}
                   onChange={(event) => setAllInstructions(event.target.value)}
+                  onKeyDown={(event) =>
+                    restoreOnEscape(event, allInstructions !== null, () => setAllInstructions(null))
+                  }
                   rows={4}
                   aria-label={gt`Custom commit instructions for all selected workstations`}
                   placeholder={gt`Write the instructions each selected workstation should use.`}
@@ -145,12 +150,11 @@ export function CommitWritingSettingsSection() {
           </div>
         ) : style.mode === "custom" ? (
           <div className="mt-2 pb-1">
-            <Textarea
-              key={style.customInstructions}
+            <DraftTextarea
               ref={customInstructionsRef}
-              defaultValue={style.customInstructions}
-              onBlur={(event) => {
-                const customInstructions = event.target.value.trim();
+              value={style.customInstructions}
+              onCommit={(next) => {
+                const customInstructions = next.trim();
                 if (customInstructions !== style.customInstructions) {
                   updateSettings({ sourceControlWritingStyle: { customInstructions } });
                 }

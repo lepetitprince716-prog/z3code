@@ -107,7 +107,7 @@ export function UsageChart({
             style={{ bottom: `${(tick / scale.max) * 100}%` }}
           >
             <span className="h-px flex-1 bg-border" />
-            <span className="w-14 ps-2 text-xs text-secondary-label tabular-nums">
+            <span className="w-12 text-right text-xs text-secondary-label tabular-nums">
               {tick === 0 ? "0" : formatTick(tick)}
             </span>
           </div>
@@ -120,7 +120,7 @@ export function UsageChart({
           aria-valuenow={(active ?? last) + 1}
           aria-valuetext={readoutText}
           tabIndex={0}
-          className="absolute inset-y-0 start-0 end-14 touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="absolute inset-y-0 start-0 end-12 touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           onPointerMove={pointAt}
           onPointerDown={pointAt}
           onPointerLeave={(event) => {
@@ -212,7 +212,7 @@ export function UsageChart({
           )}
         </div>
       </div>
-      <div aria-hidden className="relative me-14 h-4 text-xs text-secondary-label tabular-nums">
+      <div aria-hidden className="relative me-12 h-4 text-xs text-secondary-label tabular-nums">
         {labelledPeriods(periods.length).map((index, position) => (
           <span
             key={index}
@@ -257,7 +257,7 @@ export function UsageLegend({
                 type="button"
                 aria-pressed={!isHidden}
                 onClick={() => onToggle(provider)}
-                className="flex h-7 items-center gap-2 rounded-md px-2 text-xs outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-10"
+                className="flex h-7 items-center gap-2 rounded-md px-2 text-xs outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10 max-sm:h-10"
               />
             }
             label={

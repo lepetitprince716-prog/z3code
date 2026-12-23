@@ -70,3 +70,16 @@ it("keeps custom model drafts until they save, so a failed save can be retried",
   await act(() => saves[4]!(true));
   await expect.element(displayName).not.toBeInTheDocument();
 });
+
+it("offers no model actions to a connection that cannot use them", async () => {
+  const models = [{ slug: "built-in", name: "Built in", isCustom: false, capabilities: null }];
+  await using screen = await render(section({ models }));
+  const actions = ["Disable all", "Add custom model"].map((name) =>
+    screen.getByRole("button", { name }),
+  );
+  for (const action of actions) await expect.element(action).toBeVisible();
+  await screen.rerender(
+    section({ models, canManageCustomModels: false, canWritePreferences: false }),
+  );
+  for (const action of actions) await expect.element(action).not.toBeInTheDocument();
+});

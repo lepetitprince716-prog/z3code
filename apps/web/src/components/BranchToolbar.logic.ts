@@ -98,17 +98,38 @@ export function shouldShowComposerContextStrip(input: {
   );
 }
 
-// Hysteresis prevents labels and icons from flapping at the width boundary.
-const CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX = 16;
+/** What gives way first when the strip is too narrow: what the agent may do is named longest. */
+export const CONTEXT_STRIP_YIELD_ORDER = ["note", "place", "branch", "permissions"] as const;
+export type ContextStripLabelKind = (typeof CONTEXT_STRIP_YIELD_ORDER)[number];
 
-export function resolveContextStripLabelsCompact(input: {
-  compact: boolean;
-  neededWidth: number;
+// Hysteresis prevents labels and icons from flapping at the width boundary.
+const CONTEXT_STRIP_EXPAND_HYSTERESIS_PX = 16;
+
+/**
+ * How many kinds of label, in yield order, collapse to their icons. A branch is cut in the middle
+ * down to `minBranchWidth` before anything next to it collapses.
+ */
+export function resolveContextStripCollapsedKinds(input: {
+  collapsed: number;
+  labels: ReadonlyArray<{ readonly kind: ContextStripLabelKind; readonly width: number }>;
+  /** Everything but the labels: icons, padding and gaps. */
+  fixedWidth: number;
+  minBranchWidth: number;
   availableWidth: number;
-}): boolean {
-  return input.compact
-    ? input.neededWidth > input.availableWidth - CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX
-    : input.neededWidth > input.availableWidth;
+}): number {
+  const neededWidth = (collapsed: number) =>
+    input.labels.reduce((width, label) => {
+      if (CONTEXT_STRIP_YIELD_ORDER.indexOf(label.kind) < collapsed) return width;
+      return (
+        width +
+        (label.kind === "branch" ? Math.min(label.width, input.minBranchWidth) : label.width)
+      );
+    }, input.fixedWidth);
+  for (let collapsed = 0; collapsed < CONTEXT_STRIP_YIELD_ORDER.length; collapsed++) {
+    const slack = collapsed < input.collapsed ? CONTEXT_STRIP_EXPAND_HYSTERESIS_PX : 0;
+    if (neededWidth(collapsed) <= input.availableWidth - slack) return collapsed;
+  }
+  return CONTEXT_STRIP_YIELD_ORDER.length;
 }
 
 export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
@@ -279,11 +300,18 @@ export function isBranchHoldCurrent(
 /**
  * The base a New worktree thread gets without the user picking one. Only a listed ref qualifies:
  * during a clone the status names an unborn HEAD that no ref backs.
+ *
+ * The list keeps the branch that was checked out when it was read, so without a default branch the
+ * checkout's live status names the base.
  */
 export function resolveDefaultWorktreeBaseBranch(
-  refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault" | "current">>,
+  refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault">>,
+  checkedOutBranch: string | null,
 ): string | null {
-  return (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.current))?.name ?? null;
+  return (
+    (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.name === checkedOutBranch))
+      ?.name ?? null
+  );
 }
 
 export function resolveBranchTriggerLabel(

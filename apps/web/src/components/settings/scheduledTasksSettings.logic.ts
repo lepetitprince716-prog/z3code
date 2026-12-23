@@ -193,6 +193,8 @@ export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver 
   }
   if (draft.scheduleMode === "fixed" && !draft.timeOfDay)
     return invalidRunTime(resolve(msg("Pick a time.")));
+  if (draft.scheduleMode === "fixed" && draft.weekdays.size === 0)
+    return invalidRunTime(resolve(msg("Choose at least one day.")));
   if (draft.scheduleMode !== "webhook") return [];
   const errors: Array<{ title: string; description: string }> = [];
   for (const [description, value] of [
@@ -298,7 +300,7 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskUpsertSchedul
     const everyMs = Math.round(Number(draft.intervalMinutes) * 60_000);
     return { type: "interval", everyMs };
   }
-  const selectedEveryDay = draft.weekdays.size === 0 || draft.weekdays.size === 7;
+  const selectedEveryDay = draft.weekdays.size === 7;
   return {
     type: "fixed_time",
     timeOfDay: draft.timeOfDay,
@@ -485,4 +487,27 @@ export function scheduledRelativeLabel(
   const hours = Math.round(minutes / 60);
   if (hours < 24) return resolve(msg`in ${{ hours }}h`);
   return resolve(msg`in ${{ days: Math.round(hours / 24) }}d`);
+}
+
+// Sentences the server saves as a run's error. Anything else is a raw message and stays folded.
+const RUN_ERROR_LABELS = new Map<string, string | Msg>([
+  [
+    "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.",
+    msg(
+      "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.",
+    ),
+  ],
+  ["The run failed.", msg("The last run failed")],
+  ["The run was stopped.", msg("The last run was stopped")],
+  ["The run was cancelled.", msg("The last run was canceled")],
+  ["The run was rolled back.", msg("The last run was rolled back")],
+]);
+
+/** What a failed last run says, or null when the server saved a message of its own. */
+export function lastRunFailure(
+  task: Pick<ScheduledTask, "lastRunError">,
+  resolve: MessageResolver = m,
+) {
+  const known = RUN_ERROR_LABELS.get(task.lastRunError ?? "The run failed.");
+  return known === undefined ? null : resolve(known);
 }

@@ -19,7 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { m } from "../../i18n/messages";
 
 import { ensureLocalApi } from "../../localApi";
@@ -28,13 +28,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
+import type { Project } from "../../types";
+import { projectDisplayName } from "./ProjectSettingsPanel.logic";
 import { SettingsRow } from "./settingsLayout";
 
-interface AcpSessionProject {
-  readonly id: ProjectId;
-  readonly title: string;
-  readonly workspaceRoot: string;
-}
+export type AcpSessionProject = Pick<Project, "id" | "title" | "workspaceRoot"> &
+  Partial<Pick<Project, "isScratch" | "hasCustomTitle">>;
 
 const isAcpRegistryOperationError = Schema.is(AcpRegistryOperationError);
 
@@ -92,7 +91,9 @@ function InstanceSessionManagement(
   const gt = useGT();
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
+  const messages = useMessages();
   const { projectId } = props;
+  const selectedProject = props.projects.find((project) => project.id === projectId);
   const projectGeneration = useRef(0);
   const deletionsDuringList = useRef<Set<string> | null>(null);
   const ownershipDuringList = useRef<Map<string, SessionOwnership> | null>(null);
@@ -231,7 +232,7 @@ function InstanceSessionManagement(
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
       gt`Permanently delete ACP session "${{ session: session.title ?? session.sessionId }}"?`,
-      { variant: "destructive" },
+      { variant: "destructive", confirmLabel: gt({ context: "verb, deletes a session" })`Delete` },
     );
     if (
       generation !== projectGeneration.current ||
@@ -281,13 +282,13 @@ function InstanceSessionManagement(
                     size="sm"
                   >
                     <SelectValue>
-                      {props.projects.find((project) => project.id === projectId)?.title}
+                      {selectedProject && projectDisplayName(selectedProject, messages)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
                     {props.projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
-                        {project.title}
+                        {projectDisplayName(project, messages)}
                       </SelectItem>
                     ))}
                   </SelectPopup>

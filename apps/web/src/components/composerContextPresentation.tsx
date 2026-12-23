@@ -401,15 +401,15 @@ function ComposerPreviewAnnotationDetails({
   const summary = previewAnnotationTooltip(annotation, m);
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div className="overflow-hidden rounded-lg border border-border bg-background">
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
           alt={gt`Annotated preview crop`}
-          className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
+          className="max-h-64 w-full border-border border-b bg-muted object-contain"
         />
       ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div className="border-border border-b bg-muted px-3 py-2 text-secondary-label text-xs">
           <T>Screenshot unavailable</T>
         </div>
       )}

@@ -40,6 +40,7 @@ import { formatBytes } from "../../lib/formatBytes";
 import { cn } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { useQuietThreadShells } from "../../state/entities";
+import type { EnvironmentPresentation } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentHostPressureAtom } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -53,6 +54,7 @@ import {
   kindExplanation as hostPressureExplanation,
   kindTitle as hostPressureTitle,
 } from "../sidebar/SidebarHostPressureWarning";
+import { ReconnectButton, WorkstationAwayReason } from "../WorkstationReconnect";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { RefreshIcon } from "../ui/refresh-icon";
@@ -68,8 +70,9 @@ import {
   threadsThatMayHoldProcesses,
 } from "./DiagnosticsSettings.logic";
 import { formatCpuPercent } from "./ResourceTelemetryDiagnostics.logic";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import {
   SettingsPageContainer,
   SettingsSection,
@@ -102,18 +105,44 @@ const threadProcessUsagesAtom = Atom.family((key: string) => {
 });
 
 export function DiagnosticsSettingsPanel() {
-  const { environment } = useSettingsScope();
-  const environmentId = environment?.environmentId ?? null;
-  const gt = useGT();
-  if (environmentId === null) {
+  const { environment, environments } = useSettingsScope();
+  // Pending actions belong to one workstation, so a scope switch starts fresh.
+  if (environment) {
     return (
-      <SettingsScopeNotice target="environment">
-        {gt`Choose a workstation to see how it is doing.`}
-      </SettingsScopeNotice>
+      <DiagnosticsAccess
+        key={environment.environmentId}
+        environmentId={environment.environmentId}
+      />
     );
   }
-  // Pending actions belong to one workstation, so a scope switch starts fresh.
-  return <DiagnosticsAccess key={environmentId} environmentId={environmentId} />;
+  return (
+    <SettingsPageContainer>
+      {environments.map((away) => (
+        <WorkstationAway key={away.environmentId} environment={away} />
+      ))}
+    </SettingsPageContainer>
+  );
+}
+
+function WorkstationAway({ environment }: { readonly environment: EnvironmentPresentation }) {
+  const gt = useGT();
+  // The first attempt after opening the page usually succeeds within a moment.
+  if (environment.connection.phase === "connecting") {
+    return (
+      <p role="status" className="px-3 text-sm text-muted-foreground sm:px-4">
+        {gt`Connecting to ${{ environment: environment.label }}…`}
+      </p>
+    );
+  }
+  return (
+    <VerdictHeader
+      tone="warning"
+      title={gt`${{ environment: environment.label }} is not connected`}
+      detail={<WorkstationAwayReason environment={environment} />}
+    >
+      <ReconnectButton environment={environment} size="sm" variant="outline" />
+    </VerdictHeader>
+  );
 }
 
 function DiagnosticsAccess({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -129,14 +158,23 @@ function DiagnosticsAccess({ environmentId }: { readonly environmentId: Environm
     },
     m,
   );
+  const deniesDiagnostics = session.data !== null && !access.canReadDiagnostics;
   return (
     <SettingsPageContainer>
       {access.canReadDiagnostics ? (
         <Diagnostics environmentId={environmentId} />
       ) : (
-        <p role="status" className="px-3 text-sm text-muted-foreground sm:px-4">
-          {access.isPending ? gt`Checking diagnostics access…` : access.error}
-        </p>
+        <SettingsGroup>
+          <SettingsEmpty
+            role="status"
+            title={access.isPending ? gt`Checking diagnostics access…` : access.error}
+            description={
+              deniesDiagnostics
+                ? gt`Open z3code on that workstation, or pair again with permission to view diagnostics.`
+                : undefined
+            }
+          />
+        </SettingsGroup>
       )}
     </SettingsPageContainer>
   );
@@ -245,6 +283,7 @@ function Diagnostics({ environmentId }: { readonly environmentId: EnvironmentId 
         problems={problems}
         recentFailures={recentFailures}
         checking={checking}
+        unread={traces.error !== null}
         checkedAt={traces.data?.readAt ?? null}
         refreshing={host.isPending || monitor.isPending || traces.isPending}
         onRefresh={refresh}
@@ -312,6 +351,7 @@ function Verdict({
   problems,
   recentFailures,
   checking,
+  unread,
   checkedAt,
   refreshing,
   onRefresh,
@@ -320,6 +360,8 @@ function Verdict({
   readonly problems: ReadonlyArray<Problem>;
   readonly recentFailures: number;
   readonly checking: boolean;
+  /** The log could not be read, so nothing is known about recent failures. */
+  readonly unread: boolean;
   readonly checkedAt: DateTime.Utc | null;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
@@ -333,49 +375,43 @@ function Verdict({
     },
   });
   const healthy = problems.length === 0;
-  const Icon = healthy ? CircleCheckIcon : TriangleAlertIcon;
   return (
-    <section className="flex flex-col gap-4 px-3 sm:px-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 items-start gap-3" role="status">
-          <Icon
-            aria-hidden
-            className={cn(
-              "mt-1 size-5 shrink-0",
-              healthy ? "text-success-foreground" : "text-warning-foreground",
-            )}
-          />
-          <div className="min-w-0 space-y-1">
-            <h2 className="text-xl font-semibold text-foreground">
-              {healthy
-                ? recentFailures === 0
-                  ? gt`Everything is working`
-                  : gt`Nothing needs your attention`
-                : gt`${plural(
-                    { count: problems.length },
-                    {
-                      one: part`${{ count: problems.length }} problem needs you`,
-                      other: part`${{ count: problems.length }} problems need you`,
-                    },
-                  )}`}
-            </h2>
-            {healthy ? (
-              <p className="text-sm text-muted-foreground">
-                {checking
-                  ? gt`Reading the log…`
-                  : recentFailures === 0
-                    ? gt`Nothing failed in the last hour.`
-                    : gt`${plural(
-                        { count: recentFailures },
-                        {
-                          one: part`${{ count: recentFailures }} thing failed in the last hour. It is listed below.`,
-                          other: part`${{ count: recentFailures }} things failed in the last hour. They are listed below.`,
-                        },
-                      )}`}
-              </p>
-            ) : null}
-          </div>
-        </div>
+    <section className="flex flex-col gap-4">
+      <VerdictHeader
+        tone={healthy && !unread ? "success" : "warning"}
+        title={
+          !healthy
+            ? gt`${plural(
+                { count: problems.length },
+                {
+                  one: part`${{ count: problems.length }} problem needs you`,
+                  other: part`${{ count: problems.length }} problems need you`,
+                },
+              )}`
+            : unread
+              ? gt`The log could not be read`
+              : recentFailures === 0
+                ? gt`Everything is working`
+                : gt`Nothing needs your attention`
+        }
+        detail={
+          !healthy
+            ? null
+            : unread
+              ? gt`Recent failures may be missing here. Refresh to try again.`
+              : checking
+                ? gt`Reading the log…`
+                : recentFailures === 0
+                  ? gt`Nothing failed in the last hour.`
+                  : gt`${plural(
+                      { count: recentFailures },
+                      {
+                        one: part`${{ count: recentFailures }} thing failed in the last hour. It is listed below.`,
+                        other: part`${{ count: recentFailures }} things failed in the last hour. They are listed below.`,
+                      },
+                    )}`
+        }
+      >
         <div className="flex items-center gap-2">
           <CheckedAt checkedAt={checkedAt} />
           <SharedTooltipTrigger
@@ -384,8 +420,8 @@ function Verdict({
                 size="icon-sm"
                 variant="ghost-muted"
                 aria-label={gt`Refresh diagnostics`}
-                disabled={refreshing}
-                onClick={onRefresh}
+                aria-disabled={refreshing}
+                onClick={refreshing ? undefined : onRefresh}
               >
                 <RefreshIcon refreshing={refreshing} />
               </Button>
@@ -397,9 +433,9 @@ function Verdict({
             {isCopied ? <T>Copied</T> : <T>Copy report</T>}
           </Button>
         </div>
-      </div>
+      </VerdictHeader>
       {healthy ? null : (
-        <ul className="m-0 flex list-none flex-col gap-4 p-0 sm:ps-8">
+        <ul className="m-0 flex list-none flex-col gap-4 px-3 py-0 sm:ps-12 sm:pe-4">
           {problems.map((problem) => (
             <li key={problem.key} className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-60 space-y-0.5">
@@ -414,6 +450,38 @@ function Verdict({
         </ul>
       )}
     </section>
+  );
+}
+
+function VerdictHeader({
+  tone,
+  title,
+  detail,
+  children,
+}: {
+  readonly tone: "success" | "warning";
+  readonly title: string;
+  readonly detail: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const Icon = tone === "success" ? CircleCheckIcon : TriangleAlertIcon;
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-3 sm:px-4">
+      <div className="flex min-w-0 items-start gap-3" role="status">
+        <Icon
+          aria-hidden
+          className={cn(
+            "mt-1 size-5 shrink-0",
+            tone === "success" ? "text-success-foreground" : "text-warning-foreground",
+          )}
+        />
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+          {detail === null ? null : <p className="text-sm text-muted-foreground">{detail}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -700,9 +768,9 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
       description: thrownErrorMessage(error, resolveMessage) ?? undefined,
     });
   };
-  const confirmStop = (message: string) =>
+  const confirmStop = (message: string, confirmLabel: string) =>
     ensureLocalApi()
-      .dialogs.confirm(message, { variant: "destructive" })
+      .dialogs.confirm(message, { variant: "destructive", confirmLabel })
       .catch(() => false);
 
   const canStop = ({ stop }: RunningProcess) =>
@@ -719,7 +787,8 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
     if (stop === null || stoppingKey !== null) return;
     if (stop.kind === "agent") {
       const confirmed = await confirmStop(
-        gt`Stop the agent in “${{ title: title ?? process.name }}”? Work in progress ends. The conversation stays, and your next message starts the agent again.`,
+        gt`Stop the agent in “${{ title: title ?? process.name }}”?\nWork in progress ends. The conversation stays, and your next message starts the agent again.`,
+        gt({ context: "verb, stops a process" })`Stop`,
       );
       if (!confirmed) return;
       setStoppingKey(process.key);
@@ -736,7 +805,8 @@ function useStopProcess(environmentId: EnvironmentId, onChanged: () => void) {
       if (
         force &&
         !(await confirmStop(
-          gt`Force stop ${{ name: process.name }}? It ends at once and cannot save its work.`,
+          gt`Force stop ${{ name: process.name }}?\nIt ends at once and cannot save its work.`,
+          gt`Force stop`,
         ))
       ) {
         return;

@@ -4,7 +4,7 @@ import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { Project } from "../../types";
-import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
+import { projectDisplayName, scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
 
 const localEnvironmentId = EnvironmentId.make("local");
 const remoteEnvironmentId = EnvironmentId.make("remote");
@@ -136,5 +136,14 @@ describe("project removal confirmation", () => {
     expect(plan.confirmationMessage).toBe(
       'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nWorkstation: Local\nThose threads and any archived threads are deleted from z3code. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
     );
+  });
+});
+
+describe("projectDisplayName", () => {
+  it("names the folder of threads without a project unless it was renamed", () => {
+    const scratch = makeProject(localEnvironmentId, { title: "Scratch", isScratch: true });
+    expect(projectDisplayName(scratch)).toBe("No project");
+    expect(projectDisplayName({ ...scratch, hasCustomTitle: true })).toBe("Scratch");
+    expect(projectDisplayName(makeProject(localEnvironmentId))).toBe("repo");
   });
 });

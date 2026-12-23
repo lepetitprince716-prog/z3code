@@ -39,10 +39,12 @@ export function PairingRouteSurface({
 }) {
   const gt = useGT();
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
-  const [credential, setCredential] = useState("");
+  const [credential, setCredential] = useState(autoPairToken ?? "");
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
-  // A pairing link submits its own code, so the form shows only when that fails.
   const [isSubmitting, setIsSubmitting] = useState(Boolean(autoPairToken));
+  // A pairing link submits its own code, so the form shows only when that fails.
+  const [linkPending, setLinkPending] = useState(Boolean(autoPairToken));
+  const inputRef = useRef<HTMLInputElement>(null);
   const autoSubmitAttemptedRef = useRef(false);
 
   const submitCredential = async (nextCredential: string) => {
@@ -56,7 +58,10 @@ export function PairingRouteSurface({
 
     if (submitError) {
       setIsSubmitting(false);
+      setLinkPending(false);
       setErrorMessage(submitError);
+      inputRef.current?.focus();
+      inputRef.current?.select();
       return;
     }
 
@@ -80,7 +85,7 @@ export function PairingRouteSurface({
     autoSubmit(autoPairToken);
   }, [autoPairToken]);
 
-  if (isSubmitting) return <PairingPendingSurface />;
+  if (linkPending) return <PairingPendingSurface />;
 
   return (
     <StandalonePage>
@@ -96,7 +101,7 @@ export function PairingRouteSurface({
       <form
         onSubmit={(event: React.SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
-          void submitCredential(credential);
+          if (!isSubmitting) void submitCredential(credential);
         }}
       >
         <div className="mt-6 grid gap-2">
@@ -104,11 +109,14 @@ export function PairingRouteSurface({
             <T>Pairing code</T>
           </label>
           <Input
+            ref={inputRef}
             id="pairing-token"
+            autoFocus
             autoCapitalize="none"
             autoComplete="off"
             autoCorrect="off"
             nativeInput
+            readOnly={isSubmitting}
             onChange={(event) => setCredential(event.currentTarget.value)}
             aria-describedby={errorMessage ? "pairing-error" : undefined}
             aria-invalid={errorMessage ? true : undefined}
@@ -122,8 +130,15 @@ export function PairingRouteSurface({
           ) : null}
         </div>
         <StandalonePageActions>
-          <Button type="submit" disabled={credential.trim() === ""}>
-            <T>Pair</T>
+          <Button type="submit" disabled={credential.trim() === ""} aria-disabled={isSubmitting}>
+            {isSubmitting ? (
+              <>
+                <Spinner size="sm" />
+                <T>Pairing…</T>
+              </>
+            ) : (
+              <T>Pair</T>
+            )}
           </Button>
         </StandalonePageActions>
       </form>

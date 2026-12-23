@@ -449,19 +449,23 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         padding="none"
         sheet
       >
-        {/* One size for every provider, model and search, so nothing moves under the pointer. */}
+        {/* The height sits inside the cap: on the capped box itself Base UI measures a collapsed popup
+            and places it outside a short window. */}
         <div
           className={cn(
-            "flex max-h-(--available-height) flex-col max-sm:h-[60dvh] sm:h-92 sm:max-w-[calc(100vw-1rem)]",
-            docked ? "sm:w-130" : "sm:w-90",
+            "flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col phone:max-w-none",
+            docked ? "w-130 phone:w-auto" : "w-90 phone:w-auto",
           )}
         >
-          <DockedPickerContext
-            value={{ focusSearch: () => searchInputRef.current?.focus({ preventScroll: true }) }}
-          >
-            {picker}
-          </DockedPickerContext>
-          {props.footer}
+          {/* One size for every provider, model and search, so nothing moves under the pointer. */}
+          <div className="flex h-92 min-h-0 flex-col phone:h-[max(60dvh,min(18rem,75dvh))]">
+            <DockedPickerContext
+              value={{ focusSearch: () => searchInputRef.current?.focus({ preventScroll: true }) }}
+            >
+              {picker}
+            </DockedPickerContext>
+            {props.footer}
+          </div>
         </div>
       </PopoverPopup>
     </Popover>

@@ -6,10 +6,13 @@ import { Button } from "../ui/button";
 export function WorkspaceFileDropOverlay() {
   return (
     <div
-      className="pointer-events-none absolute inset-2 z-40 flex items-center justify-center rounded-xl bg-popover"
+      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-background/60"
       data-chat-workspace-drop-overlay="true"
     >
-      <div role="status" className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div
+        role="status"
+        className="flex items-center gap-2 rounded-xl border border-border bg-popover px-4 py-2.5 text-sm font-medium text-foreground shadow-popup"
+      >
         <PaperclipIcon className="size-4" aria-hidden="true" />
         <T>Drop files to attach</T>
       </div>

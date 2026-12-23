@@ -34,6 +34,7 @@ import {
 } from "../ui/menu";
 import { ProjectActionsList } from "./ProjectActionsList";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
+import { focusSettingsItem, SETTINGS_ADD_PROPS } from "./settingsItemFocus";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 
@@ -54,7 +55,7 @@ export function ProjectActionsSettings() {
   );
   const canWriteSettings = useScopedSettingsWriteAllowed();
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
-  const { saving, persist, submit } = useProjectScriptSettings(
+  const { persist, submit } = useProjectScriptSettings(
     targets.flatMap((candidate) => {
       const environment = environments.find(
         (entry) => entry.environmentId === candidate.environmentId,
@@ -114,6 +115,17 @@ export function ProjectActionsSettings() {
     }
   };
 
+  const deleteScript = async (id: string) => {
+    const index = scripts.findIndex((script) => script.id === id);
+    const neighbor = scripts[index + 1] ?? scripts[index - 1];
+    const result = await persist(
+      (current) => current.filter((script) => script.id !== id),
+      id,
+      null,
+    );
+    if (result._tag === "Success") focusSettingsItem(neighbor?.id);
+  };
+
   return (
     <SettingsSection
       id="project-actions"
@@ -136,7 +148,7 @@ export function ProjectActionsSettings() {
                       id="import-scripts"
                       size="sm"
                       variant="ghost"
-                      disabled={saving || !canWriteSettings}
+                      disabled={!canWriteSettings}
                       type="button"
                     />
                   }
@@ -171,7 +183,8 @@ export function ProjectActionsSettings() {
             <Button
               size="sm"
               variant="outline"
-              disabled={saving || !canWriteSettings || targets.length === 0}
+              disabled={!canWriteSettings || targets.length === 0}
+              {...SETTINGS_ADD_PROPS}
               onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
             >
               <PlusIcon />
@@ -189,7 +202,7 @@ export function ProjectActionsSettings() {
         <ProjectActionsList
           scripts={scripts}
           keybindings={keybindings}
-          disabled={saving || !canWriteSettings}
+          disabled={!canWriteSettings}
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings))}
         />
       )}
@@ -206,9 +219,7 @@ export function ProjectActionsSettings() {
           request={request}
           scripts={scripts}
           onSubmit={submit}
-          onDelete={(id) =>
-            void persist((current) => current.filter((script) => script.id !== id), id, null)
-          }
+          onDelete={(id) => void deleteScript(id)}
           onClose={() => setRequest(null)}
         />
       )}

@@ -12,6 +12,8 @@ interface LeavingSettingsPageProps {
  * list has slid over. A class, because only `getSnapshotBeforeUpdate` still finds the page.
  */
 export class LeavingSettingsPage extends Component<LeavingSettingsPageProps> {
+  private copy: HTMLElement | null = null;
+
   override getSnapshotBeforeUpdate(previous: LeavingSettingsPageProps): (() => void) | null {
     const { pageRef, showsList, durationMs } = this.props;
     const page = pageRef.current;
@@ -27,6 +29,7 @@ export class LeavingSettingsPage extends Component<LeavingSettingsPageProps> {
       scrolled.forEach((top, index) => {
         if (top > 0) copies[index]!.scrollTop = top;
       });
+      this.copy = copy;
       setTimeout(() => copy.remove(), durationMs);
     };
   }
@@ -36,6 +39,8 @@ export class LeavingSettingsPage extends Component<LeavingSettingsPageProps> {
     _state: unknown,
     showCopy: (() => void) | null,
   ) {
+    // The page opened again before the list covered it, and a second one would stand beside it.
+    if (!this.props.showsList) this.copy?.remove();
     showCopy?.();
   }
 

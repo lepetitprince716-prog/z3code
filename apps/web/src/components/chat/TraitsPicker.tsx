@@ -24,7 +24,7 @@ import {
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { msg, T, useMessages, type Msg } from "gt-react";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { GaugeIcon } from "lucide-react";
 import {
   Menu,
@@ -305,6 +305,8 @@ export interface TraitsMenuContentProps {
   allowPromptInjectedEffort?: boolean;
   includePlanAgent?: boolean | undefined;
   triggerClassName?: string;
+  /** Shown at the end of the trigger. */
+  triggerSuffix?: ReactNode;
 }
 
 export type TraitsSelectionInput = TraitsMenuContentProps & TraitsPersistence;
@@ -322,6 +324,7 @@ export function useTraitsSelection({
   allowPromptInjectedEffort = true,
   includePlanAgent,
   triggerClassName: _triggerClassName,
+  triggerSuffix: _triggerSuffix,
   ...persistence
 }: TraitsSelectionInput) {
   const modelSelection =
@@ -419,7 +422,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
                 <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
                   {modelOptionLabel(descriptor.label, resolve)}
                 </div>
-                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
+                <div className="px-2 pb-1.5 text-secondary-label text-xs">
                   {modelOptionLabel(value, resolve)}
                 </div>
               </MenuGroup>
@@ -440,7 +443,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
               {modelOptionLabel(descriptor.label, resolve)}
             </div>
             {ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id ? (
-              <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
+              <div className="px-2 pb-1.5 text-secondary-label text-xs">
                 {resolve(ULTRATHINK_IN_BODY_NOTE)}
               </div>
             ) : null}
@@ -463,7 +466,7 @@ const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelec
                       {option.isDefault ? <DefaultBadge /> : null}
                     </span>
                     {option.description ? (
-                      <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">
+                      <span className="max-w-56 text-pretty text-secondary-label text-xs">
                         {option.description}
                       </span>
                     ) : null}
@@ -579,6 +582,7 @@ export const TraitsPicker = memo(function TraitsPicker({
             <span data-composer-control-label>{triggerLabel}</span>
           </>
         )}
+        {props.triggerSuffix}
       </SharedTooltipTrigger>
       <MenuPopup align="start">
         <TraitsMenuContent {...props} />

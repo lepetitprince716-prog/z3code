@@ -157,7 +157,6 @@ export function CustomSnoozeDialog() {
                       <Input
                         nativeInput
                         id={`${id}-time`}
-                        className="h-9 sm:h-8"
                         type="time"
                         required
                         value={time}

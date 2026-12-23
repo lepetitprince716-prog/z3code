@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   assetResources: [] as Array<import("@t3tools/contracts").AssetResource>,
   mintUrl: vi.fn<() => Promise<string | null>>(),
   diffWorkersReady: true,
+  serverUrl: "",
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
@@ -39,7 +40,12 @@ vi.mock(import("~/state/session"), async (original) => ({
 }));
 vi.mock(import("~/state/filesystem"), async (original) => ({
   ...(await original()),
-  useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
+  useFilesystemReadAccess: () => ({
+    canReadFiles: true,
+    isPending: false,
+    error: null,
+    disconnected: null,
+  }),
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
@@ -78,7 +84,7 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
-  useEnvironmentHttpBaseUrl: () => "http://environment.test",
+  useEnvironmentHttpBaseUrl: () => state.serverUrl,
 }));
 vi.mock(import("./CodeHighlightWorkerPoolProvider"), () => ({
   // Like the real provider, a pool that is still starting unmounts the viewer it wraps.
@@ -113,6 +119,7 @@ function setup() {
   state.assetUrlForRevision = null;
   state.assetResources = [];
   state.diffWorkersReady = true;
+  state.serverUrl = window.location.origin;
   let mints = 0;
   state.mintUrl.mockReset().mockImplementation(async () => `/assets/report.docx?mint=${++mints}`);
   state.writeFile.mockReset().mockResolvedValue(AsyncResult.success(undefined));
@@ -538,4 +545,21 @@ describe("rendered Markdown relative images", () => {
       );
     },
   );
+
+  it("shows the source of a page on a workstation at another address", async () => {
+    using _settings = setup();
+    state.serverUrl = "http://environment.test";
+    state.file = {
+      relativePath: "page.html",
+      contents: "<h1>source</h1>",
+      byteLength: 15,
+      truncated: false,
+    };
+    await using screen = await render(filePreview("page.html", null));
+    await expect.element(screen.getByRole("button", { name: "Copy contents" })).toBeVisible();
+    expect(screen.container.querySelector("iframe")).toBeNull();
+    await expect
+      .element(screen.getByRole("button", { name: /rendered page|HTML source/ }))
+      .not.toBeInTheDocument();
+  });
 });

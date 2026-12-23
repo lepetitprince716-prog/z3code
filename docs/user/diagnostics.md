@@ -6,7 +6,7 @@ Open **Settings → Maintenance** on the workstation you want to inspect. [Sessi
 
 Configure under **Settings → Maintenance** (per workstation):
 
-- **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Custom** to change when background checks pause, such as when the host is locked or a client reports low power.
+- **Policy**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Custom** to change when background checks pause, such as when the host is locked or a client reports low power.
 - **Keep awake while agents work**: Prevents the host OS from sleeping while an agent turn is running.
 - **Continue threads after restarts**: Resume supported active threads when the server starts again.
 
@@ -14,7 +14,7 @@ Configure under **Settings → Maintenance** (per workstation):
 
 Open **Settings → Maintenance → Diagnostics** and choose a workstation.
 
-The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report.
+The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. When the server's log cannot be read, the line says so, because failures may then be missing. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report. While the workstation is not connected, the page says why and offers **Reconnect**.
 
 Below it:
 

@@ -26,6 +26,7 @@ const CHUNK_LOAD_ERROR_PREFIXES = [
   "Failed to fetch dynamically imported module", // Chromium
   "error loading dynamically imported module", // Firefox
   "Importing a module script failed", // Safari
+  "Unable to preload CSS", // Vite
 ];
 
 export function isChunkLoadError(error: unknown): boolean {
@@ -35,7 +36,42 @@ export function isChunkLoadError(error: unknown): boolean {
   );
 }
 
-export const chunkLoadState = { reloadScheduled: false };
+/** Whether any chunk failed in this document. */
+export const chunkLoadState = { failed: false };
+
+async function isAppReachable(): Promise<boolean> {
+  try {
+    const response = await fetch("/", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+type ChunkRecovery = "reloading" | "unreachable" | "reloaded-before";
+
+let recovery: Promise<ChunkRecovery> | null = null;
+
+/**
+ * Reloads for a chunk that is gone, once per build. A reload that cannot reach the app would
+ * replace it with the browser's error page, so then the page stays as it is.
+ */
+export function recoverFromChunkLoadError(): Promise<ChunkRecovery> {
+  recovery ??= isAppReachable().then((reachable) => {
+    // While the document unloads, later failures belong to the same reload.
+    if (reachable && reloadOnceForChunkLoadError()) return "reloading";
+    recovery = null;
+    return reachable ? "reloaded-before" : "unreachable";
+  });
+  return recovery;
+}
+
+/** Reloads on request as soon as the app can be reached; false when it cannot. */
+export async function reloadWhenReachable(): Promise<boolean> {
+  const reachable = await isAppReachable();
+  if (reachable) window.location.reload();
+  return reachable;
+}
 
 let pendingSpeculativePreloads = 0;
 const speculativePreloadErrors = new WeakSet<object>();
@@ -82,25 +118,29 @@ export function trackRequiredChunkLoad<T>(load: () => Promise<T>): Promise<T> {
   });
 }
 
-function scheduleChunkReload(): boolean {
-  if (!reloadOnceForChunkLoadError()) return false;
-  chunkLoadState.reloadScheduled = true;
-  return true;
+/** TanStack Router reloads by itself for a route whose chunk failed, reachable or not. */
+function claimRouterReload(error: unknown) {
+  if (!isChunkLoadError(error)) return;
+  try {
+    window.sessionStorage.setItem(`tanstack_router_reload:${(error as Error).message}`, "1");
+  } catch {}
 }
 
 // Registered from the entry before main loads, so main-chunk and route-chunk failures share one decision.
 export function handleChunkLoadErrors() {
   window.addEventListener("vite:preloadError", (event) => {
     const payload = (event as Event & { payload?: unknown }).payload;
+    chunkLoadState.failed = true;
+    claimRouterReload(payload);
     if (pendingSpeculativePreloads > 0 && typeof payload === "object" && payload !== null) {
       // Wait for the microtask checkpoint so the rejecting import's catch handler
       // can tag `payload` before deciding whether this error came from a hover preload.
       setTimeout(() => {
         if (speculativePreloadErrors.has(payload) && !requiredChunkLoadErrors.has(payload)) return;
-        scheduleChunkReload();
+        void recoverFromChunkLoadError();
       }, 0);
       return;
     }
-    if (scheduleChunkReload()) event.preventDefault();
+    void recoverFromChunkLoadError();
   });
 }

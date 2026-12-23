@@ -1,4 +1,5 @@
 import type { ComposerHandleRef } from "../../composerHandleContext";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 
@@ -8,7 +9,10 @@ export function useComposerFocus(composerRef: ComposerHandleRef) {
   const focusComposer = useStableCallback(() => {
     composerRef.current?.focusAtEnd();
   });
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const scheduleComposerFocus = useStableCallback(() => {
+    // On a touch device this would open the on-screen keyboard over the control just changed.
+    if (isCoarsePointer) return;
     window.requestAnimationFrame(() => {
       // The model picker stays open through its own changes, so it keeps focus.
       if (!isModelPickerOpen()) focusComposer();

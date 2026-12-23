@@ -19,7 +19,7 @@ const { search } = vi.hoisted(() => ({
     isCheckingAccess: false,
     hasQuery: true,
     isPending: false,
-    error: null,
+    error: null as string | null,
     invalidRegex: false,
     truncated: false,
     matches: [
@@ -89,5 +89,24 @@ it("counts every match of a file, not only the rendered ones", async () => {
     await expect.element(page.getByText("150", { exact: true })).toBeVisible();
   } finally {
     search.matches = matches;
+  }
+});
+
+it("says once why the search failed, in place of the results", async () => {
+  const matches = search.matches;
+  search.matches = [];
+  search.error = "Reconnecting…";
+  try {
+    await using _screen = await render(<ProjectContentSearchDialog onOpenChange={vi.fn()} />);
+    await page.getByRole("combobox").fill("計画");
+    await expect.element(page.getByText("Reconnecting…")).toBeVisible();
+    expect(page.getByText("Reconnecting…").elements()).toHaveLength(1);
+    await expect.element(page.getByText("No results found.")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText("Type to search across your project."))
+      .not.toBeInTheDocument();
+  } finally {
+    search.matches = matches;
+    search.error = null;
   }
 });

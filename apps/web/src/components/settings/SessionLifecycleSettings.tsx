@@ -13,6 +13,7 @@ import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import { useQuietThreadShell } from "../../state/entities";
+import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -26,16 +27,9 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import {
-  NumberField,
-  NumberFieldDecrement,
-  NumberFieldGroup,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from "../ui/number-field";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
-import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { SettingsNumberField } from "./SettingsNumberField";
 import { SettingsRow } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
@@ -44,54 +38,6 @@ import {
   useScopedSettingsWriteAllowed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
-
-function SessionLimit({
-  label,
-  unit,
-  value,
-  max,
-  disabled,
-  commit,
-}: {
-  readonly label: string;
-  readonly unit?: string;
-  readonly value: number;
-  readonly max: number;
-  readonly disabled: boolean;
-  readonly commit: (value: number) => void;
-}) {
-  const gt = useGT();
-  return (
-    <NumberField
-      key={value}
-      defaultValue={value}
-      min={1}
-      max={max}
-      size="sm"
-      className="w-auto"
-      disabled={disabled}
-      onValueCommitted={(next) => {
-        if (next !== null && next !== value) commit(Math.round(next));
-      }}
-    >
-      <NumberFieldGroup>
-        <NumberFieldDecrement aria-label={gt`Decrease ${{ label }}`} />
-        <NumberFieldInput
-          aria-label={label}
-          size={5}
-          className="w-auto grow-0 text-right"
-          onKeyDown={commitNumberFieldOnEnter}
-        />
-        {unit ? (
-          <span aria-hidden="true" className="self-center pe-2 text-xs text-muted-foreground">
-            {unit}
-          </span>
-        ) : null}
-        <NumberFieldIncrement aria-label={gt`Increase ${{ label }}`} />
-      </NumberFieldGroup>
-    </NumberField>
-  );
-}
 
 function SessionTitle({
   environmentId,
@@ -116,11 +62,9 @@ function FreeMemoryButton({
   const gt = useGT();
   const [plan, setPlan] = useState<FreeMemoryPlan | null>(null);
   const [busy, setBusy] = useState(false);
-  const allowed = useAtomValue(serverEnvironment.freeMemory.permissionAtom(environmentId));
   const preview = useAtomCommand(serverEnvironment.previewFreeMemory);
   const release = useAtomCommand(serverEnvironment.freeMemory);
   const providers = useEnvironmentProviders().get(environmentId);
-  if (!allowed) return null;
 
   const providerName = ({
     driver,
@@ -131,6 +75,7 @@ function FreeMemoryButton({
     );
 
   const showPlan = async () => {
+    if (busy) return;
     setBusy(true);
     const result = await preview({ environmentId, input: {} });
     setBusy(false);
@@ -156,7 +101,8 @@ function FreeMemoryButton({
       <Button
         size="sm"
         variant="outline"
-        disabled={busy}
+        // Not `disabled`: that drops the focus the dialog returns here when it closes.
+        aria-disabled={busy || undefined}
         aria-label={gt`Free memory on ${{ label }}`}
         onClick={() => void showPlan()}
       >
@@ -224,10 +170,45 @@ function FreeMemoryButton({
   );
 }
 
+const freeMemoryPermissionsAtom = environmentAtomList(
+  "web-free-memory-permissions",
+  serverEnvironment.freeMemory.permissionAtom,
+);
+
+/** Waits for a workstation to come back, and is left out where this connection may not use it. */
+function FreeMemoryRow() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const { connectedEnvironments, targets } = useSettingsScope();
+  const targetIds = targets.map(({ environmentId }) => environmentId);
+  const permissions = useAtomValue(freeMemoryPermissionsAtom(environmentIdsKey(targetIds)));
+  const isOffline = connectedEnvironments.length === 0;
+  const usable = isOffline ? targets : targets.filter((_, index) => permissions[index]);
+  if (usable.length === 0) return null;
+  return (
+    <SettingsRow
+      serverScoped={isOffline}
+      {...setting("free-memory-now")}
+      description={gt`Stops agents idle for 30 minutes and leftover processes. You see the list first.`}
+      control={
+        <div className="flex flex-wrap justify-end gap-2">
+          {usable.map(({ environmentId, label }) => (
+            <FreeMemoryButton
+              key={environmentId}
+              environmentId={environmentId}
+              label={label}
+              showWorkstation={targets.length > 1}
+            />
+          ))}
+        </div>
+      }
+    />
+  );
+}
+
 export function SessionLifecycleSettings() {
   const gt = useGT();
   const setting = useSearchableSetting();
-  const { targets } = useSettingsScope();
   const { hibernateAfterIdleMinutes, hibernateUnderMemoryPressure, warmSessionLimit } =
     useScopedSettings((settings) => settings.sessionLifecycle);
   const update = useUpdateScopedSettings();
@@ -240,13 +221,14 @@ export function SessionLifecycleSettings() {
         {...setting("session-hibernate")}
         description={gt`Stops an idle agent and the servers it started. Pinned threads and threads waiting for you are left alone.`}
         control={
-          <SessionLimit
+          <SettingsNumberField
             label={gt`Idle minutes`}
             unit={gt({ context: "unit after a number of minutes" })`min`}
             value={hibernateAfterIdleMinutes}
+            min={1}
             max={43200}
             disabled={!writable}
-            commit={(value) => update({ sessionLifecycle: { hibernateAfterIdleMinutes: value } })}
+            onCommit={(value) => update({ sessionLifecycle: { hibernateAfterIdleMinutes: value } })}
           />
         }
       />
@@ -256,14 +238,15 @@ export function SessionLifecycleSettings() {
         {...setting("warm-session-limit")}
         description={gt`Above the limit, agents idle for 30 minutes stop, longest idle first. Agents with servers or background work keep running.`}
         control={
-          <div className="flex items-center gap-2">
+          <div className="flex w-40 items-center justify-end gap-2 sm:w-48">
             {warmSessionLimit !== null ? (
-              <SessionLimit
+              <SettingsNumberField
                 label={gt`Idle agents`}
                 value={warmSessionLimit}
+                min={1}
                 max={64}
                 disabled={!writable}
-                commit={(value) => update({ sessionLifecycle: { warmSessionLimit: value } })}
+                onCommit={(value) => update({ sessionLifecycle: { warmSessionLimit: value } })}
               />
             ) : null}
             <Switch
@@ -297,22 +280,7 @@ export function SessionLifecycleSettings() {
           />
         }
       />
-      <SettingsRow
-        {...setting("free-memory-now")}
-        description={gt`Stops agents idle for 30 minutes and leftover processes. You see the list first.`}
-        control={
-          <div className="flex flex-wrap justify-end gap-2">
-            {targets.map(({ environmentId, label }) => (
-              <FreeMemoryButton
-                key={environmentId}
-                environmentId={environmentId}
-                label={label}
-                showWorkstation={targets.length > 1}
-              />
-            ))}
-          </div>
-        }
-      />
+      <FreeMemoryRow />
     </>
   );
 }

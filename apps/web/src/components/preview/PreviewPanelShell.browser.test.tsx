@@ -131,3 +131,34 @@ describe("PreviewPanelShell resize", () => {
     }
   });
 });
+
+describe("PreviewPanelShell width", () => {
+  it("follows the arrow keys and stops at its limits", async () => {
+    using _width = stubGlobal("innerWidth", 1400);
+    localStorage.removeItem("t3code:preview-panel-width");
+    await using screen = await render(
+      <div style={{ display: "flex", width: 1000 }}>
+        <PreviewPanelShell mode="inline">content</PreviewPanelShell>
+      </div>,
+    );
+    const edge = screen.getByRole("separator", { name: "Panel width" });
+    const panel = screen.container.querySelector<HTMLElement>("[data-preview-panel-mode]")!;
+    const width = () => Number(edge.element().getAttribute("aria-valuenow"));
+    const start = width();
+    await act(() => edge.element().focus());
+
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(width()).toBe(start + 16);
+    expect(panel.offsetWidth).toBe(start + 16);
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(width()).toBe(start - 16);
+
+    await userEvent.keyboard("{Home}");
+    expect(edge.element()).toHaveAttribute("aria-valuenow", edge.element().ariaValueMin!);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(edge.element()).toHaveAttribute("aria-valuenow", edge.element().ariaValueMin!);
+    await userEvent.keyboard("{End}");
+    expect(edge.element()).toHaveAttribute("aria-valuenow", edge.element().ariaValueMax!);
+    localStorage.removeItem("t3code:preview-panel-width");
+  });
+});

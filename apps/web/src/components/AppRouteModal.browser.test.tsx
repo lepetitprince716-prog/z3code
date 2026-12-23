@@ -13,7 +13,7 @@ function CommitOnBlurField({ onCommit }: { onCommit: (next: string) => void }) {
 }
 
 describe("AppRouteModal", () => {
-  it("commits a focused field when Esc closes it", async () => {
+  it("gives a changed field back on the first Esc and closes on the second", async () => {
     const onCommit = vi.fn();
     await using _screen = await render(
       <AppRouteModal label="Settings">
@@ -21,11 +21,31 @@ describe("AppRouteModal", () => {
       </AppRouteModal>,
       { router: "/settings/general" },
     );
+    const settings = page.getByRole("dialog", { name: "Settings" });
+
+    await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("textbox", { name: "Instructions" })).toHaveValue("");
+    await expect.element(settings).toHaveAttribute("data-open");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("lets a focused field save itself when Esc closes the window around it", async () => {
+    const onBlur = vi.fn();
+    await using _screen = await render(
+      <AppRouteModal label="Settings">
+        <input aria-label="Instructions" onBlur={onBlur} />
+      </AppRouteModal>,
+      { router: "/settings/general" },
+    );
 
     await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
     await userEvent.keyboard("{Escape}");
 
-    expect(onCommit).toHaveBeenCalledWith("Keep titles short");
+    expect(onBlur).toHaveBeenCalledOnce();
   });
 
   // regression: #42075. Navigation: Back (mod+[) leaves the Settings route without closing the dialog.

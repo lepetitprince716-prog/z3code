@@ -1,5 +1,9 @@
 import { showBootError, startFailedRecently } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  recoverFromChunkLoadError,
+} from "./lib/chunkReloadGuard";
 import { downloadRouteScripts, opensOnConversationRoute } from "./lib/routeScripts";
 
 handleChunkLoadErrors();
@@ -25,6 +29,7 @@ export const boot = import("./main")
   })
   .then(({ startup }) => startup)
   .then(downloadRouteScripts)
-  .catch((error: unknown) => {
-    if (!chunkLoadState.reloadScheduled) showBootError(error);
+  .catch(async (error: unknown) => {
+    if (chunkLoadState.failed && (await recoverFromChunkLoadError()) === "reloading") return;
+    showBootError(error);
   });

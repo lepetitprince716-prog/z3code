@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  chunkLoadState,
-  handleChunkLoadErrors,
-  isChunkLoadError,
-  preloadChunk,
-  reloadOnceForChunkLoadError,
-  trackRequiredChunkLoad,
-} from "./chunkReloadGuard";
+import { isChunkLoadError, reloadOnceForChunkLoadError } from "./chunkReloadGuard";
 
 function createStorageStub(): Storage {
   const store = new Map<string, string>();
@@ -50,7 +43,15 @@ describe("isChunkLoadError", () => {
 });
 
 describe("preloadChunk and trackRequiredChunkLoad", () => {
-  function stubWindowWithGuard() {
+  // The guard remembers a reload for the rest of the document, so each test gets its own.
+  async function stubWindowWithGuard() {
+    vi.resetModules();
+    const {
+      handleChunkLoadErrors,
+      preloadChunk,
+      recoverFromChunkLoadError,
+      trackRequiredChunkLoad,
+    } = await import("./chunkReloadGuard");
     const storage = createStorageStub();
     const reload = vi.fn();
     const page = Object.assign(new EventTarget(), {
@@ -58,9 +59,18 @@ describe("preloadChunk and trackRequiredChunkLoad", () => {
       location: { reload },
     });
     vi.stubGlobal("window", page);
-    chunkLoadState.reloadScheduled = false;
+    const fetchApp = vi.fn(async () => new Response()).mockName("fetch");
+    vi.stubGlobal("fetch", fetchApp);
     handleChunkLoadErrors();
-    return { page, reload };
+    return {
+      page,
+      reload,
+      storage,
+      fetchApp,
+      preloadChunk,
+      recoverFromChunkLoadError,
+      trackRequiredChunkLoad,
+    };
   }
 
   function dispatchPreloadError(page: EventTarget, payload: Error) {
@@ -71,36 +81,34 @@ describe("preloadChunk and trackRequiredChunkLoad", () => {
 
   it("suppresses vite:preloadError reload only for a failing speculative hover preload", async () => {
     vi.useFakeTimers();
-    const { page, reload } = stubWindowWithGuard();
+    const { page, reload, preloadChunk } = await stubWindowWithGuard();
     try {
       const deferred = Promise.withResolvers<void>();
       preloadChunk(() => deferred.promise);
 
       const error = new TypeError("Failed to fetch dynamically imported module: hover.js");
-      const preloadEvent = dispatchPreloadError(page, error);
+      dispatchPreloadError(page, error);
       deferred.reject(error);
       await vi.runAllTimersAsync();
 
       expect(reload).not.toHaveBeenCalled();
-      expect(preloadEvent.defaultPrevented).toBe(false);
 
       // Once the speculative preload finishes, a real chunk failure still reloads once.
-      const realEvent = dispatchPreloadError(
+      dispatchPreloadError(
         page,
         new TypeError("Failed to fetch dynamically imported module: real.js"),
       );
+      await vi.runAllTimersAsync();
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(realEvent.defaultPrevented).toBe(true);
     } finally {
       vi.useRealTimers();
-      chunkLoadState.reloadScheduled = false;
       vi.unstubAllGlobals();
     }
   });
 
   it("still reloads for an unrelated untracked import failing while a speculative preload is pending", async () => {
     vi.useFakeTimers();
-    const { page, reload } = stubWindowWithGuard();
+    const { page, reload, preloadChunk } = await stubWindowWithGuard();
     try {
       const speculative = Promise.withResolvers<void>();
       preloadChunk(() => speculative.promise);
@@ -114,14 +122,13 @@ describe("preloadChunk and trackRequiredChunkLoad", () => {
       await vi.runAllTimersAsync();
     } finally {
       vi.useRealTimers();
-      chunkLoadState.reloadScheduled = false;
       vi.unstubAllGlobals();
     }
   });
 
   it("still reloads when a required load rejects with the same error as a speculative preload", async () => {
     vi.useFakeTimers();
-    const { page, reload } = stubWindowWithGuard();
+    const { page, reload, preloadChunk, trackRequiredChunkLoad } = await stubWindowWithGuard();
     try {
       const shared = Promise.withResolvers<void>();
       preloadChunk(() => shared.promise);
@@ -136,7 +143,29 @@ describe("preloadChunk and trackRequiredChunkLoad", () => {
       expect(reload).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
-      chunkLoadState.reloadScheduled = false;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the page while the app cannot be reached and reloads once it can", async () => {
+    const { page, reload, storage, fetchApp, recoverFromChunkLoadError } =
+      await stubWindowWithGuard();
+    try {
+      fetchApp.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const message = "Failed to fetch dynamically imported module: usage.js";
+      dispatchPreloadError(page, new TypeError(message));
+      expect(await recoverFromChunkLoadError()).toBe("unreachable");
+      expect(reload).not.toHaveBeenCalled();
+      // The router would reload by itself for the same failure unless it believes it did.
+      expect(storage.getItem(`tanstack_router_reload:${message}`)).toBe("1");
+
+      fetchApp.mockResolvedValueOnce(new Response(null, { status: 502 }));
+      expect(await recoverFromChunkLoadError()).toBe("unreachable");
+      expect(reload).not.toHaveBeenCalled();
+
+      expect(await recoverFromChunkLoadError()).toBe("reloading");
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
       vi.unstubAllGlobals();
     }
   });

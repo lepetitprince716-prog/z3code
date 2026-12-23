@@ -27,7 +27,7 @@ function RailButton({
       type="button"
       aria-label={label}
       className={cn(
-        "flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:text-foreground max-sm:size-11",
+        "flex size-9 pointer-coarse:size-10 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-disabled:cursor-not-allowed data-disabled:opacity-40 data-disabled:hover:bg-transparent data-disabled:hover:text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground max-sm:size-11",
         className,
       )}
     >

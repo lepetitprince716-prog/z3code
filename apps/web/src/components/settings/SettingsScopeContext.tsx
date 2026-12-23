@@ -99,7 +99,7 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   );
   const targets = resolveScopedSettingsTargets(
     scope,
-    applyPendingScopedWrites(selected.connectedEnvironments, pendingWrites),
+    applyPendingScopedWrites(selected.settingsEnvironments, pendingWrites),
     projectFiles,
   );
   const target =
@@ -114,6 +114,7 @@ const SettingsScopeContext = createContext<
       singleEnvironment: boolean;
       deviceOnly: boolean;
       search: SettingsScopeSearch;
+      sharedSearch: SettingsScopeSearch;
       selectScope: (next: SettingsScopeSearch) => void;
     })
   | null
@@ -121,6 +122,7 @@ const SettingsScopeContext = createContext<
 
 export function SettingsScopeProvider({
   search,
+  sharedSearch = search,
   onChange,
   children,
   singleEnvironment = false,
@@ -130,12 +132,20 @@ export function SettingsScopeProvider({
   /** The page hides the scope picker, so its client settings save for this device. */
   deviceOnly?: boolean;
   search: SettingsScopeSearch;
+  /** The selection of the other pages, when this one shows a project of its own. */
+  sharedSearch?: SettingsScopeSearch;
   onChange: (next: SettingsScopeSearch) => void;
   children: ReactNode;
 }) {
   const resolved = useResolvedSettingsScope(search, singleEnvironment);
-  const value = { ...resolved, singleEnvironment, deviceOnly, selectScope: onChange };
+  const value = { ...resolved, singleEnvironment, deviceOnly, sharedSearch, selectScope: onChange };
   return <SettingsScopeContext value={value}>{children}</SettingsScopeContext>;
+}
+
+/** The workstation while there is just one, so that nothing needs choosing or telling apart. */
+export function useOnlyWorkstation() {
+  const { environments } = useEnvironments();
+  return environments.length === 1 ? environments[0]! : null;
 }
 
 export function useOptionalSettingsScope() {

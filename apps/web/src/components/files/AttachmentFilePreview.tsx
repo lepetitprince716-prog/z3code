@@ -41,7 +41,7 @@ import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
-import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
+import { BrowserDocumentFrame, isFrameableDocument } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import {
   FILE_SURFACE_SUBHEADER_CLASS,
@@ -104,16 +104,6 @@ export function AttachmentFilePreview(props: {
   const isLocalFile = !!props.file || isClientHost;
   const kind = filePreviewKind(props);
   const delimiter = filePreviewDelimiter(props);
-  const renderedMode =
-    kind === "mermaid"
-      ? "mermaid"
-      : kind === "markdown"
-        ? "markdown"
-        : kind === "html"
-          ? "html"
-          : delimiter
-            ? "table"
-            : null;
   const attachmentId =
     props.asset && "attachmentId" in props.asset ? props.asset.attachmentId : undefined;
   const gt = useGT();
@@ -175,7 +165,6 @@ export function AttachmentFilePreview(props: {
   const [localUrl, setLocalUrl] = useState<{ file: Blob; url: string } | null>(null);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [renderedPreferred, setRendered] = useState(true);
-  const rendered = renderedPreferred;
   const [revision, setRevision] = useState(0);
   const [content, setContent] = useState<{ text: string; truncated: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +220,19 @@ export function AttachmentFilePreview(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must reauthorize the remote file.
   }, [props.file, refresh, revision]);
   const url = props.file ? (localUrl?.file === props.file ? localUrl.url : null) : remoteUrl;
+  const renderedMode =
+    kind === "mermaid"
+      ? "mermaid"
+      : kind === "markdown"
+        ? "markdown"
+        : kind === "html"
+          ? url !== null && !isFrameableDocument(url)
+            ? null
+            : "html"
+          : delimiter
+            ? "table"
+            : null;
+  const rendered = renderedPreferred && !(kind === "html" && renderedMode === null);
   const streamsText =
     kind === "text" &&
     (props.sizeBytes > FILE_TEXT_PREVIEW_MAX_BYTES ||

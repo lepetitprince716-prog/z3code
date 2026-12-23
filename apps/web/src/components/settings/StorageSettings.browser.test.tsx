@@ -58,6 +58,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment: environments.length === 1 ? environments[0]! : null,
       environments,
       connectedEnvironments: environments,
+      settingsEnvironments: environments,
       targets: state.targets,
       target: null,
     };
@@ -139,19 +140,53 @@ const withSavedAge = (days: number) => {
   };
 };
 
-it("saves a newly enabled retention rule only once its age is committed", async () => {
+it("turns a cleanup rule on only once its age is confirmed", async () => {
+  setup();
+  await using screen = await render(
+    <>
+      {panel()}
+      <button type="button">Elsewhere</button>
+    </>,
+  );
+  await userEvent.click(ruleSwitch(screen));
+  await expect.element(daysInput(screen)).toHaveFocus();
+  await expect.element(ruleSwitch(screen)).not.toBeChecked();
+
+  await userEvent.fill(daysInput(screen), "30");
+  await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+  await expect.element(daysInput(screen)).toHaveValue("30");
+  await expect.element(ruleSwitch(screen)).not.toBeChecked();
+  expect(state.update).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  expect(saves()).toEqual([{ logsAfterDays: 30 }]);
+  await expect.element(ruleSwitch(screen)).toHaveFocus();
+});
+
+it("offers nothing to turn on until the age is a number", async () => {
   setup();
   await using screen = await render(panel());
   await userEvent.click(ruleSwitch(screen));
+  for (const age of ["", "+"]) {
+    await userEvent.fill(daysInput(screen), age);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+  }
   expect(state.update).not.toHaveBeenCalled();
-  await expect.element(ruleSwitch(screen)).toBeChecked();
-  await expect.element(daysInput(screen)).toHaveFocus();
+});
 
+it.each([
+  ["Escape", () => userEvent.keyboard("{Escape}")],
+  ["a second click", (screen: Screen) => userEvent.click(ruleSwitch(screen))],
+])("drops an age that was never confirmed on %s", async (_how, leave) => {
+  setup();
+  await using screen = await render(panel());
+  await userEvent.click(ruleSwitch(screen));
   await userEvent.fill(daysInput(screen), "30");
-  await userEvent.keyboard("{Enter}");
-  expect(saves()).toEqual([{ logsAfterDays: 30 }]);
-  await expect.element(daysInput(screen)).toHaveFocus();
-  await expect.element(ruleSwitch(screen)).toBeChecked();
+  await leave(screen);
+  await expect.element(daysInput(screen)).not.toBeInTheDocument();
+  await expect.element(ruleSwitch(screen)).toHaveFocus();
+  expect(state.update).not.toHaveBeenCalled();
 });
 
 it("discards an unsaved edit to a saved retention age on Escape without closing Settings", async () => {
@@ -212,7 +247,7 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
   expect(state.update).not.toHaveBeenCalled();
 });
 
-it("saves a stepped first age only once it is committed", async () => {
+it("saves a stepped first age only once it is confirmed", async () => {
   setup();
   await using screen = await render(panel());
   await userEvent.click(ruleSwitch(screen));

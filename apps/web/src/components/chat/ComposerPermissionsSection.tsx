@@ -24,7 +24,7 @@ export function ComposerPermissionsSection(props: {
   // Mounted only while a picker is open, so this asks the server again each time one opens.
   useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
   return (
-    <MenuGroup data-composer-permissions className="sm:w-80">
+    <MenuGroup data-composer-permissions className="w-80 phone:w-auto">
       <MenuGroupLabel>
         <T>Permissions</T>
       </MenuGroupLabel>

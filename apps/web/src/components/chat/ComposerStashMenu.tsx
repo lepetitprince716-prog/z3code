@@ -12,30 +12,11 @@ import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { type PromptStashEntry } from "../../promptStashStore";
 import { Button } from "../ui/button";
+import { suppressHeldKey } from "./suppressHeldKey";
 
 const SNIPPET_MAX_CHARS = 90;
 const COMPOSER_TEXTBOX_SELECTOR = 'textarea, [role="textbox"]';
 const snippetGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-// A stash action can close the menu before the held key stops repeating.
-function suppressHeldKey(key: "Backspace" | "Enter", composerForm: HTMLFormElement | null) {
-  const heldKey = new AbortController();
-  const capture = { capture: true, signal: heldKey.signal };
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key !== key) return;
-    // A fresh press also clears the listener if the browser missed the keyup.
-    if (event.type === "keyup" || !event.repeat) {
-      heldKey.abort();
-      return;
-    }
-    if (!(event.target instanceof Node && composerForm?.contains(event.target))) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  window.addEventListener("keydown", onKey, capture);
-  window.addEventListener("keyup", onKey, capture);
-  window.addEventListener("blur", () => heldKey.abort(), { signal: heldKey.signal });
-}
 
 function missingImageCount(entry: PromptStashEntry): number {
   return entry.droppedImageNames.length + (entry.unreadableImageNames?.length ?? 0);

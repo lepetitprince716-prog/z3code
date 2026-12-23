@@ -39,6 +39,7 @@ import {
 } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { ensureLocalApi } from "../../localApi";
+import { resolveProviderLoginCommand } from "../../onboarding/providerReadiness.logic";
 import { resolveAppModelSelectionState } from "../../modelSelection";
 import { type EnvironmentPresentation } from "../../state/environments";
 import {
@@ -64,6 +65,7 @@ import { CompactIdleThreadsRow } from "./SettingsPanels";
 import { buildProviderInstanceUpdatePatch } from "./SettingsPanels.logic";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
+import { focusSettingsItem } from "./settingsItemFocus";
 import { SettingsFoldedText } from "./SettingsFold";
 import { useLeaveSettingsDetail } from "./SettingsPageHeader";
 import {
@@ -85,11 +87,12 @@ function providerInstanceName(instance: ProviderInstanceConfig): string {
 
 async function confirmProviderInstanceRemoval(
   question: string,
+  confirmLabel: string,
   consequence = "",
 ): Promise<boolean> {
   const message = `${question}\n${resolveNow(msg("Its saved settings, including any custom binary path, will be removed."))}${consequence}`;
   const confirmed = await settlePromise(() =>
-    ensureLocalApi().dialogs.confirm(message, { variant: "destructive" }),
+    ensureLocalApi().dialogs.confirm(message, { variant: "destructive", confirmLabel }),
   );
   return confirmed._tag === "Success" && confirmed.value;
 }
@@ -239,6 +242,10 @@ export function EnvironmentProviderSettings({
   const supportsProjectProviderOverrides = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.projectProviderInstanceOverrides === true,
+  );
+  const platform = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.platform,
   );
   const refreshServerProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -444,6 +451,7 @@ export function EnvironmentProviderSettings({
     async (instanceId: ProviderInstanceId, instance: ProviderInstanceConfig) => {
       const confirmed = await confirmProviderInstanceRemoval(
         gt`Remove the ${{ provider: providerInstanceName(instance) }} provider instance?`,
+        gt({ context: "verb, removes a provider" })`Remove`,
       );
       if (!confirmed) return;
       const updateResult = await persistProviderInstance({
@@ -463,6 +471,9 @@ export function EnvironmentProviderSettings({
         return;
       }
       leaveInstance();
+      const index = rows.findIndex((row) => row.instanceId === instanceId);
+      const neighbor = rows[index + 1] ?? rows[index - 1];
+      if (neighbor) focusSettingsItem(neighbor.instanceId);
     },
   );
 
@@ -474,6 +485,7 @@ export function EnvironmentProviderSettings({
       !resolveProviderInstanceEnabled({ driver: driverKind });
     const confirmed = await confirmProviderInstanceRemoval(
       gt`Reset the ${{ provider: providerInstanceName(instance) }} provider to its defaults?`,
+      gt({ context: "verb, resets a provider to its defaults" })`Reset`,
       turnsOff ? ` ${gt`It will also be turned off.`}` : "",
     );
     if (!confirmed) return;
@@ -541,10 +553,20 @@ export function EnvironmentProviderSettings({
     />
   );
 
+  const readOnlyNotice = (
+    <p className="px-3 py-2 text-xs text-muted-foreground">
+      {gt`You can look at the providers on ${{ environment: environmentLabel }} but not change them.`}
+    </p>
+  );
   const representativeProjectId = projectIds[0];
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
       representativeProjectId !== undefined && supportsProjectProviderOverrides;
+    const liveProvider = serverProviders.find((entry) => entry.instanceId === row.instanceId);
+    const signInCommand =
+      mode === "editor" && liveProvider && platform
+        ? resolveProviderLoginCommand(liveProvider, settings, platform.os)
+        : null;
     return (
       <ProviderInstanceRow
         key={row.instanceId}
@@ -557,7 +579,7 @@ export function EnvironmentProviderSettings({
         mode={mode}
         readOnly={readOnly}
         canWriteSettings={canWriteSettings}
-        liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
+        liveProvider={liveProvider}
         showProjectOverride={showProjectOverride}
         projectOverrideValue={
           showProjectOverride
@@ -579,6 +601,8 @@ export function EnvironmentProviderSettings({
         favorites={favorites}
         actions={actions}
         headerActions={refreshButton}
+        readOnlyNotice={readOnlyNotice}
+        signInCommand={signInCommand}
       />
     );
   };
@@ -617,11 +641,7 @@ export function EnvironmentProviderSettings({
       }
     >
       <SettingsSection {...searchableSetting("providers")} hideTitle>
-        {readOnly ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">
-            {gt`You can look at the providers on ${{ environment: environmentLabel }} but not change them.`}
-          </p>
-        ) : null}
+        {readOnly ? readOnlyNotice : null}
         {rows.map((row) => renderProviderInstance(row, "list"))}
       </SettingsSection>
 
@@ -695,6 +715,8 @@ function ProviderInstanceRow({
   favorites,
   actions,
   headerActions,
+  readOnlyNotice,
+  signInCommand,
 }: {
   readonly environmentId: EnvironmentId;
   readonly instanceId: ProviderInstanceId;
@@ -715,6 +737,8 @@ function ProviderInstanceRow({
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
   readonly headerActions: ReactNode;
+  readonly readOnlyNotice: ReactNode;
+  readonly signInCommand: string | null;
 }) {
   const allProjects = useProjects();
   const acpProjects =
@@ -750,13 +774,8 @@ function ProviderInstanceRow({
       onOpen={mode === "list" ? () => actions.openInstance(instanceId) : undefined}
       readOnly={readOnly}
       canWriteSettings={canWriteSettings}
-      signInCommand={
-        driver === "claudeAgent"
-          ? "claude auth login"
-          : driver === "codex"
-            ? "codex login"
-            : undefined
-      }
+      readOnlyNotice={readOnlyNotice}
+      signInCommand={signInCommand}
       onBack={actions.leaveInstance}
       onUpdate={(next) => actions.updateInstance(instanceId, instance, next)}
       onDelete={

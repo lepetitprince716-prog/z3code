@@ -2,16 +2,9 @@ import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 
+import { isProviderUnusable } from "../../providerInstances";
 import { InlineButton } from "../ui/button";
 import { useProviderUnavailableText } from "./ProviderUnavailableNotice";
-
-/** Checked, and known to fail: a message sent to it would not get an answer. */
-export function isProviderUnusable(provider: ServerProvider): boolean {
-  if (provider.awaitingFirstCheck || provider.status === "disabled") return false;
-  return (
-    !provider.installed || provider.auth.status === "unauthenticated" || provider.status === "error"
-  );
-}
 
 /**
  * The provider a new thread would have used but cannot. A provider the user chose as default counts
@@ -20,10 +13,17 @@ export function isProviderUnusable(provider: ServerProvider): boolean {
  */
 export function unavailableDefaultProvider(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
+  /** What the thread points at, such as the model used last. */
+  readonly requestedInstanceId?: ServerProvider["instanceId"] | null | undefined;
   readonly defaultSelection: ModelSelection | null;
   readonly usedInstanceId: ServerProvider["instanceId"] | null;
 }): ServerProvider | null {
   if (input.usedInstanceId === null) return null;
+  const requested = input.providers.find(
+    (entry) =>
+      entry.instanceId === input.requestedInstanceId && entry.instanceId !== input.usedInstanceId,
+  );
+  if (requested && isProviderUnusable(requested)) return requested;
   const chosen = input.defaultSelection?.instanceId;
   const provider =
     chosen === undefined

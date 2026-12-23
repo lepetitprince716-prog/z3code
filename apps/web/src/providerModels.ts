@@ -4,10 +4,12 @@ import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   type ModelCapabilities,
+  type ModelSelection,
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { createModelCapabilities, resolveSelectableModel } from "@t3tools/shared/model";
 
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
@@ -64,6 +66,42 @@ export function getProviderSnapshot(
 ): ServerProvider | undefined {
   const defaultInstanceId = defaultInstanceIdForDriver(provider);
   return providers.find((candidate) => candidate.instanceId === defaultInstanceId);
+}
+
+/**
+ * The providers a thread in this folder sees. A folder's own model list is read only when its picker
+ * opens or a session runs there, so until then a selected model that the machine's list lacks comes
+ * from the folder it was last read in. The others stay out: a model can be one project's own.
+ */
+export function resolveProvidersForThread(
+  providers: ReadonlyArray<ServerProvider>,
+  cwd: string | null,
+  selections: ReadonlyArray<ModelSelection | null | undefined>,
+): ReadonlyArray<ServerProvider> {
+  const folderProviders = resolveProvidersForCwd(providers, cwd);
+  const resolved = folderProviders.map((provider) => {
+    const catalogs = provider.workspaceSnapshots?.filter((snapshot) => snapshot.models) ?? [];
+    if (catalogs.some((snapshot) => snapshot.cwd === cwd)) return provider;
+    const missing = new Set<ServerProviderModel>();
+    for (const selection of selections) {
+      if (
+        selection?.instanceId !== provider.instanceId ||
+        resolveSelectableModel(provider.driver, selection.model, provider.models) !== null
+      ) {
+        continue;
+      }
+      const model = catalogs
+        .flatMap((snapshot) => snapshot.models ?? [])
+        .findLast((candidate) => candidate.slug === selection.model);
+      if (model) missing.add(model);
+    }
+    return missing.size === 0
+      ? provider
+      : { ...provider, models: [...provider.models, ...missing] };
+  });
+  return resolved.every((provider, index) => provider === folderProviders[index])
+    ? folderProviders
+    : resolved;
 }
 
 export function resolveSelectableProvider(

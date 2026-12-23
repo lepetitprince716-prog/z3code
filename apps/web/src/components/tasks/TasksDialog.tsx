@@ -27,6 +27,7 @@ import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useProjects } from "../../state/entities";
+import { useEnvironment } from "../../state/environments";
 import { useEnvironmentQuery, useEnvironmentQueryData } from "../../state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -40,6 +41,7 @@ import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { Skeleton } from "../ui/skeleton";
 import { toastManager } from "../ui/toast";
+import { ReconnectButton, WorkstationAwayReason } from "../WorkstationReconnect";
 
 interface TasksTarget {
   readonly environmentId: EnvironmentId;
@@ -104,14 +106,21 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
   const project = useProjects().find(
     (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
   );
+  const environment = useEnvironment(environmentId);
   // The refresh button reads past the server's cache; reopening the panel uses it.
   const [bypassCache, setBypassCache] = useState(false);
-  const boardAtom = serverEnvironment.tasksBoard({
+  const cachedAtom = serverEnvironment.tasksBoard({ environmentId, input: { projectId } });
+  const refreshedAtom = serverEnvironment.tasksBoard({
     environmentId,
-    input: bypassCache ? { projectId, refresh: true } : { projectId },
+    input: { projectId, refresh: true },
   });
-  const boardQuery = useEnvironmentQuery(boardAtom);
-  const board = boardQuery.data;
+  const boardAtom = bypassCache ? refreshedAtom : cachedAtom;
+  const cachedQuery = useEnvironmentQuery(cachedAtom);
+  const refreshedQuery = useEnvironmentQuery(bypassCache ? refreshedAtom : null);
+  const { isPending, error } = bypassCache ? refreshedQuery : cachedQuery;
+  // What the panel already shows stays until a refresh has an answer of its own.
+  const board = refreshedQuery.data ?? cachedQuery.data;
+  const readError = error ?? (board === null ? cachedQuery.error : null);
   const closeTasksDialog = () =>
     useTasksDialog.setState({
       target: null,
@@ -142,7 +151,9 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
     chosen?.model ?? null,
   );
 
+  // The buttons stay focusable while a read runs, so a press from the keyboard keeps its place.
   const refresh = () => {
+    if (isPending) return;
     if (!bypassCache) setBypassCache(true);
     else registry.refresh(boardAtom);
   };
@@ -204,35 +215,58 @@ function TasksDialog({ target }: { readonly target: TasksTarget }) {
       <DialogPopup className="sm:max-w-xl">
         <DialogHeader>
           <div className="flex min-h-8 items-center gap-2 pe-8">
-            <DialogTitle>
+            <DialogTitle className="-me-7">
               {project ? gt`Tasks in ${{ project: project.title }}` : gt`Tasks`}
             </DialogTitle>
-            {board?.enabled === true || boardQuery.error !== null ? (
+            {board?.enabled === true || readError !== null ? (
               <Button
                 variant="ghost-muted"
                 size="icon-sm"
                 aria-label={gt`Refresh tasks`}
-                disabled={boardQuery.isPending}
+                aria-disabled={isPending}
                 onClick={refresh}
               >
-                <RefreshIcon refreshing={boardQuery.isPending} />
+                <RefreshIcon refreshing={isPending} />
               </Button>
             ) : null}
           </div>
         </DialogHeader>
         <DialogPanel>
-          {boardQuery.error !== null && board === null ? (
+          {readError !== null && board !== null ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 pb-3 text-sm text-muted-foreground"
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {gt`Couldn't refresh the list, so it may be out of date. ${{ error: readError }}`}
+              </span>
+              <Button variant="ghost" size="sm" aria-disabled={isPending} onClick={refresh}>
+                <T>Try again</T>
+              </Button>
+            </div>
+          ) : null}
+          {readError !== null &&
+          board === null &&
+          environment !== null &&
+          environment.connection.phase !== "connected" ? (
+            <TasksMessage
+              title={gt`${{ environment: environment.label }} is not connected`}
+              detail={<WorkstationAwayReason environment={environment} />}
+              action={<ReconnectButton environment={environment} variant="outline" />}
+            />
+          ) : readError !== null && board === null ? (
             <TasksMessage
               title={gt`The tasks could not be read.`}
-              detail={boardQuery.error}
+              detail={readError}
               action={
-                <Button variant="outline" disabled={boardQuery.isPending} onClick={refresh}>
+                <Button variant="outline" aria-disabled={isPending} onClick={refresh}>
                   <T>Try again</T>
                 </Button>
               }
             />
           ) : board === null ? (
-            <div aria-hidden className="flex flex-col gap-5 pt-1 pb-4">
+            <div role="status" className="flex flex-col gap-5 pt-1 pb-4">
+              <span className="sr-only">{gt`Reading tasks…`}</span>
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-4 w-4/5" />
               <Skeleton className="h-4 w-3/5" />
@@ -365,7 +399,7 @@ function TasksMessage({
   action,
 }: {
   readonly title: string;
-  readonly detail?: string;
+  readonly detail?: ReactNode;
   readonly action?: ReactNode;
 }) {
   return (

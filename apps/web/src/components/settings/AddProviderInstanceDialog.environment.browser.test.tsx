@@ -84,7 +84,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await using _screen = await render(dialog());
     await click("Next");
     await click("Next");
-    await click("Add instance");
+    await click("Add provider");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
       instanceId: "codex_3",
@@ -104,7 +104,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await using screen = await render(dialog());
     await userEvent.click(screen.getByRole("radio", { name: "Cursor" }));
     await click("Next");
-    await click("Add instance");
+    await click("Add provider");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
       instanceId: "acpRegistry_cursor",
@@ -141,7 +141,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await click("Local ACP command");
     await click("Next");
     await type("#add-provider-label", "Deepseek Harness");
-    await click("Add instance");
+    await click("Add provider");
 
     expect(settingsHooks.useMutation).toHaveBeenCalledWith(remoteEnvironmentId);
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
@@ -154,6 +154,10 @@ describe("AddProviderInstanceDialog environment routing", () => {
         config: { commandPath: "dsh", commandArgs },
         environment: [expect.objectContaining({ name: "DSH_PROFILE", value: "work" })],
       },
+    });
+    expect(actions.toast).toHaveBeenCalledWith({
+      type: "success",
+      title: "Deepseek Harness added",
     });
     expect(actions.onOpenChange).toHaveBeenCalledWith(false);
   });

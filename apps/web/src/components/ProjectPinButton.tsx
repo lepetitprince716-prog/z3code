@@ -37,7 +37,8 @@ export function ProjectPinButton(props: {
   return (
     <span
       className={cn(
-        "group/pin ml-auto flex",
+        // Taller than the text beside it, but the row keeps the height of the rows without a pin.
+        "group/pin -my-1 ml-auto flex",
         !props.pinned && "opacity-0 in-data-highlighted:opacity-100 pointer-coarse:opacity-100",
       )}
     >

@@ -3,14 +3,15 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
 
 import { cn } from "../../lib/utils";
+import { settingsItemProps } from "./settingsItemFocus";
 
 let openedRow: { readonly key: string; readonly historyIndex: number } | null = null;
 
-/** Puts focus back on the row that led to a page of its own, once Back returns to the list. */
-function useFocusOnReturn(detailKey: string | undefined) {
+/** Puts focus back on the control that led to a page of its own, once Back returns from it. */
+export function useFocusOnReturn<Control extends HTMLElement>(detailKey: string | undefined) {
   const router = useRouter({ warn: false });
-  const button = useRef<HTMLButtonElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Focus can only move once the row that Back brings back is in the page.
+  const button = useRef<Control>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Focus can only move once the control that Back brings back is in the page.
   useEffect(() => {
     if (
       openedRow === null ||
@@ -62,9 +63,14 @@ export function SettingsListRow({
   /** Names the item within its page when `onOpen` leads to a page about it. */
   readonly detailKey?: string;
 }) {
-  const { button, remember } = useFocusOnReturn(detailKey);
+  const { button, remember } = useFocusOnReturn<HTMLButtonElement>(detailKey);
   return (
-    <div data-slot="settings-list-row" {...rowProps} className={className}>
+    <div
+      data-slot="settings-list-row"
+      {...(detailKey === undefined ? {} : settingsItemProps(detailKey))}
+      {...rowProps}
+      className={className}
+    >
       <div
         className={cn(
           "group/list-row relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2",

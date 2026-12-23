@@ -1,7 +1,7 @@
 import ReadOnlySourcePreview from "../files/ReadOnlySourcePreview";
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
   type ComposerPromptEditorHandle,
@@ -9,6 +9,7 @@ import {
 import { EMPTY_COMPOSER_CONTEXT_RECORDS } from "../composerContextPresentation";
 import { terminalThemeFromApp } from "../ThreadTerminalDrawer";
 import { useTheme } from "../../hooks/useTheme";
+import { cn } from "../../lib/utils";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
 import { GhosttyTerminalSurface } from "~/terminal/ghostty/surface";
@@ -21,6 +22,8 @@ const PREVIEW_SKILL = "$frontend-design";
 const PREVIEW_TEST_LINK = "[surface.test.ts](apps/web/src/terminal/ghostty/surface.test.ts)";
 const PREVIEW_PANEL_LINK =
   "[SettingsPanels.tsx](apps/web/src/components/settings/SettingsPanels.tsx)";
+
+const PREVIEW_FRAME = "mt-1 mb-2 overflow-hidden rounded-lg bg-background";
 
 function noop() {}
 
@@ -35,7 +38,7 @@ export function PromptFontPreview() {
     setCursor(nextCursor);
   };
   return (
-    <div className="mt-1 mb-2 rounded-lg border border-border bg-background px-3 py-2">
+    <div className={cn(PREVIEW_FRAME, "px-3 py-2")}>
       <ComposerPromptEditor
         ariaLabel={gt`Prompt font preview`}
         editorRef={editorRef}
@@ -45,7 +48,7 @@ export function PromptFontPreview() {
         skills={PREVIEW_SKILLS}
         disabled={false}
         placeholder={DEFAULT_COMPOSER_PLACEHOLDER}
-        className="max-h-42"
+        className="max-h-42 min-h-0"
         onChange={onChange}
         onPaste={noop}
       />
@@ -54,15 +57,19 @@ export function PromptFontPreview() {
 }
 
 const CODE_PREVIEW = [
-  "export function formatUser(user: User) {",
-  "  return `${user.name} <${user.email}>`; // 0O 1lI",
+  "function label(user: User) {",
+  "  const id = `${user.id}_0O`;",
+  '  return id !== "1lI";',
   "}",
 ].join("\n");
 
 export function CodeFontPreview() {
   return (
-    <div className="mt-1 mb-2 flex h-24 overflow-hidden rounded-md">
-      <ReadOnlySourcePreview name="formatUser.ts" text={CODE_PREVIEW} />
+    <div
+      className={cn(PREVIEW_FRAME, "flex h-24")}
+      style={{ "--code-background": "var(--background)" } as CSSProperties}
+    >
+      <ReadOnlySourcePreview name="label.ts" text={CODE_PREVIEW} wordWrap={false} />
     </div>
   );
 }
@@ -74,12 +81,12 @@ const TERMINAL_PREVIEW_TRANSCRIPT =
   "\r\n" +
   "  \x1b[1;32mVITE\x1b[0m \x1b[32mv7.1.1\x1b[0m  \x1b[2mready in\x1b[0m \x1b[1m1.24s\x1b[0m\r\n" +
   "\r\n" +
-  "  \x1b[32m→\x1b[0m  \x1b[2mLocal:\x1b[0m    \x1b[4;36mhttp://127.0.0.1:5173/\x1b[0m\r\n" +
-  "  \x1b[32m→\x1b[0m  \x1b[2mNetwork:\x1b[0m  \x1b[4;36mhttp://192.0.2.24:5173/\x1b[0m\r\n" +
+  "  \x1b[32m→\x1b[0m \x1b[2mLocal:\x1b[0m    \x1b[4;36mhttp://127.0.0.1:5173\x1b[0m\r\n" +
+  "  \x1b[32m→\x1b[0m \x1b[2mNetwork:\x1b[0m  \x1b[4;36mhttp://192.0.2.24:5173\x1b[0m\r\n" +
   "\r\n" +
-  "  \x1b[32m✓ 85 passed\x1b[0m   \x1b[33m△ 2 warnings\x1b[0m   \x1b[31m✗ 0 failed\x1b[0m\r\n" +
+  "  \x1b[32m✓ 85 passed\x1b[0m  \x1b[33m△ 2\x1b[0m  \x1b[31m✗ 0\x1b[0m\r\n" +
   "\r\n" +
-  "  \x1b[32;7m READY \x1b[0m \x1b[2mwatching for changes, press\x1b[0m \x1b[1mq\x1b[0m \x1b[2mto quit\x1b[0m\r\n" +
+  "  \x1b[32;7m READY \x1b[0m \x1b[2mpress\x1b[0m \x1b[1mq\x1b[0m \x1b[2mto quit\x1b[0m\r\n" +
   "\r\n" +
   TERMINAL_PROMPT;
 const TERMINAL_PREVIEW_ROWS = TERMINAL_PREVIEW_TRANSCRIPT.split("\r\n").length;
@@ -103,9 +110,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
     void surface.setFont(previewTerminalFont(family, size)).then(() => {
       const mount = mountRef.current;
       if (!mount) return;
-      // The border sits inside the box's height and is not part of the terminal's grid.
-      const border = mount.offsetHeight - mount.clientHeight;
-      mount.style.height = `${surface.heightForRows(TERMINAL_PREVIEW_ROWS) + border}px`;
+      mount.style.height = `${surface.heightForRows(TERMINAL_PREVIEW_ROWS)}px`;
       surface.fit();
     });
   }, [surface, family, size]);
@@ -182,7 +187,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
       ref={mountSurface}
       // The preview fits its transcript; wheel input belongs to the Settings page.
       onWheelCapture={(event) => event.stopPropagation()}
-      className="relative mt-1 mb-2 h-52 overflow-hidden rounded-lg border border-border"
+      className={cn(PREVIEW_FRAME, "relative h-52")}
       aria-label={gt`Terminal font preview`}
     />
   );

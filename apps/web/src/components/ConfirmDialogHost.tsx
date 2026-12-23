@@ -1,5 +1,5 @@
 import { msg, T, useMessages } from "gt-react";
-import { useSyncExternalStore } from "react";
+import { type FocusEvent, useRef, useSyncExternalStore } from "react";
 
 import {
   completeConfirmDialogClose,
@@ -56,6 +56,46 @@ function resolveConfirmDialogCopy(message: string, resolve: MessageResolver): Co
   };
 }
 
+/**
+ * What was confirmed often removes the control that asked for it, and its row, while the dialog is
+ * still closing. Focus then goes to the control that is now where the lost one was.
+ */
+function useFocusPastRemoval() {
+  const origin = useRef<{
+    readonly control: HTMLElement;
+    readonly top: number;
+    /** The control's containers, from its list outwards. */
+    readonly around: ReadonlyArray<HTMLElement>;
+  } | null>(null);
+  const onFocus = ({ currentTarget, relatedTarget: control }: FocusEvent<HTMLElement>) => {
+    if (!(control instanceof HTMLElement) || currentTarget.contains(control)) return;
+    const around = ["[data-slot=settings-group], [role=list]", "[data-workspace-area]"].flatMap(
+      (selector) => control.closest<HTMLElement>(selector) ?? [],
+    );
+    origin.current = { control, top: control.getBoundingClientRect().top, around };
+  };
+  const finalFocus = () => {
+    const active = document.activeElement;
+    const { control, top, around } = origin.current ?? {};
+    origin.current = null;
+    if (active !== null && active !== document.body && !active.closest("[data-confirm-dialog]"))
+      return false;
+    if (control === undefined || control.isConnected || top === undefined) return true;
+    for (const container of around ?? []) {
+      const distance = (element: HTMLElement) =>
+        Math.abs(element.getBoundingClientRect().top - top);
+      const [nearest] = [
+        ...container.querySelectorAll<HTMLElement>("button:enabled, a[href], input:enabled"),
+      ]
+        .filter((element) => element.checkVisibility() && element.tabIndex >= 0)
+        .sort((left, right) => distance(left) - distance(right));
+      if (nearest) return nearest;
+    }
+    return true;
+  };
+  return { onFocus, finalFocus };
+}
+
 export function ConfirmDialogHost() {
   const m = useMessages();
   const state = useSyncExternalStore(
@@ -67,6 +107,8 @@ export function ConfirmDialogHost() {
   const copy = resolveConfirmDialogCopy(state.status === "idle" ? "" : state.message, m);
   const confirmVariant = state.status === "idle" ? "default" : state.variant;
   const focusConfirm = state.status !== "idle" && state.initialFocus === "confirm";
+  const confirmLabel = (state.status !== "idle" && state.confirmLabel) || <T>Confirm</T>;
+  const focusPastRemoval = useFocusPastRemoval();
   const onCancel = () => respondToConfirmDialog(false);
   const onConfirm = () => respondToConfirmDialog(true);
 
@@ -80,7 +122,7 @@ export function ConfirmDialogHost() {
         if (!open) completeConfirmDialogClose();
       }}
     >
-      <AlertDialogPopup>
+      <AlertDialogPopup data-confirm-dialog {...focusPastRemoval}>
         <AlertDialogHeader>
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           {copy.description ? (
@@ -94,12 +136,10 @@ export function ConfirmDialogHost() {
             <T>Cancel</T>
           </AlertDialogClose>
           {focusConfirm && confirmVariant === "default" ? (
-            <AlertDialogAction onClick={onConfirm}>
-              <T>Confirm</T>
-            </AlertDialogAction>
+            <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
           ) : (
             <Button variant={confirmVariant} onClick={onConfirm}>
-              <T>Confirm</T>
+              {confirmLabel}
             </Button>
           )}
         </AlertDialogFooter>

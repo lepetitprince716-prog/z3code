@@ -1,6 +1,8 @@
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import type { ProjectIconOverride } from "@t3tools/contracts";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 import type {
   SidebarProjectGroupMember,
   SidebarProjectSnapshot,
@@ -32,12 +34,18 @@ export function scopeProjectSettingsGroup(
 export function projectGroupTitleNeedsUpdate(
   members: ReadonlyArray<Pick<Project, "title" | "hasCustomTitle">>,
   nextTitle: string,
-  wasEdited: boolean,
 ): boolean {
-  return (
-    wasEdited &&
-    members.some((member) => member.title !== nextTitle || member.hasCustomTitle !== true)
-  );
+  return members.some((member) => member.title !== nextTitle || member.hasCustomTitle !== true);
+}
+
+/** The name to show for a project. The folder of threads without one is named in the reader's language. */
+export function projectDisplayName(
+  project: Pick<Project, "title"> & Partial<Pick<Project, "isScratch" | "hasCustomTitle">>,
+  resolve: MessageResolver = m,
+): string {
+  return project.isScratch && project.hasCustomTitle !== true
+    ? resolve(msg("No project"))
+    : project.title;
 }
 
 export function defaultProjectIcon(project: Pick<Project, "isScratch">) {

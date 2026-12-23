@@ -8,11 +8,15 @@ import { render } from "../../../test/render";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import * as atomCommands from "../../state/use-atom-command";
 
+const session = vi.hoisted(() => ({ canWrite: true }));
+
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: () => true,
   useEnvironmentsWithScope: ((environments: ReadonlyArray<{ environmentId: string }>) =>
-    new Set(environments.map(({ environmentId }) => environmentId))) as never,
+    new Set(
+      session.canWrite ? environments.map(({ environmentId }) => environmentId) : [],
+    )) as never,
   readEnvironmentScope: () => true,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({
@@ -28,6 +32,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       serverConfig: {
         keybindings: compileResolvedKeybindingsConfig([
           { command: "composer.sendBackground", key: "mod+alt+enter", when: "false" },
+          { command: "commandPalette.toggle", key: "mod+alt+p" },
         ]),
         keybindingsConfigPath: null,
         availableEditors: [],
@@ -38,6 +43,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment,
       environments: [environment],
       connectedEnvironments: [environment],
+      settingsEnvironments: [environment],
       targets: [],
       target: null,
     };
@@ -89,6 +95,30 @@ it("unassigns a default shortcut and restores its condition when one is assigned
   );
 });
 
+it("unassigns a shortcut the user changed instead of bringing its default back", async () => {
+  const mutate = vi.fn(async () => ({ _tag: "Success", value: [] }));
+  await vi.mocked(atomCommands.useAtomCommand).withImplementation(
+    () => mutate as never,
+    async () => {
+      await using screen = await render(<KeybindingsSettingsPanel />);
+      await screen.getByRole("button", { name: "Actions for Command palette: Toggle" }).click();
+      await expect
+        .element(screen.getByRole("menuitem", { name: "Reset to default" }))
+        .toBeVisible();
+      await screen.getByRole("menuitem", { name: "Unassign" }).click();
+      expect(mutate).toHaveBeenLastCalledWith({
+        environmentId: "env",
+        input: {
+          command: "commandPalette.toggle",
+          key: "mod+k",
+          when: "false",
+          replace: { command: "commandPalette.toggle", key: "mod+alt+p" },
+        },
+      });
+    },
+  );
+});
+
 it("re-enables Save when a When editor closes on an expression it could not parse", async () => {
   await using screen = await render(
     <RegistryProvider>
@@ -122,4 +152,17 @@ it("marks the shortcuts a browser tab keeps for itself", async () => {
   await expect.element(screen.getByText("Sidebar: Toggle")).toBeVisible();
   expect(row("Terminal: Close")).toContain("A browser tab keeps this one");
   expect(row("Sidebar: Toggle")).not.toContain("A browser tab keeps this one");
+});
+
+it("shows the keys, and no way to change them, to a connection that may only look", async () => {
+  session.canWrite = false;
+  using _restore = {
+    [Symbol.dispose]() {
+      session.canWrite = true;
+    },
+  };
+  await using screen = await render(<KeybindingsSettingsPanel />);
+  await expect.element(screen.getByText("Custom", { exact: true }).first()).toBeVisible();
+  expect(document.querySelectorAll("[data-keybinding-row] button")).toHaveLength(0);
+  expect(document.querySelectorAll("[data-keybinding-row] kbd").length).toBeGreaterThan(0);
 });

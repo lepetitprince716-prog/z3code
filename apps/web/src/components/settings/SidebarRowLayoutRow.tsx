@@ -746,6 +746,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
       {/* The whole box scrolls, so the wheel works anywhere over the preview. */}
       <div className="flex max-h-96 justify-center overflow-y-auto overscroll-contain rounded-lg bg-muted px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div
+          data-sidebar-palette=""
           className="relative h-fit max-w-full shrink-0 rounded-lg bg-sidebar text-sidebar-foreground"
           style={{ width }}
         >

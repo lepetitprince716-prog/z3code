@@ -48,10 +48,12 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
     getElementById: (id: string) => (id === "route-scripts" ? { content } : null),
     head: { append: (scripts: string[]) => downloads.list.push(...scripts.splice(0)) },
   });
+  vi.stubGlobal("fetch", async () => new Response());
   try {
     const { boot } = await import("./bootstrap");
     await boot;
     page.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
+    await (await import("./lib/chunkReloadGuard")).recoverFromChunkLoadError();
     return reload;
   } finally {
     vi.unstubAllGlobals();

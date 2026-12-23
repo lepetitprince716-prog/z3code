@@ -171,7 +171,7 @@ function OpenContentSearchDialog(props: {
   const fileCount = matchCounts.size;
   const showSearchStatus =
     search.canReadFiles &&
-    (search.hasQuery || search.isPending || search.error !== null || search.invalidRegex);
+    (search.isPending || search.invalidRegex || search.truncated || matches.length > 0);
 
   return (
     <CommandPaletteContent
@@ -264,9 +264,11 @@ function OpenContentSearchDialog(props: {
             ? gt`Checking file access…`
             : !search.canReadFiles
               ? search.error
-              : search.hasQuery && !search.isPending && !search.error
-                ? gt`No results found.`
-                : gt`Type to search across your project.`}
+              : !search.hasQuery
+                ? gt`Type to search across your project.`
+                : search.isPending
+                  ? null
+                  : (search.error ?? gt`No results found.`)}
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" scrollFade>
@@ -302,7 +304,7 @@ function OpenContentSearchDialog(props: {
                           : undefined
                       }
                       className={cn(
-                        "mx-1.5 flex h-7 w-[calc(100%-0.75rem)] min-w-0 scroll-mt-8 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left font-mono text-xs disabled:pointer-events-none max-sm:h-11",
+                        "mx-1.5 flex h-7 w-[calc(100%-0.75rem)] min-w-0 scroll-mt-8 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-left font-mono text-xs disabled:pointer-events-none pointer-coarse:h-11 max-sm:h-11",
                         match.resultIndex === selectedIndex && "bg-accent text-accent-foreground",
                       )}
                       disabled={!canOpenMatches}

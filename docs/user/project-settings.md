@@ -7,7 +7,7 @@ z3code separates **device preferences** (saved locally per browser/device, like 
 A page that can differ between projects or workstations has a menu for each in its header. Choose what you are editing there:
 
 - **All workstations**: Bulk-edits every currently connected workstation (offline workstations keep their values). Controls show **Mixed** where workstations disagree.
-- **Project scope**: Creates a project override for that setting without changing workstation defaults. Settings that cannot be overridden appear read-only.
+- **Project scope**: Creates a project override for that setting without changing workstation defaults. Settings that cannot be overridden appear read-only. Opening a project in **Settings → Projects** shows that project only and leaves the scope of the other pages alone.
 - **Inheritance order**: `Project override` → `Workstation setting` → `z3code.json` in the repo → `Built-in default`. Leave a setting on **Inherit** to defer to the next tier.
 - Click the **layers icon** beside a server setting to inspect its inheritance chain, jump to overriding projects, or **Reset all** back to the workstation default.
 - **Per-project providers**: With a project selected in **Settings → Providers**, toggling a provider enables or disables it for that project only (in either direction). Running turns finish; no new turns start on a disabled provider.
@@ -40,6 +40,7 @@ Configure worktrees in **Settings → Worktrees** (workstation default or projec
 
 Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by default; runs on startup, on change, and hourly). Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
 
+- **Turning a rule on**: Rules that wait a number of days ask for that number first. Nothing is deleted until you choose **Turn on**.
 - **Triggers**: Inactive days, days after settlement (`0` = next cleanup), or settled/archived threads with no commits beyond the default branch.
 - **Safety**: Active sessions and shared worktrees are never removed. **Keep worktrees with local changes** defaults to **Uncommitted changes** (protects tracked edits and untracked files; removes ignored files like `.env`/build output). Choose **Any local files** (also protects ignored files except `node_modules`) or **Edited tracked files** (protects tracked edits only).
 - **Delete with deleted threads**: Enable **Delete worktrees with deleted threads** to delete a worktree once its last thread is deleted. **Keep worktrees with local changes** decides which ones stay; by default a worktree whose only local files are ignored ones, such as `.env`, is deleted.
@@ -57,11 +58,11 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks**.
 
 - **Schedules**: Recurring fixed-time schedules use the target workstation's time zone. **Once** uses your local time zone (runs on reconnect if offline).
 - **Destination**: Choose **New thread each run**, **One thread, continuing the conversation**, or **One thread, fresh session each run**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
-- **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
+- **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list. **Run now** offers a link to the thread it started. Each task shows when it last ran and whether that run failed.
 
 ### Webhook tasks
 
-Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). Send requests directly to an address that can reach the workstation. Click **Rotate** to invalidate and replace the URL.
+Choose **On webhook** as a task's schedule to trigger runs from external services (e.g., GitHub PR or CI events). Send requests directly to an address that can reach the workstation. The URL appears as soon as you create the task, and **Copy webhook URL** in the task's menu copies it later. Click **Rotate** to invalidate and replace the URL.
 
 - **Prompt placeholders**: Insert `{{body.path}}`, `{{headers.name}}`, `{{query.name}}`, `{{body}}`, or `{{request}}`. Missing values render empty.
 - **Untrusted input protection**: Placeholder values are wrapped in `<webhook-data-…>` tags, and `$`/`@`/leading `/` tokens are neutralized so untrusted payloads can't invoke skills or commands.

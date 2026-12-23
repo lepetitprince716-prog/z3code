@@ -7,6 +7,7 @@ import {
   resolveDraftEnvModeAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
+  resolveDefaultWorktreeBaseBranch,
   resolveLiveThreadBranchUpdate,
   resolveLocalCheckoutBranchMismatch,
   sanitizeNewRefName,
@@ -50,6 +51,32 @@ describe("resolveBranchToolbarValue", () => {
         currentGitBranch,
       }),
     ).toBe(expected);
+  });
+});
+
+describe("resolveDefaultWorktreeBaseBranch", () => {
+  // Read before the checkout moved from feature/export back to main.
+  const listedBeforeCheckout = [
+    { name: "feature/export", isDefault: false, current: true },
+    { name: "main", isDefault: false, current: false },
+  ];
+
+  it("starts from the branch that is checked out now, not the one the list still marks", () => {
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, "main")).toBe("main");
+  });
+
+  it("waits for the checkout's status, and for a list that has its branch", () => {
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, null)).toBeNull();
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, "just-created")).toBeNull();
+  });
+
+  it("prefers the repository's default branch", () => {
+    expect(
+      resolveDefaultWorktreeBaseBranch(
+        [listedBeforeCheckout[0]!, { name: "main", isDefault: true }],
+        "feature/export",
+      ),
+    ).toBe("main");
   });
 });
 

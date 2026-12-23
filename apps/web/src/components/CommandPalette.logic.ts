@@ -173,6 +173,8 @@ export interface CommandPaletteItem {
   readonly value: string;
   readonly searchTerms: ReadonlyArray<string>;
   readonly title: ReactNode;
+  /** The title a submenu row carries in the root search, where nothing else names its action. */
+  readonly rootTitle?: string;
   /** The letters of a text title that match the search. */
   readonly titleRanges?: ReadonlyArray<SearchRange>;
   /** What tells the row apart from similar ones, at its end. */
@@ -365,6 +367,7 @@ export function buildProjectActionItems(input: {
   describe?: (project: CommandPaletteProject) => ReactNode;
   shortcutCommand?: KeybindingCommand;
   pin?: (project: CommandPaletteProject) => CommandPaletteItemPin | null;
+  rootTitle?: (project: CommandPaletteProject) => string;
 }): CommandPaletteActionItem[] {
   return input.projects.map((project) => {
     const pin = input.pin?.(project) ?? null;
@@ -379,6 +382,7 @@ export function buildProjectActionItems(input: {
         ...(input.searchTerms?.(project) ?? []),
       ],
       title: project.displayName,
+      ...(input.rootTitle ? { rootTitle: input.rootTitle(project) } : {}),
       description: input.describe?.(project) ?? project.workspaceRoot,
       icon: input.icon(project),
       ...(input.shortcutCommand !== undefined ? { shortcutCommand: input.shortcutCommand } : {}),
@@ -658,20 +662,24 @@ export function filterCommandPaletteGroups(
 export function buildNestedSearchItems(
   items: ReadonlyArray<CommandPaletteActionItem | CommandPaletteSubmenuItem>,
   query: string,
+  resolve: MessageResolver = m,
 ): CommandPaletteActionItem[] {
-  const topLevelNames = new Set(items.map((item) => item.title));
   const foldedQuery = foldSearchQuery(query);
   return items.flatMap((parent) => {
     if (parent.kind !== "submenu" || typeof parent.title !== "string") return [];
-    const stem = parent.title.replace(/(\.\.\.|…)$/u, "");
+    const submenu = parent.title;
     // A query that only names the submenu ("new thread in") wants the submenu row itself.
-    if (foldSearchQuery(stem).startsWith(foldedQuery)) return [];
-    const prefix = stem === parent.title ? `${stem}: ` : `${stem.trimEnd()} `;
+    if (foldSearchQuery(submenu).startsWith(foldedQuery)) return [];
     return parent.groups.flatMap((group) =>
       group.items.flatMap((child) => {
         if (child.kind !== "action" || typeof child.title !== "string") return [];
-        const title = `${prefix}${child.title}`;
-        if (topLevelNames.has(title)) return [];
+        const title =
+          child.rootTitle ??
+          resolve(
+            msg({
+              context: "an option of a menu, such as Change theme: Rose",
+            })`${{ menu: submenu }}: ${{ option: child.title }}`,
+          );
         // Only the combined title: child keywords like "theme" would list every theme.
         return [{ ...child, title, searchTerms: [title] }];
       }),
@@ -800,6 +808,8 @@ export interface AddProjectEnvironmentOption {
   readonly isPrimary: boolean;
   readonly pinned?: boolean;
   readonly isConnected: boolean;
+  /** This connection may add projects there. */
+  readonly allowsProjects: boolean;
   readonly status: string;
 }
 

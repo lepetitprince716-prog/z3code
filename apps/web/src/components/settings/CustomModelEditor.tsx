@@ -287,7 +287,7 @@ export function CustomModelEditor({
               })
             }
           >
-            <PlusIcon className="size-3" />
+            <PlusIcon />
             <T>Add choice</T>
           </Button>
         </div>
@@ -372,7 +372,7 @@ export function CustomModelEditor({
                 variant="ghost-muted"
                 onClick={() => addDescriptor(descriptorFromPreset(preset))}
               >
-                <PlusIcon className="size-3" />
+                <PlusIcon />
                 {preset.label}
               </Button>
             ))}
@@ -382,7 +382,7 @@ export function CustomModelEditor({
             variant="ghost-muted"
             onClick={() => addDescriptor(emptyEditorDescriptor())}
           >
-            <PlusIcon className="size-3" />
+            <PlusIcon />
             <T>Custom option</T>
           </Button>
         </div>

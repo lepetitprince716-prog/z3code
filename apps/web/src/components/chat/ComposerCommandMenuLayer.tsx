@@ -93,6 +93,7 @@ export function ComposerCommandMenuLayer(props: {
     <div
       className="dropdown-glass pointer-events-auto fixed z-50 flex flex-col overflow-hidden rounded-xl shadow-popup"
       data-composer-drawer-layer="true"
+      data-side-chat={anchor.closest<HTMLElement>("[data-side-chat-pane]")?.dataset.sideChatPane}
       style={{
         bottom: position.bottom,
         left: position.left,

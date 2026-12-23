@@ -34,9 +34,17 @@ colors, because the theme editor, the previews and the server need them without 
 `index.html` holds the few the page paints before the stylesheet loads. `themePalette.test.ts` and
 `themeBoot.test.ts` fail when a copy drifts.
 
-- Attention, success and info are not theme roles. `themeSignalVariables` derives them from each
-  theme's background, once for the page and once for the sidebar, so a theme can't make "waiting for
-  you" unreadable or the same color as its accent. Use `attention` only for what waits for the user.
+- `themeDerivedVariables` solves colors from each theme's own surfaces, once for the page and once
+  for the sidebar. Attention, success and info are not theme roles, so a theme can't make "waiting for
+  you" unreadable or the same color as its accent. Quiet text, status colors and the focus ring are
+  roles, and move in lightness only where they would miss WCAG AA. The three levels of text stay apart,
+  and the saved theme keeps the value its author wrote. Use `attention` only for what waits for the
+  user.
+- A block painted in sidebar colors outside the sidebar, such as the settings navigation, carries
+  `data-sidebar-palette`, so its text is solved against those colors. A theme's sidebar can be dark
+  beside a light page, so a color that differs by appearance there uses `light-dark()`, not `dark:`.
+- A theme that names only a few colors gets the rest from its canvas and accent, and what stands on a
+  sidebar it names from that sidebar. No derived action color is red, which means failure and deletion.
 - A gray accent leaves actions in ink. A colored accent colors them.
 - A panel gives or takes its room in one commit, so the conversation is laid out once and its text
   wraps once. [`PanelGlide`](../../apps/web/src/components/chat/PanelGlide.tsx) then moves what the
@@ -47,6 +55,13 @@ colors, because the theme editor, the previews and the server need them without 
   through `popup-sheet`; `dropdown-glass` and `dialog-glass` own the surface and the shadow.
 - Keyboard focus is `focus-ring`: two pixels inside the control's edge, where a scroll container
   can't clip it.
+- In a high contrast mode the system replaces every fill and drops shadows. The `forced-colors` rules at
+  the end of `index.css` outline whatever carries `aria-current`, `aria-pressed`, `aria-selected` or
+  `data-highlighted`, and leave empty elements such as dots and bars their own color. State shown by a
+  fill needs one of those attributes. Text on a filled action needs `bg-primary` or
+  `forced-color-adjust-none`, or the system puts a box behind it that hides it.
+- Toasts keep off the controls of whatever is in front: a dialog, a sheet or the actions over a file,
+  which `toastPlacement.ts` finds by `data-surface-subheader`.
 - Text is at least 11px (`text-2xs`). Lower emphasis with a text token, not with opacity.
 - Chips and links in prose keep the color of the text around them. A chip has its icon and a link
   its underline, so an answer full of either stays readable.
@@ -63,6 +78,9 @@ The composer surface is the reference.
   [`YourTurnCard.tsx`](../../apps/web/src/components/chat/YourTurnCard.tsx) compose the shelf. The
   stack owns the order of notices and folds all but the most urgent. The card owns everything that
   waits for the user, approvals and questions alike, so none of it is answered in the timeline.
+  In a short window only the text of the open request gives way and scrolls. Its answers, the
+  message box and Stop keep their size, so every element between the overlay and that text has to
+  be a column that can shrink.
 - [`Inbox.tsx`](../../apps/web/src/components/inbox/Inbox.tsx) gathers the same requests from every
   thread and builds them from the card's parts. An answered entry keeps its room while the pointer
   is over the list. It can stand in a window of its own, so popups inside it take their container

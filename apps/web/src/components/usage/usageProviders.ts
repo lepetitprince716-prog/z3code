@@ -82,11 +82,11 @@ export function sortUsageProviders(
   );
 }
 
-const LIGHTEST_INK = 34;
+const LIGHTEST_INK = 50;
 
 /**
- * Providers are told apart by even lightness steps of ink. Eight steps still differ by 0.07 in
- * OKLab lightness, and the lightest keeps 2.3:1 against the canvas in both appearances.
+ * Providers are told apart by even lightness steps of ink. Eight steps still differ by 0.05 in
+ * OKLab lightness, and the lightest keeps 3:1 against the canvas in every bundled theme.
  */
 export function usageProviderTones(
   providers: readonly UsageProviderRef[],

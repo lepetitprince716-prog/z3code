@@ -46,6 +46,7 @@ import {
 } from "./settingsLayout";
 import { SettingsEmpty } from "./SettingsEmpty";
 import { SettingsGroup } from "./SettingsGroup";
+import { focusSettingsItem } from "./settingsItemFocus";
 import { useLeaveSettingsDetail } from "./SettingsPageHeader";
 import { SettingsSelect } from "./SettingsSelect";
 import { ProjectFaviconPickerDialog } from "./ProjectFaviconPickerDialog";
@@ -93,10 +94,9 @@ function CheckoutGroupingSelect({ member }: { member: SidebarProjectGroupMember 
       value={selection}
       options={GROUPING_CHOICES.map((value) => ({
         value,
-        label:
-          value === "inherit"
-            ? gt`Default (${{ mode: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }})`
-            : m(PROJECT_GROUPING_MODE_LABELS[value]),
+        ...(value === "inherit"
+          ? { label: gt`Default`, description: m(PROJECT_GROUPING_MODE_LABELS[globalMode]) }
+          : { label: m(PROJECT_GROUPING_MODE_LABELS[value]) }),
       }))}
       onChange={(value) => {
         persistClientSettingsUpdate((current) => ({
@@ -231,12 +231,14 @@ export function ProjectSettingsPanel({
       </SettingsPageContainer>
     );
   const scopedGroup = scopeProjectSettingsGroup(selected, members);
+  const index = groups.indexOf(selected);
   return (
     <ProjectDetail
       key={`${selected.projectKey}:${environmentId ?? "all"}:${checkoutKey ?? "all"}`}
       group={scopedGroup}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
+      neighborKey={(groups[index + 1] ?? groups[index - 1])?.projectKey}
     />
   );
 }
@@ -245,11 +247,14 @@ function ProjectDetail({
   group,
   allMembers,
   hasOtherMembers,
+  neighborKey,
 }: {
   group: SidebarProjectSnapshot;
   /** Pin and archive belong to the whole project, even when one workstation is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
+  /** The project beside this one in the list, which takes the focus once this one is removed. */
+  neighborKey: string | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings" });
@@ -269,7 +274,11 @@ function ProjectDetail({
   const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
     reportFailure: false,
   });
-  const projectNameEditedRef = useRef(false);
+  // Null while the field shows the saved name. `replaced` is the name a finished save took over
+  // from: the text stays until the project shows its new name.
+  const [nameDraft, setNameDraft] = useState<{ text: string; replaced?: string } | null>(null);
+  if (nameDraft?.replaced !== undefined && nameDraft.replaced !== group.displayName)
+    setNameDraft(null);
 
   const faviconPath = group.faviconPath ?? null;
   const projectIcon = group.projectIcon ?? null;
@@ -282,32 +291,30 @@ function ProjectDetail({
   const canOrganize =
     allMembers.every((member) => editableIds.has(member.environmentId)) &&
     canOrganizeProjectGroup(allMembers);
-  const [isOrganizing, setIsOrganizing] = useState(false);
-  const organize = async (input: ProjectGroupUpdate, failureTitle: string) => {
-    setIsOrganizing(true);
-    await updateProjectGroup(allMembers, input, failureTitle);
-    setIsOrganizing(false);
-  };
+  const organize = (input: ProjectGroupUpdate, failureTitle: string) =>
+    void updateProjectGroup(allMembers, input, failureTitle);
 
-  const renameGroup = async (input: HTMLInputElement, wasEdited: boolean) => {
-    const title = input.value.trim();
-    if (!title) {
-      input.value = group.displayName;
-      toastManager.add({ type: "warning", title: gt`Project title cannot be empty` });
-      return;
+  const saveName = async () => {
+    if (nameDraft === null || nameDraft.replaced !== undefined) return;
+    const title = nameDraft.text.trim();
+    let saved = false;
+    if (!title) toastManager.add({ type: "warning", title: gt`Project title cannot be empty` });
+    else if (projectGroupTitleNeedsUpdate(group.memberProjects, title)) {
+      const result = await updateAllMembers({ title }, gt`Couldn't rename project`);
+      saved = result._tag === "Success" && title !== group.displayName;
     }
-    if (!projectGroupTitleNeedsUpdate(group.memberProjects, title, wasEdited)) return;
-    await updateAllMembers({ title }, gt`Couldn't rename project`);
+    // Typing may have gone on while the name was being saved.
+    setNameDraft((current) =>
+      current !== nameDraft ? current : saved ? { text: title, replaced: group.displayName } : null,
+    );
   };
 
   const [faviconPickerOpen, setFaviconPickerOpen] = useComposerMenuState(!canEditGroup);
   const [iconPickerOpen, setIconPickerOpen] = useComposerMenuState(!canEditGroup);
-  const [isSavingFavicon, setIsSavingFavicon] = useState(false);
   const savingFaviconRef = useRef(false);
   const setProjectIcon = async (input: Parameters<typeof updateAllMembers>[0]) => {
     if (savingFaviconRef.current) return;
     savingFaviconRef.current = true;
-    setIsSavingFavicon(true);
     await updateAllMembers(input, gt`Couldn't update project icon`);
     for (const member of group.memberProjects) {
       const update = typeof input === "function" ? input(member) : input;
@@ -319,7 +326,6 @@ function ProjectDetail({
       });
     }
     savingFaviconRef.current = false;
-    setIsSavingFavicon(false);
   };
 
   const hasMultipleCheckouts = group.memberProjects.length > 1;
@@ -353,7 +359,10 @@ function ProjectDetail({
       resolveMessage,
     );
     const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+      api.dialogs.confirm(confirmationMessage, {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, removes a project" })`Remove`,
+      }),
     );
     if (confirmed._tag === "Failure" || !confirmed.value) return;
     if (checkProjectAccess(members, gt`Couldn't remove project`)) return;
@@ -408,7 +417,10 @@ function ProjectDetail({
       draftStore.clearProjectDraftThreadId(projectRef);
     }
 
-    if (isWholeGroup && !hasOtherMembers) showList();
+    if (isWholeGroup && !hasOtherMembers) {
+      showList();
+      if (neighborKey !== undefined) focusSettingsItem(neighborKey);
+    }
   };
 
   const checkoutsByEnvironment = new Map<EnvironmentId, SidebarProjectGroupMember[]>();
@@ -549,23 +561,16 @@ function ProjectDetail({
             }
             control={
               <Input
-                key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
                 className="w-full @min-[32rem]/settings-row:w-64"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
-                defaultValue={group.displayName}
-                onChange={() => {
-                  projectNameEditedRef.current = true;
-                }}
-                onBlur={(event) => {
-                  const wasEdited = projectNameEditedRef.current;
-                  projectNameEditedRef.current = false;
-                  void renameGroup(event.currentTarget, wasEdited);
-                }}
+                value={nameDraft?.text ?? group.displayName}
+                onChange={(event) => setNameDraft({ text: event.target.value })}
+                onBlur={() => void saveName()}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                  if (event.key === "Enter") event.currentTarget.blur();
+                  if (event.key === "Enter") void saveName();
                 }}
               />
             }
@@ -577,7 +582,7 @@ function ProjectDetail({
               group.memberProjects.some((member) => !hasDefaultProjectIcon(member)) ? (
                 <SettingResetButton
                   ariaLabel={gt`Reset project icon to default`}
-                  disabled={isSavingFavicon || !canEditGroup}
+                  disabled={!canEditGroup}
                   onClick={() => void setProjectIcon(defaultProjectIcon)}
                 />
               ) : null
@@ -589,7 +594,7 @@ function ProjectDetail({
                   variant="outline"
                   type="button"
                   aria-label={gt`Choose a project icon`}
-                  disabled={isSavingFavicon || !canEditGroup}
+                  disabled={!canEditGroup}
                   onClick={() => setIconPickerOpen(true)}
                 >
                   <T>Choose icon</T>
@@ -599,7 +604,7 @@ function ProjectDetail({
                   variant="outline"
                   type="button"
                   aria-label={gt`Choose a project icon file`}
-                  disabled={isSavingFavicon || !canEditGroup}
+                  disabled={!canEditGroup}
                   onClick={() => setFaviconPickerOpen(true)}
                 >
                   <T>Choose file</T>
@@ -615,9 +620,8 @@ function ProjectDetail({
                 control={
                   <Switch
                     checked={group.pinned}
-                    disabled={isOrganizing}
                     onCheckedChange={(checked) =>
-                      void organize(
+                      organize(
                         { pinned: Boolean(checked) },
                         checked ? gt`Couldn't pin project` : gt`Couldn't unpin project`,
                       )
@@ -633,9 +637,8 @@ function ProjectDetail({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={isOrganizing}
                     onClick={() =>
-                      void organize(
+                      organize(
                         { archived: !group.archived },
                         group.archived
                           ? gt`Couldn't unarchive project`

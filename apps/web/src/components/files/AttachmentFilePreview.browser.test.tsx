@@ -36,6 +36,32 @@ import { MermaidFilePreview } from "./MermaidFilePreview";
 import type { TextPreviewResult } from "./largeTextProtocol";
 import { ToastProvider } from "~/components/ui/toast";
 
+describe("pages the app cannot frame", () => {
+  it.each([
+    { label: "a page file in the draft", file: true, url: null },
+    { label: "a page on another workstation", file: false, url: "https://other.test/page.html" },
+  ])("shows the source of $label", async ({ file, url }) => {
+    const source = "<h1>Report</h1>";
+    refresh.mockResolvedValue(url);
+    using _fetch = stubGlobal("fetch", async () => new Response(source));
+    await using screen = await render(
+      <AttachmentFilePreview
+        name="page.html"
+        mimeType="text/html"
+        sizeBytes={source.length}
+        {...(file
+          ? { file: new Blob([source], { type: "text/html" }) }
+          : { asset: { environmentId: EnvironmentId.make("other"), attachmentId: "page" } })}
+      />,
+    );
+    await expect.element(screen.getByText(source)).toBeVisible();
+    expect(screen.container.querySelector("iframe")).toBeNull();
+    await expect
+      .element(screen.getByRole("button", { name: "Show rendered page" }))
+      .not.toBeInTheDocument();
+  });
+});
+
 describe("draft images", () => {
   it("previews a draft SVG from a data URL", async () => {
     const file = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'], {

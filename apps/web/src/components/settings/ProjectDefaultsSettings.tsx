@@ -23,9 +23,9 @@ import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsSelect } from "./SettingsSelect";
 import { useSettingReset } from "./useSettingReset";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { useOnlyWorkstation, useSettingsScope } from "./SettingsScopeContext";
 import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SETTINGS_PICKER_TRIGGER,
   SettingResetButton,
   SettingsRow,
   SettingsSection,
@@ -41,6 +41,7 @@ import {
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const onlyWorkstation = useOnlyWorkstation();
   const m = useMessages();
   const { scope, target, targets, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
@@ -131,15 +132,15 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       id="default-model"
       title={gt`Model`}
       description={
-        !unavailable && modelSource !== "project" && automaticModel
-          ? gt`Selected automatically.`
-          : undefined
+        modelSource !== "project" && automaticModel ? gt`Selected automatically.` : undefined
       }
       status={
         mixedModel
-          ? automaticModel
-            ? gt`Automatic defaults differ. Select one workstation or choose a shared model to edit effort.`
-            : gt`Defaults differ. Select one workstation or choose a shared model to edit effort.`
+          ? onlyWorkstation
+            ? gt`Defaults differ. Choose a shared model to edit effort.`
+            : automaticModel
+              ? gt`Automatic defaults differ. Select one workstation or choose a shared model to edit effort.`
+              : gt`Defaults differ. Select one workstation or choose a shared model to edit effort.`
           : (presentation.providerNote ?? effortDisabledReason)
       }
       resetAction={
@@ -160,7 +161,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={modelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              {...SETTINGS_PICKER_TRIGGER}
               {...(mixedModel
                 ? {
                     triggerLabel: automaticModel
@@ -187,7 +188,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 model={selection.model}
                 modelOptions={selection.options ?? []}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                {...SETTINGS_PICKER_TRIGGER}
                 onModelOptionsChange={(options) =>
                   setModel(createModelSelection(selection.instanceId, selection.model, options))
                 }
@@ -287,7 +288,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={fallbackModelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              {...SETTINGS_PICKER_TRIGGER}
               triggerAriaLabel={gt`Fallback model`}
               {...(mixedFallback
                 ? { triggerLabel: gt({ context: "values differ across targets" })`Mixed` }
@@ -321,7 +322,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 model={fallbackSelection.model}
                 modelOptions={fallbackSelection.options ?? []}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                {...SETTINGS_PICKER_TRIGGER}
                 onModelOptionsChange={(options) =>
                   updateSettings({
                     fallbackModelSelection: createModelSelection(

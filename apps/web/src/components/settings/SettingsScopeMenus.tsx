@@ -12,6 +12,7 @@ import {
 } from "../../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../../keybindings";
+import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../state/server";
@@ -38,6 +39,7 @@ import {
 } from "../ui/menu";
 import { PickerRowContent } from "../ui/picker-row-content";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { PROJECTS_SETTINGS_PATH } from "./settingsScopeNavigation";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 import {
   ALL_CHECKOUTS_VALUE,
@@ -68,8 +70,8 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/open-source-licenses",
 ]);
 
-// Nothing on these pages can differ between projects.
-const SETTINGS_WORKSTATION_PATHS: ReadonlySet<string> = new Set([
+/** Nothing on these pages can differ between projects, so they ignore a chosen one. */
+export const SETTINGS_WORKSTATION_PATHS: ReadonlySet<string> = new Set([
   "/settings/keybindings",
   "/settings/tasks",
   "/settings/network",
@@ -83,6 +85,34 @@ interface SettingsScopeMenuProps {
   readonly environments: readonly EnvironmentPresentation[];
   readonly singleEnvironment: boolean;
   readonly onChange: (next: SettingsScopeSearch) => void;
+}
+
+/** Where the header has room for the menus between a title and two actions. Three never have it. */
+const BESIDE_TITLE_CLASS_NAME = {
+  1: "md:@min-[40rem]/settings-header:order-none md:@min-[40rem]/settings-header:m-0 md:@min-[40rem]/settings-header:max-w-max md:@min-[40rem]/settings-header:flex-nowrap md:@min-[40rem]/settings-header:basis-0 md:@min-[40rem]/settings-header:p-0",
+  2: "md:@min-[48rem]/settings-header:order-none md:@min-[48rem]/settings-header:m-0 md:@min-[48rem]/settings-header:max-w-max md:@min-[48rem]/settings-header:flex-nowrap md:@min-[48rem]/settings-header:basis-0 md:@min-[48rem]/settings-header:p-0",
+  3: "",
+} as const;
+
+/** Beside the title where the header has room for the menus, on a line of its own elsewhere. */
+export function SettingsScopeRow({
+  menus,
+  children,
+}: {
+  readonly menus: keyof typeof BESIDE_TITLE_CLASS_NAME;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        // It grows before the title does, so a menu is cut only once the title has no room to give.
+        "order-last flex min-w-0 grow-9999 basis-full flex-wrap items-center gap-1 pb-1 max-md:px-2.5 md:-ms-2.5",
+        BESIDE_TITLE_CLASS_NAME[menus],
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** The scope menus of the page, each only when it offers a choice. */
@@ -101,23 +131,23 @@ export function SettingsScopeMenus({ pathname }: { pathname: string }) {
   const group = groups.find((candidate) => candidate.projectKey === search.project);
   const hasCheckouts =
     group !== undefined && settingsScopeCheckoutChoices(group, search).length > 0;
-  // A project chosen on another page still applies here, so it stays visible and changeable. The
-  // Projects page is itself the list to choose from.
+  // The Projects page is itself the list to choose from.
   const showsProject =
-    pathname !== "/settings/projects" &&
-    (search.project !== undefined ||
-      (groups.length > 0 && !SETTINGS_WORKSTATION_PATHS.has(pathname)));
+    pathname !== PROJECTS_SETTINGS_PATH &&
+    !SETTINGS_WORKSTATION_PATHS.has(pathname) &&
+    (search.project !== undefined || groups.length > 0);
   const showsEnvironment =
     environments.length > 1 ||
     (search.machine !== undefined &&
       !environments.some((environment) => environment.environmentId === search.machine));
-  if (!showsProject && !showsEnvironment && !hasCheckouts) return null;
+  const menus = [showsProject, showsEnvironment, hasCheckouts].filter(Boolean).length;
+  if (menus !== 1 && menus !== 2 && menus !== 3) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1 max-md:order-last max-md:basis-full max-md:px-2.5 max-md:pb-1 md:max-w-sm">
+    <SettingsScopeRow menus={menus}>
       {showsProject ? <ProjectScopeMenu {...props} /> : null}
       {showsEnvironment ? <EnvironmentScopeMenu {...props} /> : null}
       {hasCheckouts ? <CheckoutScopeMenu {...props} /> : null}
-    </div>
+    </SettingsScopeRow>
   );
 }
 
@@ -198,7 +228,7 @@ function ScopeMenu({
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
       render={<Button variant="ghost-muted" size="sm" />}
-      className="min-w-0 max-w-56"
+      className="min-w-0 max-w-56 shrink"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
@@ -305,7 +335,7 @@ function ScopeMenu({
           )
         }
       >
-        <div className="w-72 max-w-full">
+        <div className="w-72 phone:w-full">
           <MenuRadioGroup
             value={value}
             onValueChange={(next) => {
@@ -344,34 +374,32 @@ function ScopeMenu({
   );
 }
 
-function EnvironmentScopeMenu({
+/** The compact workstation menu of a page header. */
+export function EnvironmentMenu({
+  ariaLabel,
   value,
-  groups,
+  missingLabel,
   environments,
+  options = environments,
+  allOption = null,
   onChange,
-  singleEnvironment,
-}: SettingsScopeMenuProps) {
-  const messages = useMessages();
+}: {
+  readonly ariaLabel: string;
+  readonly value: string;
+  /** What the menu reads while `value` names none of the environments. */
+  readonly missingLabel: string;
+  readonly environments: readonly EnvironmentPresentation[];
+  /** The environments to offer, when not all of them. */
+  readonly options?: readonly EnvironmentPresentation[];
+  readonly allOption?: ScopeOption | null;
+  readonly onChange: (next: string) => void;
+}) {
   const gt = useGT();
   const setEnvironmentPinned = useSetEnvironmentPinned();
-  const resolved = resolveSettingsScope(value, groups, environments, messages);
-  const environmentValue = environmentAxisValue(
-    value,
-    resolved.kind === "checkout" ? resolved.environmentId : null,
-  );
-  const selected = environments.find(
-    (environment) => environment.environmentId === environmentValue,
-  );
-  const project = groups.find((group) => group.projectKey === value.project);
-  const memberEnvironmentIds = project
-    ? new Set(project.memberProjects.map((member) => member.environmentId))
-    : null;
-  const options = memberEnvironmentIds
-    ? environments.filter((environment) => memberEnvironmentIds.has(environment.environmentId))
-    : environments;
+  const selected = environments.find((environment) => environment.environmentId === value);
   return (
     <ScopeMenu
-      ariaLabel={gt`Workstation scope`}
+      ariaLabel={ariaLabel}
       icon={
         selected ? (
           <EnvironmentMachineIcon
@@ -381,27 +409,11 @@ function EnvironmentScopeMenu({
           />
         ) : null
       }
-      label={
-        selected
-          ? settingsScopeEnvironmentLabel(selected, environments)
-          : environmentValue !== ALL_ENVIRONMENTS_VALUE
-            ? gt`Unavailable workstation`
-            : singleEnvironment
-              ? gt`No workstations`
-              : gt`All workstations`
-      }
-      value={environmentValue}
-      onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
+      label={selected ? settingsScopeEnvironmentLabel(selected, environments) : missingLabel}
+      value={value}
+      onChange={onChange}
       searchLabel={gt`Search workstations`}
-      allOption={
-        singleEnvironment
-          ? null
-          : {
-              value: ALL_ENVIRONMENTS_VALUE,
-              label: gt`All workstations`,
-              icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
-            }
-      }
+      allOption={allOption}
       options={options.map((environment) => {
         const { primary, secondary } = settingsScopeEnvironmentLabels(environment, environments);
         return {
@@ -426,6 +438,57 @@ function EnvironmentScopeMenu({
           },
         };
       })}
+    />
+  );
+}
+
+function EnvironmentScopeMenu({
+  value,
+  groups,
+  environments,
+  onChange,
+  singleEnvironment,
+}: SettingsScopeMenuProps) {
+  const messages = useMessages();
+  const gt = useGT();
+  const resolved = resolveSettingsScope(value, groups, environments, messages);
+  const environmentValue = environmentAxisValue(
+    value,
+    resolved.kind === "checkout" ? resolved.environmentId : null,
+  );
+  const project = groups.find((group) => group.projectKey === value.project);
+  const memberEnvironmentIds = project
+    ? new Set(project.memberProjects.map((member) => member.environmentId))
+    : null;
+  return (
+    <EnvironmentMenu
+      ariaLabel={gt`Workstation scope`}
+      value={environmentValue}
+      missingLabel={
+        environmentValue !== ALL_ENVIRONMENTS_VALUE
+          ? gt`Unavailable workstation`
+          : singleEnvironment
+            ? gt`No workstations`
+            : gt`All workstations`
+      }
+      environments={environments}
+      options={
+        memberEnvironmentIds
+          ? environments.filter((environment) =>
+              memberEnvironmentIds.has(environment.environmentId),
+            )
+          : environments
+      }
+      allOption={
+        singleEnvironment
+          ? null
+          : {
+              value: ALL_ENVIRONMENTS_VALUE,
+              label: gt`All workstations`,
+              icon: <LayersIcon aria-hidden className="size-3.5 shrink-0" />,
+            }
+      }
+      onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
     />
   );
 }

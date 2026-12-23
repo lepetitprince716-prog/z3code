@@ -117,7 +117,7 @@ export function SettingsScopeNotice({
               })
           : [
               {
-                label: gt`All workstations`,
+                label: environments.length === 1 ? gt`All projects` : gt`All workstations`,
                 icon: <LayersIcon aria-hidden />,
                 search: {},
               },

@@ -106,11 +106,17 @@ describe("scoped settings targets", () => {
     expect(selected.environment).toBe(server);
   });
 
+  it("shows only connected environments' settings while one is connected", () => {
+    const selected = selectScopedSettingsEnvironments(all, environments, laptop.environmentId);
+    expect(selected.settingsEnvironments).toEqual([laptop, server]);
+  });
+
   it("keeps an offline named environment selected without falling back to primary", () => {
     const scope = resolveSettingsScope({ machine: offline.environmentId }, [], environments);
     const selected = selectScopedSettingsEnvironments(scope, environments, laptop.environmentId);
     expect(selected.environments).toEqual([offline]);
     expect(selected.connectedEnvironments).toEqual([]);
+    expect(selected.settingsEnvironments).toEqual([offline]);
     expect(selected.environment).toBeNull();
     expect(
       planScopedSettingsPatch(scope, environments, { promptSuggestionsEnabled: true }),
