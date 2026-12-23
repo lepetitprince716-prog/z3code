@@ -1945,6 +1945,34 @@ describe("MessagesTimeline attachments", () => {
     await expect.element(card.getByRole("button", { name: "Show fewer" })).toBeVisible();
   });
 
+  it("prints every loaded turn in order, not only those near the screen, and names what is missing", async () => {
+    const texts = Array.from({ length: 80 }, (_, index) => `Question ${index}`);
+    await using screen = await renderTimeline(
+      texts.map((text, index) => message(text, {}, `printed-${index}`)),
+      {
+        historyControls: {
+          hasMoreHistory: true,
+          loading: false,
+          error: null,
+          onLoadEarlier: () => {},
+        },
+        onLoadWholeThread: async () => true,
+      },
+    );
+    const printed = () =>
+      [...screen.container.querySelectorAll(".timeline-print-copy [data-user-message-body]")].map(
+        (body) => body.textContent,
+      );
+
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(printed()).toEqual(texts);
+    expect(screen.container.querySelector(".timeline-print-copy")?.textContent).toMatch(
+      /^Turns before .+ were not printed\./,
+    );
+    window.dispatchEvent(new Event("afterprint"));
+    await expect.poll(printed).toEqual([]);
+  });
+
   it("tells changed files of one name apart by folder in a narrow window", async () => {
     const runId = RunId.make("run-same-names");
     await using screen = await renderTimeline(

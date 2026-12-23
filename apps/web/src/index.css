@@ -2674,10 +2674,8 @@ code,
   }
 }
 
-/* Paper gets the conversation, or the Settings or Usage page over it, and nothing around it.
-   printing.ts gives the timeline's rows their order: the list places them by measured heights,
-   which a page of another width does not have. The timeline is virtual, so the rows it holds
-   around the screen are all there is to print. */
+/* Paper gets the conversation, or the Settings or Usage page over it, and nothing around it. The
+   timeline is virtual, so TimelinePrintCopy holds every row while the browser takes a print. */
 @media print {
   *,
   *::before,
@@ -2686,11 +2684,10 @@ code,
   }
 
   body:not(:has([data-app-modal]))
-    :has(.messages-timeline-scroll)
-    > :not(:has(.messages-timeline-scroll), .messages-timeline-scroll),
+    :has(.timeline-print-copy)
+    > :not(:has(.timeline-print-copy), .timeline-print-copy),
   body:not(:has([data-app-modal])) > :not(#root),
   [data-workspace-area="panel"],
-  :has(> .messages-timeline-row-frame)[style*="top: -"],
   body:has([data-app-modal]) > #root,
   [data-workspace-area="settings-nav"],
   [data-slot="scroll-area-scrollbar"],
@@ -2701,8 +2698,8 @@ code,
   html,
   body,
   #root,
-  :has(.messages-timeline-scroll),
-  .messages-timeline-scroll,
+  :has(.timeline-print-copy),
+  .timeline-print-copy,
   :has([data-app-modal]),
   [data-app-modal],
   [data-app-modal] :is(.min-h-0, .overflow-y-auto, [data-slot="scroll-area-viewport"]) {
@@ -2725,16 +2722,5 @@ code,
   [data-app-modal],
   [data-app-modal] * {
     print-color-adjust: exact;
-  }
-
-  :has(> * > .messages-timeline-row-frame) {
-    display: flex !important;
-    height: auto !important;
-    flex-direction: column;
-  }
-
-  :has(> .messages-timeline-row-frame) {
-    position: static !important;
-    contain: none !important;
   }
 }

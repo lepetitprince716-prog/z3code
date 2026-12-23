@@ -6377,6 +6377,20 @@
   "570979af44ad1b2d": "User message",
   "f7e17fa98210e03d": "Drop files to attach",
   "05d9e1b5134052c8": "Scroll to end",
+  "d1346395b756661d": "Loading the whole conversation…",
+  "9640b6b44bdbb85e": "Couldn't load the whole conversation.",
+  "92ceef6b9faa5287": "Some turns were not printed",
+  "933cad9ab622e8c2": "They were not loaded yet.",
+  "36e7d960c0eb0df8": "Print all turns",
+  "465c7cb0760c2acc": "Some turns here were not printed.",
+  "f888bbaa66a52c3e": [
+    "Turns before ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " were not printed."
+  ],
   "defb5e11e0f37e53": "Failed",
   "caaf7d300d641e37": "Stopped",
   "d7dd8bda8962c48f": "Pasted text",

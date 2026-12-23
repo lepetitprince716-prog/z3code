@@ -679,6 +679,22 @@ export default function ChatView(props: ChatViewProps) {
         }),
     };
   })() as MessagesTimelineHistoryControls | undefined;
+  const loadWholeThread = useStableCallback(async () => {
+    if (routeThreadDetailRef === null) return true;
+    const { environmentId, threadId } = routeThreadDetailRef;
+    for (;;) {
+      const history = appAtomRegistry.get(
+        environmentThreadDetails.historyAtom(routeThreadDetailRef),
+      );
+      const gapSeamItemId = history.gaps?.[0]?.seamItemId;
+      if (!history.hasMoreHistory && gapSeamItemId === undefined) return true;
+      const loaded = await loadEarlierThreadHistory({
+        environmentId,
+        input: { threadId, ...(gapSeamItemId === undefined ? {} : { gapSeamItemId }) },
+      });
+      if (loaded._tag !== "Success" || loaded.value._tag !== "loaded") return false;
+    }
+  });
   const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverVisibleTurnItems);
   // Queued messages have no turn item until starting, so cancellation must retire their optimistic rows
   // separately.
@@ -3657,7 +3673,9 @@ export default function ChatView(props: ChatViewProps) {
                   displayThreadKey={displayedTimelineKey}
                   announceTurnStatus={!isProviderSubagent}
                   // A fork would promote the side chat.
-                  {...(embedded ? {} : { onForkFromRun: onForkFromRunStable })}
+                  {...(embedded
+                    ? {}
+                    : { onForkFromRun: onForkFromRunStable, onLoadWholeThread: loadWholeThread })}
                   onOpenThread={onOpenRelatedThreadStable}
                   parentThreadLink={parentThreadLink}
                   workflowOpening={workflowOpening}

@@ -20,6 +20,10 @@ Configure **Settings → Chat → Tool calls in chat** to reduce noise in the co
 
 Approvals, questions, and errors are always shown. Searching with Find temporarily reveals hidden intermediate messages. Find skips the steps this setting hides.
 
+## Print a conversation
+
+Use your browser's print command. It prints the turns the page has loaded, in the light palette, without the sidebar and panels. A long thread loads its earlier turns only when you scroll to them, so the printout says which turns it leaves out. Choose **Print all turns** in the notice that follows to load the rest and print again.
+
 ## Screen reader announcements
 
 Configure **Settings → Chat → Screen reader announcements** to hear turn progress for the open thread (per device/browser):

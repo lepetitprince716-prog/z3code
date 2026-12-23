@@ -112,6 +112,7 @@ import { TimelineEvent } from "./TimelineEvent";
 
 import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
+import { TimelinePrintCopy } from "./TimelinePrintCopy";
 import { THREAD_FIND_BAR_SPACE_CONTENT_STYLE, ThreadFindBarSpace } from "./ThreadFindBar";
 import { TurnFoldMotion } from "./TurnFoldMotion";
 import {
@@ -357,6 +358,8 @@ interface MessagesTimelineProps {
   emptyPlaceholderInset: number;
   topFadeEnabled?: boolean;
   historyControls?: MessagesTimelineHistoryControls | undefined;
+  /** Loads every turn for a print; absent where the conversation is not what prints. */
+  onLoadWholeThread?: () => Promise<boolean>;
   findExpanded?: boolean;
   findQuery?: string;
   /** Whether the matches include steps and changed files. */
@@ -406,6 +409,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   awaitingRequestId = null,
   listRef,
   timelineEntries,
+  onLoadWholeThread,
   findOpen = false,
   findExpanded = false,
   findQuery = "",
@@ -1544,6 +1548,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
           ))
       : null;
+  const renderPrintedRow = (row: MessagesTimelineRow) => (
+    <TimelineRowCtx value={sharedState}>
+      <TimelineRowContent row={row} />
+    </TimelineRowCtx>
+  );
   const renderItem = ({ item }: { item: MessagesTimelineRow }) => (
     <TimelineRowCtx value={sharedState}>
       {gapControls(item.id)}
@@ -1693,6 +1702,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 ListFooterComponent={timelineListFooter}
                 ListFooterComponentStyle={TIMELINE_LIST_FOOTER_STYLE}
               />
+              {onLoadWholeThread ? (
+                <TimelinePrintCopy
+                  heading={parentThreadLink === null ? null : listHeaderLeadingContent}
+                  rows={rows}
+                  renderRow={renderPrintedRow}
+                  history={{
+                    hasMoreHistory: historyControls?.hasMoreHistory ?? false,
+                    rowsAfterGap: gapSeamsByRow,
+                    onLoadAll: onLoadWholeThread,
+                  }}
+                  timestampFormat={timestampFormat}
+                />
+              ) : null}
               <TurnFoldMotion
                 listRef={listRef}
                 threadKey={listIdentityKey}
