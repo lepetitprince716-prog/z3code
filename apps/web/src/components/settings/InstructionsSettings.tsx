@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthInstructionsManageScope,
+  AuthSettingsWriteScope,
   WORKSTATION_NOTE_MAX_BYTES,
   type ConfigInventory,
   type EnvironmentId,
@@ -20,10 +21,21 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 
-import { useEnvironments } from "../../state/environments";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
+import {
+  useEnvironment,
+  useEnvironments,
+  type EnvironmentPresentation,
+} from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
+import {
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+  useEnvironmentsWithScope,
+} from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -40,7 +52,12 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFold, SettingsFoldedText } from "./SettingsFold";
+import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
+import { SettingsLongList } from "./SettingsLongList";
 import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -74,6 +91,8 @@ interface Peer {
 
 interface Actions {
   readonly peers: ReadonlyArray<Peer>;
+  /** Nothing can be changed while the workstation is away. */
+  readonly away: boolean;
   readonly edit: (file: InstructionFile, styleBlock?: boolean) => void;
   readonly share: (file: InstructionFile, tool: InstructionTool) => void;
   readonly acceptStyle: (leak: InstructionStyleLeak, accepted: boolean) => void;
@@ -132,17 +151,19 @@ function usePeers(current: EnvironmentId): ReadonlyArray<Peer> {
   }));
 }
 
+const isAway = (environment: EnvironmentPresentation | null) =>
+  environment !== null && environment.connection.phase !== "connected";
+
 export function InstructionsSettingsPanel() {
-  const { environment, scope } = useSettingsScope();
-  if (environment === null) {
-    return (
-      <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          <T>Connect a workstation to see its instruction files.</T>
-        </p>
-      </SettingsPageContainer>
-    );
+  const { environment: connected, environments, scope } = useSettingsScope();
+  const [shownId, setShownId] = useState(connected?.environmentId ?? null);
+  const shown = environments.find(({ environmentId }) => environmentId === shownId) ?? null;
+  // An open editor belongs to its workstation, so a break in the connection does not move the page.
+  const environment = isAway(shown) ? shown : connected;
+  if (environment !== null && environment.environmentId !== shownId) {
+    setShownId(environment.environmentId);
   }
+  if (environment === null) return <NothingRead />;
   const projectId =
     scope.kind === "checkout"
       ? scope.checkout.id
@@ -153,19 +174,28 @@ export function InstructionsSettingsPanel() {
   return <InstructionsPage key={`${target.environmentId}:${projectId ?? ""}`} target={target} />;
 }
 
+function NothingRead() {
+  return (
+    <SettingsPageContainer>
+      <SettingsGroup>
+        <SettingsEmpty title={<T>Connect a workstation to see its instruction files.</T>} />
+      </SettingsGroup>
+    </SettingsPageContainer>
+  );
+}
+
 function InstructionsPage({ target }: { readonly target: Target }) {
   const gt = useGT();
-  const canManage = useEnvironmentScope(target.environmentId, AuthInstructionsManageScope);
-  if (!canManage) {
+  if (useEnvironmentScopeDenied(target.environmentId, AuthInstructionsManageScope)) {
     return (
       <SettingsPageContainer>
         <SettingsSection id="instructions" title={gt`Instruction files`}>
-          <SettingsRow
-            title={<T>This session cannot open instruction files here</T>}
+          <SettingsEmpty
+            title={<T>This browser may not open instruction files here</T>}
             description={
               <T>
-                They include files in the home folder, so they need the Edit instruction files
-                permission. Open z3code on that machine, or pair again with that permission.
+                Open z3code on that workstation, or pair again with the Edit instruction files
+                permission.
               </T>
             }
           />
@@ -180,8 +210,9 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const gt = useGT();
   const setting = useSearchableSetting();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const writable = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const save = useAtomCommand(serverEnvironment.updateSettings);
+  const environments = useEnvironment(environmentId)?.label;
+  const writable = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const update = useUpdateEnvironmentSettings(environmentId);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (settings === null) return null;
@@ -189,48 +220,65 @@ function WorkstationNoteRow({ environmentId }: { environmentId: EnvironmentId })
   const text = draft ?? saved;
   const bytes = new TextEncoder().encode(text).byteLength;
   const tooLong = bytes > WORKSTATION_NOTE_MAX_BYTES;
-  const commit = async () => {
+  const commit = () => {
     setSaving(true);
-    const result = await save({ environmentId, input: { patch: { workstationNote: text } } });
-    setSaving(false);
-    if (result._tag === "Success") setDraft(null);
+    update(
+      { workstationNote: text },
+      {
+        onSaved: () => {
+          setSaving(false);
+          setDraft(null);
+        },
+        onFailed: () => setSaving(false),
+      },
+    );
   };
   return (
     <SettingsSection id="instructions-local" title={gt`This workstation`}>
       <SettingsRow
         {...setting("workstation-note")}
-        description={gt`Added after the runtime details in new agent sessions on this workstation. Never copied to other workstations.`}
+        description={gt`Every new agent session on this workstation reads it.`}
+        status={
+          writable
+            ? null
+            : gt`This connection lacks permission to change settings on ${{ environments }}.`
+        }
         control={
           <div className="flex items-center gap-2">
-            <span
-              className={tooLong ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
-            >
-              {gt`${{ bytes }}/${{ limit: WORKSTATION_NOTE_MAX_BYTES }} bytes`}
-            </span>
+            {bytes > WORKSTATION_NOTE_MAX_BYTES * 0.8 ? (
+              <span
+                className={tooLong ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
+              >
+                {gt`${{ bytes }}/${{ limit: WORKSTATION_NOTE_MAX_BYTES }} bytes`}
+              </span>
+            ) : null}
             {text !== saved ? (
               <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
                 <T>Cancel</T>
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              disabled={!writable || saving || tooLong || text === saved}
-              onClick={() => void commit()}
-            >
-              <T>Save</T>
-            </Button>
+            {text !== saved ? (
+              <Button size="sm" disabled={!writable || saving || tooLong} onClick={commit}>
+                <T>Save</T>
+              </Button>
+            ) : null}
           </div>
         }
       >
-        <Textarea
-          aria-label={gt`Workstation note`}
-          rows={2}
-          value={text}
-          readOnly={!writable || saving}
-          aria-invalid={tooLong}
-          placeholder={gt`For example: Use this workstation for builds and browser tests.`}
-          onChange={(event) => setDraft(event.target.value)}
-        />
+        <div className="pt-2 pb-1">
+          <Textarea
+            aria-label={gt`Workstation note`}
+            rows={2}
+            value={text}
+            readOnly={!writable || saving}
+            aria-invalid={tooLong}
+            placeholder={gt`For example: Use this workstation for builds and browser tests.`}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) =>
+              restoreOnEscape(event, text !== saved && !saving, () => setDraft(null))
+            }
+          />
+        </div>
       </SettingsRow>
     </SettingsSection>
   );
@@ -252,6 +300,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
     reportFailure: false,
   });
   const peers = usePeers(target.environmentId);
+  const away = isAway(useEnvironment(target.environmentId));
   const [editing, setEditing] = useState<{
     readonly file: InstructionFile;
     readonly styleBlock: boolean;
@@ -270,30 +319,19 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
   };
 
   if (query.data === null) {
+    if (away) return <NothingRead />;
     return (
       <SettingsPageContainer>
         <SettingsSection id="instructions" title={gt`Instruction files`}>
           {query.error === null ? (
-            <SettingsRow
-              title={
-                <span className="inline-flex items-center gap-2">
-                  <Spinner size="sm" tone="muted" />
-                  <T>Reading instruction files…</T>
-                </span>
-              }
-              role="status"
-              aria-busy="true"
-            />
+            <SettingsEmpty role="status" title={<T>Reading instruction files…</T>} />
           ) : (
-            <SettingsRow
-              title={<T>Couldn't read the instruction files</T>}
-              description={<span role="alert">{query.error}</span>}
-              control={
-                <Button variant="outline" size="sm" onClick={() => query.refresh()}>
-                  <T>Try again</T>
-                </Button>
-              }
-            />
+            <SettingsEmpty title={<T>Couldn't read the instruction files</T>}>
+              <SettingsFoldedText summary={gt`Details`}>{query.error}</SettingsFoldedText>
+              <Button variant="outline" size="sm" onClick={() => query.refresh()}>
+                <T>Try again</T>
+              </Button>
+            </SettingsEmpty>
           )}
         </SettingsSection>
       </SettingsPageContainer>
@@ -309,6 +347,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
     });
   const actions: Actions = {
     peers,
+    away,
     edit: (file, styleBlock = false) => setEditing({ file, styleBlock }),
     update: (file, peer) => setUpdating({ file, peer }),
     share: async (file, tool) => {
@@ -324,7 +363,7 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
           description: gt`Added to ${{ target: result.value.path }}`,
         });
       } else if (!isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not share ${{ file: file.path }}`, squashAtomCommandFailure(result));
+        reportFailure(gt`Couldn't share ${{ file: file.path }}`, squashAtomCommandFailure(result));
       }
     },
     acceptStyle: async (leak, accepted) => {
@@ -334,54 +373,42 @@ function InstructionsOverviewView({ target }: { readonly target: Target }) {
       });
       registry.refresh(overviewAtom);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        reportFailure(gt`Could not update the style check`, squashAtomCommandFailure(result));
+        reportFailure(gt`Couldn't update the style check`, squashAtomCommandFailure(result));
       }
     },
   };
   const shared = sharedFiles(overview);
+  const unknownTools = overview.tools.filter(
+    (tool) =>
+      tool.style.kind === "unknown" &&
+      tool.loads.length === 0 &&
+      toolFiles(overview, tool).length === 0,
+  );
 
   return (
     <SettingsPageContainer>
-      <p className="text-sm text-muted-foreground">
-        {overview.projectRoot === undefined ? (
-          <T>
-            User-level files on this workstation. Choose a project above to add its project files.
-          </T>
-        ) : (
-          <T>
-            User-level files and the files of{" "}
-            <code>
-              <Var>{overview.projectRoot}</Var>
-            </code>
-            .
-          </T>
-        )}
-      </p>
-      <WorkstationNoteRow environmentId={target.environmentId} />
       <StyleCheck overview={overview} actions={actions} />
-      <div className="@container/instructions">
-        <div className="grid items-start gap-6 @min-[60rem]/instructions:grid-cols-2">
-          <SettingsSection id="instructions-shared" title={gt`Shared`}>
-            {shared.length === 0 ? (
-              <SettingsRow title={<T>No file is read by more than one tool</T>} />
-            ) : (
-              shared.map((file) => (
-                <FileRow key={file.id} file={file} overview={overview} actions={actions} />
-              ))
-            )}
-          </SettingsSection>
-          <div className="grid gap-6">
-            {overview.tools.map((tool) => (
-              <ToolSection
-                key={tool.instanceId}
-                tool={tool}
-                overview={overview}
-                actions={actions}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
+      {shared.length === 0 ? null : (
+        <SettingsSection id="instructions-shared" title={gt`Read by several agents`}>
+          {shared.map((file) => (
+            <FileRow key={file.id} file={file} overview={overview} actions={actions} />
+          ))}
+        </SettingsSection>
+      )}
+      {overview.tools
+        .filter((tool) => !unknownTools.includes(tool))
+        .map((tool) => (
+          <ToolSection key={tool.instanceId} tool={tool} overview={overview} actions={actions} />
+        ))}
+      {unknownTools.length === 0 ? null : (
+        <SettingsSection id="instructions-unknown" title={gt`Other agents`}>
+          <SettingsRow
+            title={unknownTools.map((tool) => tool.name).join(", ")}
+            description={gt`z3code does not know where they read instructions from.`}
+          />
+        </SettingsSection>
+      )}
+      <WorkstationNoteRow environmentId={target.environmentId} />
       <InventorySection environmentId={target.environmentId} peers={peers} />
       {editing === null ? null : (
         <InstructionFileEditor
@@ -437,24 +464,23 @@ function FileRow({
   const sharers = shareCandidates(overview, file);
   return (
     <SettingsRow
-      title={<span className="font-mono text-xs break-all">{file.path}</span>}
+      title={<span className="break-all">{file.path}</span>}
       description={
         <>
-          {readers.join(", ")}
+          {[...readers, file.exists ? formatBytes(file.bytes ?? 0) : gt`Not created`].join(" · ")}
           {file.editable ? null : (
             <span className="block">
-              <T>It resolves outside its tool's folder, so edit it where it lives.</T>
+              <T>It lives outside its tool&apos;s folder, so edit it there.</T>
             </span>
           )}
           <Copies file={file} actions={actions} />
         </>
       }
-      status={file.exists ? formatBytes(file.bytes ?? 0) : gt`Not created`}
       control={
         <span className="flex gap-2">
           {sharers.length === 0 ? null : (
             <Menu>
-              <MenuTrigger render={<Button variant="outline" size="sm" />}>
+              <MenuTrigger disabled={actions.away} render={<Button variant="outline" size="sm" />}>
                 <T>Share with</T>
               </MenuTrigger>
               <MenuPopup align="end">
@@ -469,7 +495,7 @@ function FileRow({
           <Button
             variant="outline"
             size="sm"
-            disabled={!file.editable}
+            disabled={actions.away || !file.editable}
             onClick={() => actions.edit(file, styleBlock)}
           >
             {file.exists ? gt({ context: "verb, opens a file in an editor" })`Edit` : gt`Create`}
@@ -483,54 +509,33 @@ function FileRow({
 function Copies({ file, actions }: { readonly file: InstructionFile; readonly actions: Actions }) {
   const gt = useGT();
   if (file.scope !== "user" || actions.peers.length === 0) return null;
+  // Only a copy someone can act on is worth a line.
+  const outdated = actions.peers.flatMap((peer) => {
+    const state = copyState(file, peer.read);
+    return state.kind === "different" || state.kind === "missing" ? [{ peer, state }] : [];
+  });
+  if (outdated.length === 0) return null;
   return (
-    <ul className="mt-1 grid gap-0.5">
-      {actions.peers.map((peer) => {
-        const state = copyState(file, peer.read);
-        let label;
-        switch (state.kind) {
-          case "same":
-            label = gt({ context: "a file's copy on another workstation" })`same`;
-            break;
-          case "different":
-            label = gt({ context: "a file's copy on another workstation" })`different`;
-            break;
-          case "missing":
-            label = gt({ context: "a file's copy on another workstation" })`missing`;
-            break;
-          case "not-read":
-            label = gt`no tool there reads it`;
-            break;
-          case "offline":
-            label = gt({ context: "a workstation" })`offline`;
-            break;
-          case "no-permission":
-            label = gt`no permission to read it there`;
-            break;
-          case "reading":
-            label = gt`reading…`;
-            break;
-          case "failed":
-            label = gt`couldn't read it there`;
-            break;
-        }
-        const canUpdate =
-          file.exists && (state.kind === "different" || state.kind === "missing")
-            ? state.copy.editable
-            : false;
-        return (
-          <li key={peer.environmentId} className="flex items-center gap-2 text-xs">
-            <span>
-              {peer.label}: {label}
-            </span>
-            {canUpdate ? (
-              <Button variant="outline" size="compact" onClick={() => actions.update(file, peer)}>
-                {gt({ context: "verb, copies this workstation's file to another" })`Update`}
-              </Button>
-            ) : null}
-          </li>
-        );
-      })}
+    <ul className="mt-1 grid gap-1">
+      {outdated.map(({ peer, state }) => (
+        <li key={peer.environmentId} className="flex items-center gap-2 text-xs">
+          <span>
+            {state.kind === "different"
+              ? gt`Different on ${{ workstation: peer.label }}`
+              : gt`Missing on ${{ workstation: peer.label }}`}
+          </span>
+          {file.exists && state.copy.editable ? (
+            <Button
+              variant="outline"
+              size="compact"
+              disabled={actions.away}
+              onClick={() => actions.update(file, peer)}
+            >
+              {gt({ context: "verb, copies this workstation's file to another" })`Update`}
+            </Button>
+          ) : null}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -574,65 +579,70 @@ function InventorySection({
           query.data,
           peers.map(({ environmentId: id, inventory }) => ({ environmentId: id, read: inventory })),
         );
+  const kindLabel = (kind: (typeof rows)[number]["item"]["kind"]) =>
+    kind === "skill" ? gt`Skill` : kind === "plugin" ? gt`Plugin` : gt`MCP server`;
   return (
     <SettingsSection id="instructions-inventory" title={gt`Skills, plugins and MCP servers`}>
       {query.data === null ? (
-        <SettingsRow
-          title={
-            query.error === null ? (
-              <span className="inline-flex items-center gap-2">
-                <Spinner size="sm" tone="muted" />
-                <T>Reading…</T>
-              </span>
-            ) : (
-              <span role="alert">{query.error}</span>
-            )
-          }
-        />
+        query.error === null ? (
+          <SettingsEmpty role="status" title={<T>Reading…</T>} />
+        ) : (
+          <SettingsEmpty title={gt`Couldn't read what is installed`}>
+            <SettingsFoldedText summary={gt`Details`}>{query.error}</SettingsFoldedText>
+          </SettingsEmpty>
+        )
       ) : rows.length === 0 ? (
-        <SettingsRow title={<T>No user-level skill, plugin or MCP server found</T>} />
+        <SettingsEmpty title={<T>No user-level skill, plugin or MCP server found</T>} />
       ) : (
-        rows.map((row) => (
-          <SettingsRow
-            key={row.key}
-            title={row.item.name}
-            description={
-              <>
-                <span className="block">
-                  {row.here
-                    ? row.item.tools.join(", ")
-                    : gt`Not on this workstation; found on another`}
-                </span>
-                <span className="block font-mono text-xs break-all">{row.item.location}</span>
-                {row.copies.length === 0 ? null : (
-                  <span className="block text-xs">
-                    {row.copies
-                      .map((copy) => `${labelOf(copy.environmentId)}: ${stateLabel(copy.state)}`)
-                      .join(" · ")}
-                  </span>
-                )}
-              </>
-            }
-            status={
-              row.item.kind === "skill"
-                ? gt`Skill`
-                : row.item.kind === "plugin"
-                  ? gt`Plugin`
-                  : gt`MCP server`
-            }
-          />
-        ))
+        <SettingsLongList
+          rows={rows.map((row) => (
+            <InventoryRow
+              key={row.key}
+              name={row.item.name}
+              summary={`${kindLabel(row.item.kind)} · ${
+                row.here ? row.item.tools.join(", ") : gt`Not on this workstation`
+              }`}
+              location={row.item.location}
+              copies={row.copies.map(
+                (copy) => `${labelOf(copy.environmentId)}: ${stateLabel(copy.state)}`,
+              )}
+            />
+          ))}
+        />
       )}
-      <SettingsRow
-        title={<T>Not copied between workstations</T>}
-        description={
-          <T>
-            Compared by name, folder and contents. Install each one on every workstation with its
-            own tool. Some tools list skills only after you start a session.
-          </T>
-        }
-      />
     </SettingsSection>
+  );
+}
+
+function InventoryRow({
+  name,
+  summary,
+  location,
+  copies,
+}: {
+  readonly name: string;
+  readonly summary: string;
+  readonly location: string;
+  readonly copies: ReadonlyArray<string>;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <SettingsListRow
+      title={name}
+      subtitle={summary}
+      expanded={open}
+      onOpen={() => setOpen((current) => !current)}
+      detail={
+        open ? (
+          <div className="grid gap-1 text-xs wrap-anywhere text-muted-foreground select-text">
+            <span>{location}</span>
+            {copies.map((copy) => (
+              <span key={copy}>{copy}</span>
+            ))}
+          </div>
+        ) : null
+      }
+    />
   );
 }
 
@@ -661,62 +671,10 @@ function ToolSection({
         <ProviderInstanceIcon
           driverKind={tool.driver}
           displayName={tool.name}
-          badgeContent="none"
           iconClassName="size-4"
         />
       }
-      headerAction={
-        <span className="text-xs text-muted-foreground">
-          {gt`${{ size: formatBytes(tool.totalBytes) }} in ${plural(
-            { count: tool.loads.length },
-            {
-              one: part`${{ count: tool.loads.length }} file`,
-              other: part`${{ count: tool.loads.length }} files`,
-            },
-          )}`}
-        </span>
-      }
     >
-      <SettingsRow
-        title={
-          tool.matchesLastSession ? (
-            <T>Load order matches the last session</T>
-          ) : (
-            <T>Expected load order</T>
-          )
-        }
-        description={
-          tool.loads.length === 0 ? (
-            tool.driver === "acpRegistry" && tool.style.kind === "unknown" ? (
-              <T>z3code does not know where this agent reads instructions from.</T>
-            ) : (
-              <T>No instruction file yet.</T>
-            )
-          ) : (
-            <ol className="mt-1 grid gap-0.5">
-              {tool.loads.map((load) => (
-                <LoadLine key={`${load.depth}:${load.path}`} load={load} />
-              ))}
-            </ol>
-          )
-        }
-      />
-      {tool.lastSessionFiles === undefined ? null : (
-        <SettingsRow
-          title={<T>The last session used a different file list or order</T>}
-          description={
-            tool.lastSessionFiles.length === 0 ? (
-              <T>The agent reported no instruction files for this project.</T>
-            ) : (
-              <ul className="mt-1 grid gap-0.5 font-mono break-all select-text">
-                {tool.lastSessionFiles.map((path) => (
-                  <li key={path}>{path}</li>
-                ))}
-              </ul>
-            )
-          }
-        />
-      )}
       {own
         .filter((file) => tool.style.kind !== "output-style" || file.id !== styleFileId)
         .map((file) => (
@@ -733,6 +691,7 @@ function ToolSection({
             <Button
               variant="outline"
               size="sm"
+              disabled={actions.away}
               onClick={() => actions.acceptStyle(intended, false)}
             >
               <T>Check again</T>
@@ -740,35 +699,86 @@ function ToolSection({
           }
         />
       )}
-      <SettingsRow
-        title={<T>Sharing</T>}
-        description={
-          <>
-            {tool.include === "import-line" ? (
-              <T>Includes another file with an @path line.</T>
-            ) : tool.include === "config-entry" ? (
-              <T>Includes other files through the instructions list in opencode.json.</T>
+      <SettingsFold
+        title={<T>What it reads</T>}
+        summary={gt`${plural(
+          { count: tool.loads.length },
+          {
+            one: part`${{ count: tool.loads.length }} file`,
+            other: part`${{ count: tool.loads.length }} files`,
+          },
+        )}, ${{ size: formatBytes(tool.totalBytes) }}`}
+      >
+        <SettingsRow
+          title={
+            tool.matchesLastSession ? (
+              <T>Load order matches the last session</T>
             ) : (
-              <T>Cannot include another file; it reads only the files listed here.</T>
-            )}
-            {tool.trustedFoldersOnly === true ? (
-              <span className="block">
-                <T>
-                  This list assumes a trusted project. Without trust, Pi skips project prompts, not
-                  context files.
-                </T>
-              </span>
-            ) : null}
-            {tool.checkedAgainst ? (
-              <span className="block">
-                <T>
-                  Loading rules for <Var>{tool.checkedAgainst}</Var>.
-                </T>
-              </span>
-            ) : null}
-          </>
-        }
-      />
+              <T>Expected load order</T>
+            )
+          }
+          description={
+            tool.loads.length === 0 ? (
+              tool.driver === "acpRegistry" && tool.style.kind === "unknown" ? (
+                <T>z3code does not know where this agent reads instructions from.</T>
+              ) : (
+                <T>No instruction file yet.</T>
+              )
+            ) : (
+              <ol className="mt-1 grid gap-0.5">
+                {tool.loads.map((load) => (
+                  <LoadLine key={`${load.depth}:${load.path}`} load={load} />
+                ))}
+              </ol>
+            )
+          }
+        />
+        {tool.lastSessionFiles === undefined ? null : (
+          <SettingsRow
+            title={<T>The last session used a different file list or order</T>}
+            description={
+              tool.lastSessionFiles.length === 0 ? (
+                <T>The agent reported no instruction files for this project.</T>
+              ) : (
+                <ul className="mt-1 grid gap-0.5 break-all select-text">
+                  {tool.lastSessionFiles.map((path) => (
+                    <li key={path}>{path}</li>
+                  ))}
+                </ul>
+              )
+            }
+          />
+        )}
+        <SettingsRow
+          title={<T>Sharing</T>}
+          description={
+            <>
+              {tool.include === "import-line" ? (
+                <T>Includes another file with an @path line.</T>
+              ) : tool.include === "config-entry" ? (
+                <T>Includes other files through the instructions list in opencode.json.</T>
+              ) : (
+                <T>Cannot include another file; it reads only the files listed here.</T>
+              )}
+              {tool.trustedFoldersOnly === true ? (
+                <span className="block">
+                  <T>
+                    This list assumes a trusted project. Without trust, Pi skips project prompts,
+                    not context files.
+                  </T>
+                </span>
+              ) : null}
+              {tool.checkedAgainst ? (
+                <span className="block">
+                  <T>
+                    Loading rules for <Var>{tool.checkedAgainst}</Var>.
+                  </T>
+                </span>
+              ) : null}
+            </>
+          }
+        />
+      </SettingsFold>
     </SettingsSection>
   );
 }
@@ -788,7 +798,7 @@ function LoadLine({ load }: { readonly load: InstructionLoad }) {
       className="flex min-w-0 items-baseline gap-2 text-xs"
       style={{ paddingInlineStart: `${load.depth}rem` }}
     >
-      <span className="min-w-0 font-mono break-all select-text">{load.path}</span>
+      <span className="min-w-0 break-all select-text">{load.path}</span>
       <span className="shrink-0 text-muted-foreground">
         {[via, formatBytes(load.bytes)].filter((part) => part.length > 0).join(" · ")}
       </span>
@@ -865,7 +875,7 @@ function StyleRow({
           <Button
             variant="outline"
             size="sm"
-            disabled={!styleFile.editable}
+            disabled={actions.away || !styleFile.editable}
             onClick={() => actions.edit(styleFile, blockMissing)}
           >
             {blockMissing ? gt`Add style` : gt`Edit style`}
@@ -902,7 +912,12 @@ function StyleCheck({
             </T>
           }
           control={
-            <Button variant="outline" size="sm" onClick={() => actions.acceptStyle(leak, true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={actions.away}
+              onClick={() => actions.acceptStyle(leak, true)}
+            >
               <T>This is intended</T>
             </Button>
           }
@@ -911,13 +926,13 @@ function StyleCheck({
       {misplaced.map((file) => (
         <SettingsRow
           key={file.id}
-          title={<span className="font-mono text-xs break-all">{file.path}</span>}
+          title={<span className="break-all">{file.path}</span>}
           description={<T>Holds a style block, but it is a shared or project file.</T>}
           control={
             <Button
               variant="outline"
               size="sm"
-              disabled={!file.editable}
+              disabled={actions.away || !file.editable}
               onClick={() => actions.edit(file)}
             >
               {gt({ context: "verb, opens a file in an editor" })`Edit`}
@@ -929,7 +944,7 @@ function StyleCheck({
   );
 }
 
-function InstructionFileEditor({
+export function InstructionFileEditor({
   target,
   file,
   styleBlock,
@@ -961,7 +976,10 @@ function InstructionFileEditor({
           .filter((peer) => copyState(file, peer.read).kind === "different")
           .map((peer) => peer.label)
       : [];
-  const fileAtom = file.exists
+  const environment = useEnvironment(target.environmentId);
+  const away = isAway(environment);
+  const [exists, setExists] = useState(file.exists);
+  const fileAtom = exists
     ? serverEnvironment.instructionFile({
         environmentId: target.environmentId,
         input: { ...targetInput(target), fileId: file.id },
@@ -975,9 +993,26 @@ function InstructionFileEditor({
   const [busy, setBusy] = useState(false);
   // With a value: the file changed on disk since it was read; null means it was removed.
   const [conflict, setConflict] = useState<string | null | undefined>(undefined);
-  const loaded = file.exists ? contents.data : { content: "", hash: null };
+  const [asksToDiscard, setAsksToDiscard] = useState(false);
+  const isTouch = useMediaQuery({ pointer: "coarse" });
+  const latest = !exists
+    ? { content: "", hash: null }
+    : contents.isPending || contents.error !== null
+      ? null
+      : contents.data;
+  // Holds what was on disk when the file was opened. A later read must not replace the text.
+  const [loaded, setLoaded] = useState(latest);
+  if (loaded === null && latest !== null) setLoaded(latest);
   const initialText =
     loaded === null ? "" : styleBlock ? withStyleBlock(loaded.content) : loaded.content;
+
+  const close = () => {
+    // A text field gives back every line break as \n.
+    const changed =
+      textRef.current !== null && textRef.current.value !== initialText.replaceAll(/\r\n?/g, "\n");
+    if (changed) setAsksToDiscard(true);
+    else onClose();
+  };
 
   const failed = (title: string, failure: unknown) =>
     toastManager.add({
@@ -1023,7 +1058,7 @@ function InstructionFileEditor({
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     if (isChanged(failure)) setConflict(failure.currentHash ?? null);
-    else failed(gt`Could not save ${{ file: file.path }}`, failure);
+    else failed(gt`Couldn't save ${{ file: file.path }}`, failure);
   };
 
   const undo = async () => {
@@ -1042,17 +1077,26 @@ function InstructionFileEditor({
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     if (isChanged(failure)) setConflict(failure.currentHash ?? null);
-    else failed(gt`Could not undo the last save`, failure);
+    else failed(gt`Couldn't undo the last save`, failure);
   };
 
   const reload = () => {
+    setExists(conflict !== null);
     setConflict(undefined);
+    setLoaded(null);
     if (fileAtom !== null) registry.refresh(fileAtom);
   };
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogPopup className="sm:max-w-3xl">
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+      <DialogPopup
+        className="sm:max-w-3xl"
+        initialFocus={(openType) =>
+          (openType === "touch"
+            ? textRef.current?.closest<HTMLElement>('[data-slot="dialog-popup"]')
+            : textRef.current) ?? true
+        }
+      >
         <DialogHeader>
           <DialogTitle>
             <span className="font-mono text-sm break-all">{file.path}</span>
@@ -1077,10 +1121,15 @@ function InstructionFileEditor({
                   <AlertDescription>
                     <T>This file changed on disk after you opened it.</T>
                     <span className="mt-2 flex gap-2">
-                      <Button size="sm" variant="outline" onClick={reload}>
+                      <Button size="sm" variant="outline" disabled={away} onClick={reload}>
                         <T>Load the new version</T>
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => void save(conflict)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={away}
+                        onClick={() => void save(conflict)}
+                      >
                         <T>Overwrite it</T>
                       </Button>
                     </span>
@@ -1091,6 +1140,8 @@ function InstructionFileEditor({
                 <Textarea
                   key={loaded.hash ?? "new"}
                   ref={textRef}
+                  autoFocus={!isTouch}
+                  onFocus={() => setAsksToDiscard(false)}
                   defaultValue={initialText}
                   rows={20}
                   spellCheck={false}
@@ -1098,6 +1149,11 @@ function InstructionFileEditor({
                   className="[&_textarea]:max-h-[60vh]"
                 />
               </div>
+              {away ? (
+                <p role="status" className="text-xs">
+                  {gt`${{ environment: environment?.label }} is not connected. Your text stays here; save it once the workstation is back.`}
+                </p>
+              ) : null}
               {alsoTo.length === 0 ? null : (
                 <p className="text-xs text-muted-foreground">
                   {gt`Saving also writes it to ${{
@@ -1118,22 +1174,40 @@ function InstructionFileEditor({
             </div>
           )}
         </DialogPanel>
-        <DialogFooter>
-          {file.previous ? (
-            <Button variant="ghost" disabled={busy || loaded === null} onClick={() => void undo()}>
-              <T>Undo last save</T>
+        {asksToDiscard ? (
+          <DialogFooter key="discard" className="sm:items-center">
+            <p role="alert" className="text-sm max-sm:order-last sm:me-auto">
+              <T>Discard your changes?</T>
+            </p>
+            <Button variant="destructive-outline" onClick={onClose}>
+              <T>Discard</T>
             </Button>
-          ) : null}
-          <Button variant="outline" onClick={onClose}>
-            <T>Cancel</T>
-          </Button>
-          <Button
-            disabled={busy || loaded === null}
-            onClick={() => void save(loaded?.hash ?? null)}
-          >
-            <T>Save</T>
-          </Button>
-        </DialogFooter>
+            <Button autoFocus onClick={() => textRef.current?.focus()}>
+              <T>Keep editing</T>
+            </Button>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            {file.previous ? (
+              <Button
+                variant="ghost"
+                disabled={away || busy || loaded === null}
+                onClick={() => void undo()}
+              >
+                <T>Undo last save</T>
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={onClose}>
+              <T>Cancel</T>
+            </Button>
+            <Button
+              disabled={away || busy || loaded === null}
+              onClick={() => void save(loaded?.hash ?? null)}
+            >
+              <T>Save</T>
+            </Button>
+          </DialogFooter>
+        )}
       </DialogPopup>
     </Dialog>
   );
@@ -1199,7 +1273,7 @@ function UpdateCopyDialog({
     }
     toastManager.add({
       type: "error",
-      title: gt`Could not update ${{ file: file.path }} on ${{ workstation: peer.label }}`,
+      title: gt`Couldn't update ${{ file: file.path }} on ${{ workstation: peer.label }}`,
       description: thrownErrorMessage(failure, messages) ?? gt`Check the connection and try again.`,
     });
   };
@@ -1258,7 +1332,7 @@ function UpdateCopyDialog({
 
 function DiffView({ lines }: { readonly lines: ReturnType<typeof lineDiff> }) {
   return (
-    <pre className="max-h-[50vh] overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs leading-5">
+    <pre className="max-h-[50vh] overflow-auto rounded-md bg-muted p-2 font-mono text-xs leading-5">
       {lines.map((line) => {
         switch (line.kind) {
           case "gap":

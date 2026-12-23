@@ -3,13 +3,13 @@
 Use the Welcome page to check a provider or import projects and conversations. You can open the app without an agent.
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
-- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
+- To import more projects later, open **Settings → Projects → Import…**. It scans the workstation shown there and opens the full project list. Pick another workstation in the page's header to import from it.
 
 ## Agents
 
 Install and sign in to a [provider CLI](./README.md#agents) on the workstation. Select **Check now** to check it. Open **Details** to adjust the settings for an agent, or **Add more agents** to choose a local ACP command.
 
-Click **Start** when an agent is ready, or **Start without an agent** to enter the app immediately.
+The button at the bottom of the page is the next step. While no agent is ready it is **Check now**, with **Start without an agent** beside it to enter the app immediately. Once an agent is ready it becomes **Start**.
 
 ## Projects and conversation import
 

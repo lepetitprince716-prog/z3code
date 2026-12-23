@@ -6,14 +6,21 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#111214" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="preload"
+      href="./node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <script>
       (() => {
         const LIGHT_BACKGROUND = "#ffffff";
-        const DARK_BACKGROUND = "#000000";
+        const DARK_BACKGROUND = "#111214";
         const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
         const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
@@ -21,14 +28,14 @@
         const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
         const SPLASH_COLORS = {
           light: {
-            background: "#ffffff",
-            foreground: "#262626",
-            accent: "#4f46e5",
+            background: LIGHT_BACKGROUND,
+            foreground: "#17181a",
+            accent: "#17181a",
           },
           dark: {
-            background: "#000000",
-            foreground: "#f5f5f5",
-            accent: "#818cf8",
+            background: DARK_BACKGROUND,
+            foreground: "#ecedee",
+            accent: "#ecedee",
           },
         };
         // These are the runtime defaults used to complete a custom palette
@@ -38,13 +45,13 @@
         const DEFAULT_THEME_PALETTES = {
           light: {
             background: "oklch(0.982446 0.010114 325.653)",
-            foreground: "oklch(0.325698 0.116116 325.037)",
+            foreground: "oklch(0.3 0.075 325)",
             accent: "oklch(0.591646 0.217985 0.584)",
             chrome: "oklch(0.982446 0.010114 325.653)",
           },
           dark: {
             background: "oklch(0.22813 0.020366 307.469)",
-            foreground: "oklch(0.980735 0.004092 301.426)",
+            foreground: "oklch(0.965 0.008 320)",
             accent: "oklch(0.460685 0.185347 4.099)",
             chrome: "oklch(0.22813 0.020366 307.469)",
           },
@@ -55,13 +62,13 @@
           "t3-chat": {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",
-              foreground: "oklch(0.325698 0.116116 325.037)",
+              foreground: "oklch(0.3 0.075 325)",
               accent: "oklch(0.591646 0.217985 0.584)",
               chrome: "oklch(0.982446 0.010114 325.653)",
             },
             dark: {
               background: "oklch(0.22813 0.020366 307.469)",
-              foreground: "oklch(0.980735 0.004092 301.426)",
+              foreground: "oklch(0.965 0.008 320)",
               accent: "oklch(0.460685 0.185347 4.099)",
               chrome: "oklch(0.22813 0.020366 307.469)",
             },
@@ -69,57 +76,57 @@
           grove: {
             light: {
               background: "oklch(0.972369 0.005497 157.15)",
-              foreground: "oklch(0.222003 0.03479 328.979)",
-              accent: "oklch(0.523295 0.112292 158.089)",
+              foreground: "oklch(0.24 0.025 163)",
+              accent: "oklch(0.5233 0.1123 158.1)",
               chrome: "oklch(0.972369 0.005497 157.15)",
             },
             dark: {
-              background: "oklch(0.260865 0.02152 162.75)",
-              foreground: "oklch(0.990339 0.008411 325.64)",
-              accent: "oklch(0.796228 0.133058 157.319)",
-              chrome: "oklch(0.260865 0.02152 162.75)",
+              background: "oklch(0.24 0.022 161)",
+              foreground: "oklch(0.965 0.008 161)",
+              accent: "oklch(0.796 0.133 157.3)",
+              chrome: "oklch(0.24 0.022 161)",
             },
           },
           ocean: {
             light: {
               background: "oklch(0.974199 0.002856 241.597)",
-              foreground: "oklch(0.222003 0.03479 328.979)",
-              accent: "oklch(0.536684 0.120219 247.01)",
+              foreground: "oklch(0.24 0.025 243)",
+              accent: "oklch(0.5367 0.1202 247)",
               chrome: "oklch(0.974199 0.002856 241.597)",
             },
             dark: {
-              background: "oklch(0.242641 0.024125 250.573)",
-              foreground: "oklch(0.990339 0.008411 325.64)",
-              accent: "oklch(0.758933 0.105833 241.548)",
-              chrome: "oklch(0.242641 0.024125 250.573)",
+              background: "oklch(0.238 0.022 247)",
+              foreground: "oklch(0.965 0.008 247)",
+              accent: "oklch(0.759 0.1058 241.5)",
+              chrome: "oklch(0.238 0.022 247)",
             },
           },
           ember: {
             light: {
               background: "oklch(0.976527 0.002685 60.725)",
-              foreground: "oklch(0.222003 0.03479 328.979)",
-              accent: "oklch(0.552831 0.129438 44.656)",
+              foreground: "oklch(0.24 0.025 48)",
+              accent: "oklch(0.55 0.122 50)",
               chrome: "oklch(0.976527 0.002685 60.725)",
             },
             dark: {
-              background: "oklch(0.245899 0.019144 42.044)",
-              foreground: "oklch(0.990339 0.008411 325.64)",
-              accent: "oklch(0.762174 0.124117 52.082)",
-              chrome: "oklch(0.245899 0.019144 42.044)",
+              background: "oklch(0.238 0.022 48)",
+              foreground: "oklch(0.965 0.008 48)",
+              accent: "oklch(0.762 0.1241 52)",
+              chrome: "oklch(0.238 0.022 48)",
             },
           },
           iris: {
             light: {
               background: "oklch(0.976531 0.003855 303.226)",
-              foreground: "oklch(0.222003 0.03479 328.979)",
-              accent: "oklch(0.525348 0.15373 294.176)",
+              foreground: "oklch(0.24 0.0275 299)",
+              accent: "oklch(0.5253 0.1537 294.2)",
               chrome: "oklch(0.976531 0.003855 303.226)",
             },
             dark: {
-              background: "oklch(0.225975 0.031062 293.741)",
-              foreground: "oklch(0.990339 0.008411 325.64)",
-              accent: "oklch(0.671712 0.169136 293.929)",
-              chrome: "oklch(0.225975 0.031062 293.741)",
+              background: "oklch(0.226 0.0275 294)",
+              foreground: "oklch(0.965 0.01 294)",
+              accent: "oklch(0.72 0.145 294)",
+              chrome: "oklch(0.226 0.0275 294)",
             },
           },
         };
@@ -403,14 +410,13 @@
 
       body {
         background: #ffffff;
-        color: #262626;
-        font-family:
-          -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+        color: #17181a;
+        font-family: "Geist Variable", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
-        color: #f5f5f5;
+        background: #111214;
+        color: #ecedee;
       }
 
       #boot-shell {
@@ -440,9 +446,8 @@
       }
 
       #boot-shell-logo {
-        width: 64px;
-        height: 64px;
-        object-fit: contain;
+        width: 40px;
+        height: 40px;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -453,22 +458,22 @@
       }
 
       #boot-error {
-        --boot-error-fg: #262626;
+        --boot-error-fg: #17181a;
         --boot-error-bg: #ffffff;
         --boot-error-line: color-mix(in srgb, currentColor 12%, transparent);
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         align-self: flex-start;
-        width: min(400px, calc(100% - 48px));
-        padding: clamp(24px, 22vh, 220px) 0 24px;
-        font-size: 13px;
+        width: min(384px, calc(100% - 48px));
+        padding: max(40px, 18svh) 0 40px;
+        font-size: 14px;
         line-height: 20px;
       }
 
       html.dark #boot-error {
-        --boot-error-fg: #f5f5f5;
-        --boot-error-bg: #000000;
+        --boot-error-fg: #ecedee;
+        --boot-error-bg: #111214;
       }
 
       html[data-theme-selected="true"] #boot-error {
@@ -477,14 +482,15 @@
       }
 
       #boot-error h1 {
-        margin: 0;
-        font-size: 15px;
+        margin: 24px 0 0;
+        font-size: 24px;
         font-weight: 600;
-        line-height: 22px;
+        line-height: 1.25;
+        text-wrap: balance;
       }
 
       #boot-error p {
-        margin: 4px 0 0;
+        margin: 8px 0 0;
         opacity: 0.7;
         overflow-wrap: anywhere;
         text-wrap: pretty;
@@ -512,7 +518,7 @@
         height: 32px;
         padding: 0 14px;
         border: 1px solid var(--boot-error-line);
-        border-radius: 6px;
+        border-radius: 8px;
         background: transparent;
         color: inherit;
         font: inherit;
@@ -534,10 +540,12 @@
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-        margin-top: 16px;
+        width: 100%;
+        margin-top: 24px;
       }
 
       #boot-error #boot-error-reload {
+        flex: 1;
         border-color: var(--boot-error-fg);
         background: var(--boot-error-fg);
         color: var(--boot-error-bg);
@@ -549,11 +557,12 @@
 
       #boot-error details {
         width: 100%;
-        margin-top: 32px;
+        margin-top: 24px;
       }
 
       #boot-error summary {
         display: inline-flex;
+        min-height: 36px;
         align-items: center;
         gap: 8px;
         border-radius: 4px;
@@ -566,7 +575,7 @@
         display: none;
       }
 
-      #boot-error summary::before {
+      #boot-error summary::after {
         content: "";
         width: 5px;
         height: 5px;
@@ -575,7 +584,7 @@
         transform: rotate(-45deg);
       }
 
-      #boot-error details[open] summary::before {
+      #boot-error details[open] summary::after {
         transform: rotate(45deg);
       }
 
@@ -587,7 +596,7 @@
       #boot-error details > :not(summary) {
         display: grid;
         gap: 8px;
-        margin-top: 20px;
+        margin-top: 8px;
       }
 
       #boot-error details > a {
@@ -607,7 +616,7 @@
         padding: 10px 12px;
         overflow: auto;
         border: 1px solid var(--boot-error-line);
-        border-radius: 6px;
+        border-radius: 8px;
         font-size: 11px;
         line-height: 16px;
         white-space: pre-wrap;
@@ -625,6 +634,16 @@
         padding: 0 10px;
       }
 
+      @media (max-width: 639px), (pointer: coarse) {
+        #boot-error #boot-error-reload {
+          height: 40px;
+        }
+
+        #boot-error #boot-error-report button {
+          height: 36px;
+        }
+      }
+
       .boot-error-sr {
         position: absolute;
         width: 1px;
@@ -640,8 +659,17 @@
   <body>
     <div id="root">
       <div id="boot-shell">
-        <div id="boot-shell-card" aria-label="z3code splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="z3code" />
+        <div id="boot-shell-card" role="img" aria-label="z3code splash screen">
+          <svg id="boot-shell-logo" viewBox="0 0 25.4 25.4" aria-hidden="true">
+            <path
+              d="M1.5 1.5h12l-1.75 1.75M4.85 10.15 1.5 13.5h5.52M6.7 6.7h12l-1.75 1.75M10.05 15.35 6.7 18.7h5.52M11.9 11.9h12l-12 12h12"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="3"
+            />
+          </svg>
         </div>
       </div>
     </div>

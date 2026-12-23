@@ -2,8 +2,11 @@ import { useLayoutEffect } from "react";
 import type { RunId } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import type { TimelineEntry } from "../../session-logic";
+import { workEntryHiddenByToolCallVisibility } from "@t3tools/client-runtime/work-log/presentation";
 import {
+  timelineRowFirstEntryId,
   timelineTurnFoldRunIdsByEntryId,
+  workEntryFindText,
   type MessagesTimelineRow,
   type TimelineLatestRun,
 } from "./MessagesTimeline.logic";
@@ -24,6 +27,7 @@ export function useThreadFindPositionReader({
   runlessWorkActive,
   toolCallVisibility,
   rows,
+  findSteps,
   contentInsetEndAdjustment,
 }: {
   readonly threadKey: string;
@@ -37,6 +41,7 @@ export function useThreadFindPositionReader({
   readonly runlessWorkActive: boolean;
   readonly toolCallVisibility: ToolCallVisibility;
   readonly rows: MessagesTimelineRow[];
+  readonly findSteps: boolean;
   readonly contentInsetEndAdjustment: number;
 }) {
   // Layout effect so a find opened right after a thread switch reads this viewport.
@@ -54,36 +59,28 @@ export function useThreadFindPositionReader({
           runlessWorkActive,
           toolCallVisibility,
         });
-      const entryById = new Map(timelineEntries.map((entry) => [entry.id, entry]));
+      const isSearched = (entry: TimelineEntry) =>
+        entry.kind === "message" ||
+        entry.kind === "proposed-plan" ||
+        (findSteps &&
+          entry.kind === "work" &&
+          workEntryFindText(entry.entry, undefined) !== null &&
+          !workEntryHiddenByToolCallVisibility(entry.entry, toolCallVisibility));
       return readThreadFindPosition(
         timelineViewportElement,
         query,
         (rowId) => {
           const rowIndex = rows.findIndex((row) => row.id === rowId);
           for (const row of rows.slice(Math.max(0, rowIndex))) {
-            if (row.kind !== "turn-fold" && row.kind !== "attempt-fold") {
-              const entry = entryById.get(row.kind === "assistant-meta" ? row.message.id : row.id);
-              if (entry && (entry.kind === "message" || entry.kind === "proposed-plan"))
-                return entry.id;
-              continue;
-            }
-            const entry = timelineEntries.find((entry) => {
-              const runId =
-                row.kind === "turn-fold"
-                  ? foldRunIds.get(entry.id)
-                  : entry.kind === "message"
-                    ? entry.message.runId
-                    : entry.kind === "proposed-plan"
-                      ? entry.proposedPlan.runId
-                      : null;
-              return (
-                runId === row.runId &&
-                (entry.kind !== "message" || entry.message.role === "assistant") &&
-                (row.kind !== "attempt-fold" || entry.attempt?.id === row.attemptId)
-              );
+            const first = timelineEntries.findIndex((entry) => {
+              if (row.kind !== "turn-fold" && row.kind !== "attempt-fold")
+                return entry.id === timelineRowFirstEntryId(row);
+              if (entry.kind === "message" && entry.message.role !== "assistant") return false;
+              return row.kind === "turn-fold"
+                ? foldRunIds.get(entry.id) === row.runId
+                : entry.attempt?.id === row.attemptId;
             });
-            if (entry && (entry.kind === "message" || entry.kind === "proposed-plan"))
-              return entry.id;
+            if (first >= 0) return timelineEntries.slice(first).find(isSearched)?.id;
           }
           return undefined;
         },
@@ -94,6 +91,7 @@ export function useThreadFindPositionReader({
   }, [
     contentInsetEndAdjustment,
     findFoldRunIds,
+    findSteps,
     isWorking,
     navigate,
     threadKey,

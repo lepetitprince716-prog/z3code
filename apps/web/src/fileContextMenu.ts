@@ -145,7 +145,7 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
   const editorIcons = useEditorMenuIcons(availableEditors);
 
   const editorFailureTitle = (editor: EditorId) =>
-    resolve(msg`Could not open in ${{ editor: EDITOR_LABEL_BY_ID.get(editor) ?? editor }}`);
+    resolve(msg`Couldn't open in ${{ editor: EDITOR_LABEL_BY_ID.get(editor) ?? editor }}`);
 
   const activate = async (
     action: FileContextMenuAction,
@@ -188,9 +188,9 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
       type: "error",
       title:
         action === "open"
-          ? resolve(msg("Could not open file"))
+          ? resolve(msg("Couldn't open file"))
           : reveal
-            ? resolve(msg("Unable to reveal file"))
+            ? resolve(msg("Couldn't reveal file"))
             : editorFailureTitle(editor),
       description: absolutePath,
     });

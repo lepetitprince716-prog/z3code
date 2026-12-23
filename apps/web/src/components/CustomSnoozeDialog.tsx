@@ -89,7 +89,7 @@ export function CustomSnoozeDialog() {
               <T>Custom snooze</T>
             </DialogTitle>
             <DialogDescription>
-              <T>Choose when snoozed threads return to your inbox.</T>
+              <T>Choose when snoozed threads come back.</T>
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -120,13 +120,7 @@ export function CustomSnoozeDialog() {
                       </Label>
                       <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                         <PopoverTrigger
-                          render={
-                            <Button
-                              id={`${id}-date`}
-                              variant="outline"
-                              className="w-full justify-between"
-                            />
-                          }
+                          render={<Button id={`${id}-date`} size="field" variant="outline" />}
                         >
                           {date.toLocaleDateString(locale, {
                             month: "short",
@@ -157,7 +151,6 @@ export function CustomSnoozeDialog() {
                       <Input
                         nativeInput
                         id={`${id}-time`}
-                        className="h-9 sm:h-8"
                         type="time"
                         required
                         value={time}
@@ -191,8 +184,10 @@ export function CustomSnoozeDialog() {
                         <NumberFieldIncrement aria-label={gt`Increase duration`} />
                       </NumberFieldGroup>
                     </NumberField>
-                    <Label className="flex min-w-0 flex-col items-stretch" htmlFor={`${id}-unit`}>
-                      <T context="unit of time">Unit</T>
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <Label htmlFor={`${id}-unit`}>
+                        <T context="unit of time">Unit</T>
+                      </Label>
                       <Select
                         value={unit}
                         items={{ minutes: gt`Minutes`, hours: gt`Hours`, days: gt`Days` }}
@@ -217,7 +212,7 @@ export function CustomSnoozeDialog() {
                           </SelectItem>
                         </SelectPopup>
                       </Select>
-                    </Label>
+                    </div>
                   </div>
                 )}
               </div>

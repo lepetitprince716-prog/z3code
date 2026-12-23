@@ -6,6 +6,7 @@ import type { MessageResolver } from "~/i18n/messages";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useTheme } from "~/hooks/useTheme";
+import { backToCommandPalette } from "~/commandPaletteStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
@@ -36,15 +37,15 @@ function HighlightedFuzzyText(props: {
   for (const [start, end] of groupMatchRanges(props.indices)) {
     if (cursor < start) parts.push(props.value.slice(cursor, start));
     parts.push(
-      <strong className="font-semibold text-foreground" key={start}>
+      <mark className="bg-transparent font-semibold text-foreground" key={start}>
         {props.value.slice(start, end)}
-      </strong>,
+      </mark>,
     );
     cursor = end;
   }
   if (cursor < props.value.length) parts.push(props.value.slice(cursor));
 
-  return <span className="text-muted-foreground">{parts}</span>;
+  return parts;
 }
 
 function getEmptyStateMessage(
@@ -68,15 +69,16 @@ function EmptyProjectFilePicker() {
     <CommandPaletteContent
       aria-label={gt`File picker`}
       escapeLabel={gt({ context: "button, leaves the file picker" })`Back`}
+      onBack={backToCommandPalette}
       footerActionLabel={gt`Open file`}
       inputProps={{ disabled: true, placeholder: gt`Search files…` }}
       mode="none"
       testId="project-file-picker"
       value=""
     >
-      <div className="py-10 text-center text-sm text-muted-foreground">
+      <p className="px-6 py-12 text-center text-muted-foreground text-sm">
         <T>Open a project to search its files.</T>
-      </div>
+      </p>
     </CommandPaletteContent>
   );
 }
@@ -110,11 +112,12 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         indices={match.nameMatchIndices}
       />
     ),
+    // The name is the title already.
     description: (
       <HighlightedFuzzyText
         active={hasMatchedQuery}
-        value={match.path}
-        indices={match.pathMatchIndices}
+        value={match.folder}
+        indices={match.folderMatchIndices}
       />
     ),
     icon: <PierreEntryIcon pathValue={match.path} kind="file" theme={resolvedTheme} />,
@@ -134,7 +137,9 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     <CommandPaletteContent
       aria-label={gt`File picker`}
       autoHighlight="always"
+      busyLabel={result.isPending && query.trim().length > 0 ? emptyStateMessage : undefined}
       escapeLabel={gt({ context: "button, leaves the file picker" })`Back`}
+      onBack={backToCommandPalette}
       footerActionLabel={gt`Open file`}
       inputProps={{
         placeholder: gt`Search files…`,
@@ -153,7 +158,6 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
         setHighlightedItemValue(null);
         setQuery(value);
       }}
-      panelSize="tall-list"
       testId="project-file-picker"
       value={query}
     >

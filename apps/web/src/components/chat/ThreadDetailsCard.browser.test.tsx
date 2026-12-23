@@ -70,6 +70,7 @@ function Card({
           anchor={fixture.anchor}
           handle={fixture.handle}
           contentKey={String(rows)}
+          onStartScreen={false}
         >
           {(density) => (
             <>

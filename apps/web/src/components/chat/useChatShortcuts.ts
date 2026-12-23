@@ -12,6 +12,7 @@ import { getTerminalFocusOwner, type TerminalFocusOwner } from "../../lib/termin
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { isRightPanelShortcutBlockedByContextMenu } from "../../shortcuts/rightPanelShortcuts";
 import type { BranchToolbarHandle } from "../BranchToolbar";
+import { isInboxPanelOpen } from "../inbox/inboxStore";
 import { isInsideComposerFloatingLayer } from "./composerEventScope";
 import {
   shouldTypeToFocusComposer,
@@ -33,14 +34,51 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggleMaximized",
 ]);
-/** A side chat's own commands, run from anywhere in its pane: its find and its queue. */
+const APPROVAL_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  "approval.accept",
+  "approval.decline",
+]);
+/** A side chat's own commands, run from anywhere in its pane: its requests, find and queue. */
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  ...APPROVAL_COMMANDS,
   "chat.find",
   "thread.steerQueuedMessage",
   "thread.editQueuedMessage",
 ]);
 // The narrow right panel renders as a sheet-popup, so it must not block closing itself.
 const OPEN_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="sheet-popup"])`;
+
+// The stash and the suggestions open over the request, but only over the one of their own chat.
+const COMPOSER_LAYER = '[data-composer-drawer-layer="true"]';
+// A popover, such as the reason for a request, stands beside what it explains and covers nothing.
+// Those of the composer, such as the model picker, open over the request.
+const COVERING_LAYER = `:is(${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR}):not([data-slot="popover-popup"]:not([data-chat-composer-floating-layer="true"])), ${COMPOSER_LAYER}`;
+
+/** Whether something else has the chat's place in front, so its requests cannot be answered unseen. */
+const isRequestCovered = (sideChatPane: Element | null) =>
+  [...document.querySelectorAll<HTMLElement>(COVERING_LAYER)].some((layer) =>
+    layer.matches(COMPOSER_LAYER)
+      ? layer.dataset.sideChat === sideChatPane?.getAttribute("data-side-chat-pane")
+      : !layer.contains(sideChatPane),
+  );
+
+/**
+ * Whether something in front of the chat keeps the key from its request. The message box can hold
+ * the focus behind such a layer, and must not take the key as a new line either.
+ */
+function isKeyForCoveredRequest(
+  command: KeybindingCommand,
+  event: KeyboardEvent,
+  context: ShortcutMatchContext,
+  sideChatPane: Element | null,
+): boolean {
+  if (!APPROVAL_COMMANDS.has(command) || !isRequestCovered(sideChatPane)) return false;
+  if (context.composerFocus) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  return true;
+}
 
 // The mobile sidebar is a layer of the app, not a popup a chat opened.
 const PORTALLED_POPUP = `${OPEN_LAYER}:not([data-slot="sidebar"])`;
@@ -138,7 +176,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       event.stopPropagation();
       return;
     }
-    if (!input.enabled || isCommandPaletteOpen()) return;
+    if (!input.enabled || isCommandPaletteOpen() || isInboxPanelOpen()) return;
     const inSideChatPane = sideChatOwnerFor(event.target) !== null;
     const terminalFocusOwner = getTerminalFocusOwner();
     if (event.defaultPrevented && terminalFocusOwner === null) return;
@@ -184,6 +222,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       command === "rightPanel.toggleMaximized" ||
       command === "terminal.toggle";
     if (isBlockedByOpenLayer && document.querySelector(OPEN_LAYER) !== null) return;
+    if (isKeyForCoveredRequest(command, event, getShortcutContext(), null)) return;
     // Escape dismisses any open layer, the narrow right panel sheet included, before it stops.
     if (
       command === "thread.stop" &&
@@ -226,7 +265,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     input.closeThreadFind();
   });
   const handleSideChatShortcut = useEffectEvent((event: KeyboardEvent, pane: HTMLElement) => {
-    if (event.defaultPrevented || isCommandPaletteOpen()) return;
+    if (event.defaultPrevented || isCommandPaletteOpen() || isInboxPanelOpen()) return;
     if (sideChatOwnerFor(event.target) !== pane || !isSideChatCommandTarget(event.target)) return;
     const command = resolveChatShortcutCommand(event, input.keybindings, input.scriptKeybindings, {
       ...(input.scriptKeybindings.length === 0
@@ -237,6 +276,11 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         : {}),
       readContext: () => input.getShortcutContext(event.target),
     });
+    if (
+      command &&
+      isKeyForCoveredRequest(command, event, input.getShortcutContext(event.target), pane)
+    )
+      return;
     let run: ChatShortcutHandler | undefined;
     if (command && SIDE_CHAT_OWN_COMMANDS.has(command)) run = input.commands[command];
     else if (

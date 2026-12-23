@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   type EnvironmentId,
   type ProviderDriverKind,
@@ -20,7 +21,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { SettingsGroup } from "../settings/SettingsGroup";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
@@ -38,6 +38,7 @@ const promptKey = (prompt: UsageAccessPrompt) => `${prompt.environmentId}\0${pro
 /** Each environment keeps its own answer per agent; one choice here saves to every listed environment. */
 function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered: () => void) {
   const gt = useGT();
+  const m = useMessages();
   const mutateProviderInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
     reportFailure: false,
   });
@@ -58,7 +59,7 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     );
     // A save rewrites the instance from its saved settings, so it waits until they have loaded.
     if (configs.some((config) => config === null)) {
-      toastManager.add({ type: "error", title: gt`Could not save usage access` });
+      toastManager.add({ type: "error", title: gt`Couldn't save usage access` });
       return;
     }
     setSaving(true);
@@ -92,8 +93,8 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
       const cause = squashAtomCommandFailure(failure);
       toastManager.add({
         type: "error",
-        title: gt`Could not save usage access`,
-        ...(cause instanceof Error ? { description: cause.message } : {}),
+        title: gt`Couldn't save usage access`,
+        description: thrownErrorMessage(cause, m) ?? undefined,
       });
       return;
     }
@@ -108,8 +109,6 @@ function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered
     noneSelected: prompts.every((prompt) => declined.has(promptKey(prompt))),
   };
 }
-
-type UsageAccessChoices = ReturnType<typeof useUsageAccessChoices>;
 
 function usePromptLabels(prompts: readonly UsageAccessPrompt[]) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
@@ -153,9 +152,9 @@ function UsageAccessRows({
                 {group[0]?.prompt.environmentLabel}
               </h3>
             ) : null}
-            <SettingsGroup>
+            <div className="rounded-xl bg-muted py-1">
               {group.map(({ prompt, key, label, accentColor }) => (
-                <div key={key} className="flex items-center gap-3 px-3.5 py-3">
+                <div key={key} className="flex min-h-11 items-center gap-3 px-4 py-2">
                   <ProviderInstanceIcon
                     driverKind={prompt.driver}
                     displayName={label}
@@ -175,7 +174,7 @@ function UsageAccessRows({
                   />
                 </div>
               ))}
-            </SettingsGroup>
+            </div>
           </section>
         );
       })}
@@ -183,35 +182,7 @@ function UsageAccessRows({
   );
 }
 
-function UsageAccessTitle() {
-  return <T>Show agent usage?</T>;
-}
-
-function UsageAccessIntro() {
-  return <T>z3code reads these from each agent, system-wide. Pick which agents to allow.</T>;
-}
-
-function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {
-  return (
-    <>
-      <Button
-        variant="outline"
-        disabled={choices.saving}
-        onClick={() => void choices.answer(false)}
-      >
-        <T>Don't allow</T>
-      </Button>
-      <Button
-        disabled={choices.saving || choices.noneSelected}
-        onClick={() => void choices.answer(true)}
-      >
-        <T>Allow</T>
-      </Button>
-    </>
-  );
-}
-
-/** The Usage page's own content until every listed agent has an answer. The rest of the app stays usable. */
+/** Stands in for a figure that needs the agents' own records. The other figures stay in reach. */
 export function UsageAccessQuestion({
   prompts,
 }: {
@@ -221,14 +192,17 @@ export function UsageAccessQuestion({
   return (
     <section
       aria-labelledby="usage-access-title"
-      className="mx-auto flex min-h-[min(34rem,70vh)] w-full max-w-sm flex-col justify-center gap-5"
+      className="mx-auto flex w-full max-w-md flex-col gap-4 py-8"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="usage-access-title" className="text-xl leading-snug font-semibold">
-          <UsageAccessTitle />
+        <h2 id="usage-access-title" className="text-base font-semibold">
+          <T>Show agent usage?</T>
         </h2>
         <p className="text-sm text-muted-foreground">
-          <UsageAccessIntro />
+          <T>
+            Cost and exact tokens come from the records each agent keeps on its workstation. They
+            stay there; z3code only counts them.
+          </T>
         </p>
       </div>
       <UsageAccessRows
@@ -238,7 +212,19 @@ export function UsageAccessQuestion({
         onToggle={choices.toggle}
       />
       <div className="flex justify-end gap-2">
-        <UsageAccessActions choices={choices} />
+        <Button
+          variant="outline"
+          disabled={choices.saving}
+          onClick={() => void choices.answer(false)}
+        >
+          <T>Don't allow</T>
+        </Button>
+        <Button
+          disabled={choices.saving || choices.noneSelected}
+          onClick={() => void choices.answer(true)}
+        >
+          <T>Allow</T>
+        </Button>
       </div>
     </section>
   );

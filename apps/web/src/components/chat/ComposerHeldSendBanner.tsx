@@ -7,8 +7,6 @@ import { Spinner } from "../ui/spinner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { usePreparingComposerImages } from "./preparingComposerImages";
 
-export const HELD_COMPOSER_SEND_BANNER_ID = "held-composer-send";
-
 function HeldComposerSendStatus({ draftTarget }: { readonly draftTarget: ComposerThreadTarget }) {
   const gt = useGT();
   const preparingCount = usePreparingComposerImages(composerTargetKey(draftTarget)).length;
@@ -25,6 +23,8 @@ function HeldComposerSendStatus({ draftTarget }: { readonly draftTarget: Compose
   return <span aria-live="polite">{label}</span>;
 }
 
+export const HELD_COMPOSER_SEND_BANNER_ID = "held-composer-send";
+
 /** Shown while a send waits for pasted or dropped images to finish compressing. */
 export function heldComposerSendBannerItem(
   input: {
@@ -38,7 +38,10 @@ export function heldComposerSendBannerItem(
     variant: "info",
     icon: <Spinner size="xs" aria-hidden="true" />,
     title: <HeldComposerSendStatus draftTarget={input.draftTarget} />,
-    description: resolve(msg("Edit or press Esc to cancel")),
+    // On touch the button says it all.
+    ...(window.matchMedia("(pointer: coarse)").matches
+      ? {}
+      : { description: resolve(msg("Edit or press Esc to cancel")) }),
     actions: (
       <Button
         size="xs"

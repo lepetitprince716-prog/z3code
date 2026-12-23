@@ -256,7 +256,7 @@ const registerSwitchedOffEnvironment = Effect.gen(function* () {
     target: registration.target,
     profile: Option.some(registration.profile),
     enabled: false,
-    unsupportedReason: UNSUPPORTED_ERROR.message,
+    unsupported: UNSUPPORTED_ERROR,
   });
   return entries;
 });
@@ -326,7 +326,7 @@ describe("connection onboarding", () => {
         const entry = entries.get(environmentId);
         expect(entries.size).toBe(1);
         expect(entry?.enabled).toBe(true);
-        expect(entry?.unsupportedReason).toBeUndefined();
+        expect(entry?.unsupported).toBeUndefined();
         expect(entry?.profile).toEqual(Option.some(PAIRED_PROFILE));
         expect(entry?.target).toEqual(
           new BearerConnectionTarget({
@@ -401,7 +401,7 @@ describe("connection onboarding", () => {
         expect(environmentId).toBe(PAIRED_ENVIRONMENT_ID);
         const entry = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
         expect(entry?.enabled).toBe(true);
-        expect(entry?.unsupportedReason).toBeUndefined();
+        expect(entry?.unsupported).toBeUndefined();
         expect(entry?.profile).toEqual(Option.some(PAIRED_PROFILE));
       }).pipe(Effect.provide(layerPairingOnboarding({}))),
   );
@@ -429,7 +429,7 @@ describe("connection onboarding", () => {
         const before = yield* SubscriptionRef.get(registry.entries);
         expect(before.get(PAIRED_ENVIRONMENT_ID)).toMatchObject({
           enabled: true,
-          unsupportedReason: UNSUPPORTED_ERROR.message,
+          unsupported: UNSUPPORTED_ERROR,
         });
 
         const environmentId = yield* onboarding.registerPairing(PAIRING_INPUT);
@@ -455,7 +455,7 @@ describe("connection onboarding", () => {
       const after = yield* SubscriptionRef.get(registry.entries);
       expect(after).toEqual(before);
       expect(after.get(PAIRED_ENVIRONMENT_ID)?.enabled).toBe(false);
-      expect(after.get(PAIRED_ENVIRONMENT_ID)?.unsupportedReason).toBe(UNSUPPORTED_ERROR.message);
+      expect(after.get(PAIRED_ENVIRONMENT_ID)?.unsupported).toBe(UNSUPPORTED_ERROR);
     }).pipe(Effect.provide(layerPairingOnboarding({ failExchange: true }))),
   );
 
@@ -530,7 +530,7 @@ describe("connection onboarding", () => {
         expectedEnvironmentId: EnvironmentId.make("some-other-machine"),
       }).pipe(Effect.provide(layerPairingOnboarding(undefined, calls)), Effect.flip);
       expect(error).toMatchObject({ reason: "configuration" });
-      expect(error.message).toContain("different machine");
+      expect(error.message).toContain("different workstation");
       expect(calls.map((call) => call.url)).toEqual([
         "https://remote.example.test/.well-known/t3/environment",
       ]);

@@ -276,12 +276,15 @@ export function useComposerAttachmentIntake(input: {
       }
       if (options?.source?._tag === "pasted-text" && storedFiles.length > 0) {
         const attached = storedFiles[0]!;
+        const size = formatAttachmentSize(attached.sizeBytes, m, getFormattingLocale());
         toastManager.add({
           type: "info",
           title: m(msg`Large paste attached as ${{ name: attached.name }}`),
-          description: m(
-            msg`${{ size: formatAttachmentSize(attached.sizeBytes, m, getFormattingLocale()) }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
-          ),
+          description: window.matchMedia("(pointer: coarse)").matches
+            ? size
+            : m(
+                msg`${{ size }} · Use ${{ shortcut: isMacPlatform(navigator.platform) ? "⌘⇧V" : "Ctrl+Shift+V" }} to keep a large paste inline.`,
+              ),
           data: { hideCopyButton: true },
         });
       }
@@ -464,7 +467,10 @@ It is referenced in your text; removing it also removes every reference.`,
               "Remove this image from the message?\nIt is referenced in your text; removing it also removes every reference.",
             ),
           ),
-      { variant: "destructive" },
+      {
+        variant: "destructive",
+        confirmLabel: m(msg({ context: "verb, removes an image" })`Remove`),
+      },
     );
     if (!confirmation) {
       removeComposerImageFromDraft(imageId);

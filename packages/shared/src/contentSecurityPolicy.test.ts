@@ -17,14 +17,14 @@ it("hashes only inline script bodies and preserves significant whitespace", () =
   ]);
 });
 
-it("restricts workers, frames and scripts to the app, even with linked workstations", () => {
+it("restricts workers and scripts to the app and frames to linked workstations", () => {
   const local = appContentSecurityPolicy(["abc="], []);
   expect(local.split("; ")).toEqual([
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval' 'sha256-abc='",
     "style-src 'self' 'unsafe-inline'",
     "connect-src 'self'",
-    "frame-src 'self'",
+    "frame-src 'self' data:",
     "worker-src 'self'",
     "manifest-src 'self'",
     "img-src 'self' data: blob:",
@@ -42,7 +42,9 @@ it("restricts workers, frames and scripts to the app, even with linked workstati
       .map((entry) =>
         /^(connect|img|media)-src /.test(entry)
           ? entry + " https://one.test wss://one.test http://two.test:8080 ws://two.test:8080"
-          : entry,
+          : entry.startsWith("frame-src ")
+            ? entry + " https://one.test http://two.test:8080"
+            : entry,
       ),
   );
 });
@@ -56,8 +58,11 @@ it("allows only the scroll helper in an isolated HTML attachment", () => {
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data: blob:",
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "sandbox allow-scripts allow-forms allow-popups allow-downloads",
   ]);
   expect(attachmentContentSecurityPolicy([])).toContain("script-src 'none'");
+  expect(attachmentContentSecurityPolicy(["abc="], "https://one.test")).toBe(
+    policy.replace("frame-ancestors 'self'", "frame-ancestors 'self' https://one.test"),
+  );
 });

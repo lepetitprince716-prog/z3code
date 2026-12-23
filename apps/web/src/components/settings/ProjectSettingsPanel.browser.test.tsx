@@ -138,6 +138,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { ProjectsSettings } from "./ProjectsSettings";
+import { SettingsPageFrame } from "./SettingsPageHeader";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
@@ -280,7 +281,9 @@ async function mountSettings(search: SettingsScopeSearch) {
         search={route.useSearch()}
         onChange={(next) => void router.navigate({ to: "/settings/projects", search: () => next })}
       >
-        <ProjectsSettings />
+        <SettingsPageFrame pathname="/settings/projects">
+          <ProjectsSettings />
+        </SettingsPageFrame>
       </SettingsScopeProvider>
     ),
   });
@@ -326,7 +329,7 @@ async function expectProjectAccessDeniedToast(title: string) {
       expect.objectContaining({
         type: "error",
         title,
-        description: "This connection cannot change projects in remote.",
+        description: "This connection cannot change projects on remote.",
       }),
     ),
   );
@@ -345,6 +348,19 @@ describe("project organization", () => {
       [primaryId, true],
       [remoteId, true],
     ]);
+  });
+
+  it("keeps the focus on Archive while the change is saved", async () => {
+    setup();
+    const saved = deferred<AsyncResult.Success<void>>();
+    state.update.mockReturnValueOnce(saved.promise);
+    await using _screen = await mountPanel();
+    const archive = page.getByRole("button", { name: "Archive" });
+    await userEvent.click(archive);
+    await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
+    await expect.element(archive).toBeEnabled();
+    await expect.element(archive).toHaveFocus();
+    await act(async () => saved.resolve(AsyncResult.success(undefined)));
   });
 });
 
@@ -371,6 +387,7 @@ describe("project settings permissions", () => {
       remoteId,
     ]);
     expect(nameInput(screen).value).toBe("Renamed");
+    expect(document.activeElement).toBe(nameInput(screen));
   });
 
   it("stops before the next member if its grant is revoked during an earlier update", async () => {
@@ -386,7 +403,7 @@ describe("project settings permissions", () => {
       firstUpdate.resolve(AsyncResult.success(undefined));
       await firstUpdate.promise;
     });
-    await expectProjectAccessDeniedToast("Failed to rename project");
+    await expectProjectAccessDeniedToast("Couldn't rename project");
     expect(state.update).toHaveBeenCalledOnce();
     expect(state.update.mock.calls[0]![0].environmentId).toBe(primaryId);
   });
@@ -471,7 +488,7 @@ describe("project settings permissions", () => {
       confirmed.resolve(true);
       await confirmed.promise;
     });
-    await expectProjectAccessDeniedToast("Failed to remove project");
+    await expectProjectAccessDeniedToast("Couldn't remove project");
     expect(state.delete).not.toHaveBeenCalled();
     expect(state.releaseUploads).not.toHaveBeenCalled();
     expect(state.clearDraft).not.toHaveBeenCalled();
@@ -487,7 +504,7 @@ describe("project settings permissions", () => {
     await act(async () => {
       nameInput(screen).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     });
-    await expectProjectAccessDeniedToast("Failed to rename project");
+    await expectProjectAccessDeniedToast("Couldn't rename project");
     expect(state.update).not.toHaveBeenCalled();
     expect(nameInput(screen).disabled).toBe(true);
 
@@ -546,6 +563,16 @@ describe("project settings scope", () => {
         machine: primaryId,
       }),
     );
+  });
+
+  it("puts focus back on the project after Back from its page", async () => {
+    setup();
+    await using screen = await mountSettings({});
+    const project = page.getByRole("button", { name: /^Shared repo/ }).first();
+    await userEvent.click(project);
+    await userEvent.click(page.getByRole("button", { name: "Back" }).first());
+    await expect.element(project).toHaveFocus();
+    expect(screen.router.state.location.search).toEqual({});
   });
 
   it("reaches each checkout on one environment and returns to all of them", async () => {

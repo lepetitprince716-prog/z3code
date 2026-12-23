@@ -23,7 +23,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SettingsEmpty } from "./SettingsEmpty";
 
 class LicenseManifestLoadError extends Schema.TaggedError<LicenseManifestLoadError>()(
   "LicenseManifestLoadError",
@@ -49,16 +49,15 @@ const licenseManifestAtom = Atom.make(
       try: () => decodeThirdPartyLicenseManifest(body, m),
       catch: (error) =>
         new LicenseManifestLoadError({
-          message:
-            error instanceof Error
-              ? (thrownErrorMessage(error, m) ?? error.message)
-              : m(msg("The license manifest could not load.")),
+          message: thrownErrorMessage(error, m) ?? m(msg("The license manifest could not load.")),
         }),
     });
   }).pipe(
     Effect.catchTags({
-      HttpClientError: (error) =>
-        Effect.fail(new LicenseManifestLoadError({ message: error.message })),
+      HttpClientError: () =>
+        Effect.fail(
+          new LicenseManifestLoadError({ message: m(msg("The license manifest could not load.")) }),
+        ),
     }),
     Effect.timeoutOrElse({
       duration: "30 seconds",
@@ -87,39 +86,44 @@ function LicenseNoticeRow({
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <article>
-        <div className="flex min-h-10 items-center hover:bg-muted/35 sm:min-h-9">
-          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-3 text-left sm:min-h-9 sm:px-4">
+        <div className="flex min-h-11 items-center rounded-lg transition-colors duration-120 hover:bg-accent">
+          <CollapsibleTrigger className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]">
+              <span className="min-w-0 basis-full font-medium text-foreground sm:basis-auto">
+                {entry.name}
+              </span>
+              {entry.version ? (
+                <span className="text-xs text-muted-foreground tabular-nums">{entry.version}</span>
+              ) : null}
+              <span className="text-xs text-muted-foreground sm:ms-auto">
+                {/^SEE LICENSE IN/i.test(entry.license) ? gt`Own license` : entry.license} ·{" "}
+                {formatLicenseBundles(entry.bundles, messages)}
+              </span>
+            </span>
             <ChevronRightIcon
               aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
+              className="size-3.5 shrink-0 text-secondary-label transition-transform duration-120 group-data-panel-open:rotate-90 motion-reduce:transition-none"
             />
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="truncate font-medium text-foreground">{entry.name}</span>
-              {entry.version ? (
-                <code className="shrink-0 text-xs text-muted-foreground">{entry.version}</code>
-              ) : null}
-            </span>
-            <span className="max-w-[42%] shrink-0 truncate text-xs text-muted-foreground">
-              {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
-            </span>
           </CollapsibleTrigger>
           {entry.sourceUrl ? (
             <Button
               aria-label={gt`View project source for ${{ name: entry.name }}`}
-              className="me-3 shrink-0 sm:me-4"
+              className="shrink-0"
               render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
-              size="icon-micro"
+              size="icon"
               title={gt`Project source`}
               variant="ghost-muted"
             >
-              <ExternalLinkIcon aria-hidden className="size-3" />
+              <ExternalLinkIcon aria-hidden />
             </Button>
-          ) : null}
+          ) : (
+            <span aria-hidden className="size-8 shrink-0" />
+          )}
         </div>
         <CollapsiblePanel>
           {open ? (
-            <div className="px-9 pt-1 pb-4 sm:px-10">
-              <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground/80">
+            <div className="px-3 pt-1 pb-4">
+              <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-muted-foreground select-text">
                 {entry.noticeText}
               </pre>
             </div>
@@ -144,108 +148,12 @@ function LicenseCount({
         ? gt`${plural(
             { count: totalCount },
             {
-              one: part`${{ count: totalCount }} notices`,
+              one: part`${{ count: totalCount }} notice`,
               other: part`${{ count: totalCount }} notices`,
             },
           )}`
         : gt`${{ filtered: String(filteredCount) }} of ${{ total: String(totalCount) }}`}
     </p>
-  );
-}
-
-function LicenseHeaderAction({
-  query,
-  onQueryChange,
-  searchOpen,
-  onSearchOpenChange,
-  filteredCount,
-  totalCount,
-}: {
-  query: string;
-  onQueryChange: (value: string) => void;
-  searchOpen: boolean;
-  onSearchOpenChange: (open: boolean) => void;
-  filteredCount: number;
-  totalCount: number;
-}) {
-  const gt = useGT();
-  if (!searchOpen) {
-    return (
-      <div className="flex items-center gap-1.5">
-        <LicenseCount filteredCount={filteredCount} totalCount={totalCount} />
-        <SharedTooltipTrigger
-          render={
-            <Button
-              aria-label={gt`Search open-source licenses`}
-              onClick={() => onSearchOpenChange(true)}
-              size="icon-micro"
-              type="button"
-              variant="ghost-muted"
-            >
-              <SearchIcon className="size-3" />
-            </Button>
-          }
-          label={
-            <>
-              <T>Search licenses</T>
-            </>
-          }
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2">
-      <div className="hidden sm:block">
-        <LicenseCount filteredCount={filteredCount} totalCount={totalCount} />
-      </div>
-      <InputGroup className="w-36 sm:w-44">
-        <InputGroupAddon>
-          <SearchIcon aria-hidden className="size-3" />
-        </InputGroupAddon>
-        <InputGroupInput
-          aria-label={gt`Search open-source licenses`}
-          autoFocus
-          onBlur={() => {
-            if (query.length === 0) onSearchOpenChange(false);
-          }}
-          onChange={(event) => onQueryChange(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            // Unmounting the focused input lets the dialog move focus to a control whose
-            // tooltip would swallow the next Esc; the surface keeps Esc closing Settings.
-            event.currentTarget.closest<HTMLElement>("[data-app-modal]")?.focus();
-            onQueryChange("");
-            onSearchOpenChange(false);
-          }}
-          placeholder={gt`Search licenses`}
-          size="sm"
-          type="search"
-          value={query}
-        />
-      </InputGroup>
-    </div>
-  );
-}
-
-function LicenseManifestError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-3 px-3 py-5 sm:px-4">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium text-foreground">
-          <T>Open-source notices are unavailable</T>
-        </h3>
-        <p className="max-w-[70ch] text-pretty text-xs leading-normal text-muted-foreground/80">
-          {message}
-        </p>
-      </div>
-      <Button type="button" size="xs" variant="outline" onClick={onRetry}>
-        <T>Try again</T>
-      </Button>
-    </div>
   );
 }
 
@@ -255,7 +163,6 @@ export function OpenSourceLicensesPanel() {
   const result = useAtomValue(licenseManifestAtom);
   const retry = useAtomRefresh(licenseManifestAtom);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [openEntryKey, setOpenEntryKey] = useState<string | null>(null);
   const manifest = result._tag === "Success" ? result.value : null;
   const entries = manifest?.entries ?? [];
@@ -270,23 +177,33 @@ export function OpenSourceLicensesPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection
-        title={gt`Third-party notices`}
-        headerAction={
-          manifest ? (
-            <LicenseHeaderAction
-              query={query}
-              onQueryChange={setQuery}
-              searchOpen={searchOpen}
-              onSearchOpenChange={setSearchOpen}
-              filteredCount={filteredEntries.length}
-              totalCount={entries.length}
-            />
-          ) : null
-        }
-      >
+      {manifest ? (
+        <InputGroup>
+          <InputGroupAddon>
+            <SearchIcon aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={gt`Search open-source licenses`}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || query === "") return;
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery("");
+            }}
+            placeholder={gt`Search licenses`}
+            size="sm"
+            type="text"
+            value={query}
+          />
+          <InputGroupAddon align="inline-end">
+            <LicenseCount filteredCount={filteredEntries.length} totalCount={entries.length} />
+          </InputGroupAddon>
+        </InputGroup>
+      ) : null}
+      <SettingsSection title={gt`Third-party notices`} hideTitle>
         {manifest ? (
-          <div className="text-base sm:text-sm">
+          <div className="text-sm">
             {filteredEntries.length > 0 ? (
               filteredEntries.map((entry) => {
                 const entryKey = thirdPartyLicenseEntryKey(entry);
@@ -300,17 +217,17 @@ export function OpenSourceLicensesPanel() {
                 );
               })
             ) : (
-              <p className="px-3 py-8 text-center text-sm/6 text-muted-foreground sm:px-4">
-                <T>No licenses match that search.</T>
-              </p>
+              <SettingsEmpty title={gt`No licenses match that search.`} />
             )}
           </div>
         ) : errorMessage !== null ? (
-          <LicenseManifestError message={errorMessage} onRetry={retry} />
+          <SettingsEmpty title={gt`Open-source notices are unavailable`} description={errorMessage}>
+            <Button type="button" size="sm" variant="outline" onClick={retry}>
+              <T>Try again</T>
+            </Button>
+          </SettingsEmpty>
         ) : (
-          <p className="px-3 py-5 text-sm/6 text-muted-foreground sm:px-4">
-            <T>Loading open-source notices…</T>
-          </p>
+          <SettingsEmpty title={gt`Loading open-source notices…`} role="status" />
         )}
       </SettingsSection>
     </SettingsPageContainer>

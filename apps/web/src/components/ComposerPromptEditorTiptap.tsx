@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { documentChipKindForFileName } from "~/pierre-icons";
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import {
@@ -11,7 +10,12 @@ import {
   type JSONContent,
   type TiptapEditorHTMLElement,
 } from "@tiptap/core";
-import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import {
+  ReactNodeViewRenderer,
+  NodeViewWrapper,
+  type NodeViewProps,
+  type ReactRenderer,
+} from "@tiptap/react";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import StarterKit from "@tiptap/starter-kit";
 import { useGT } from "gt-react";
@@ -312,7 +316,6 @@ function ComposerMentionNodeView({ node }: NodeViewProps) {
   const path = (node.attrs.path as string) ?? "";
   const chip = (
     <ContextChip
-      kind={documentChipKindForFileName(path) ?? "mention"}
       dir="ltr"
       render={<button type="button" />}
       onClick={() => actions.openMention(path)}
@@ -921,13 +924,25 @@ const SILENT_SELECTION_META = "composerSilentSelection";
 
 const questionAnswerKey = (draftKey: string) => `${draftKey}\u0000answer`;
 
+/**
+ * Changes the document from a React effect. Once its content is on screen, Tiptap draws a new chip
+ * with `flushSync`, which React refuses inside an effect. Before that it draws the chip in a
+ * microtask, in time for the same paint.
+ */
+function changeFromEffect(editor: TiptapEditor, change: () => void): void {
+  const host: ReactRenderer["editor"] = editor;
+  host.isEditorContentInitialized = false;
+  change();
+  host.isEditorContentInitialized = true;
+}
+
 function replaceSkillChips(
   editor: TiptapEditor,
   replacements: ReturnType<typeof skillChipReplacements>,
 ): void {
   const transaction = editor.state.tr.setMeta("addToHistory", false);
   for (const { from, to, node } of replacements) transaction.replaceWith(from, to, node);
-  editor.view.dispatch(transaction);
+  changeFromEffect(editor, () => editor.view.dispatch(transaction));
 }
 
 export function ComposerPromptEditorTiptap(props: ComposerPromptEditorProps) {
@@ -1281,7 +1296,7 @@ function ComposerPromptEditorTiptapInner(
     // Two relaxed lines are a fractional height; rounded up so the composer, and the banners
     // stacked above it, sit on whole pixels where icons and text render crisp and aligned.
     class: cn(
-      "composer-tiptap -m-1 block max-h-52 min-h-[round(up,calc(2lh+--spacing(2)),1px)] overflow-y-auto p-1 whitespace-pre-wrap wrap-break-word bg-transparent leading-relaxed text-foreground focus:outline-none data-idle-caret:[caret-animation:manual]",
+      "composer-tiptap -m-1 block max-h-[min(13rem,25dvh)] min-h-[round(up,calc(2lh+--spacing(2)),1px)] [@media(max-height:30rem)]:min-h-[round(up,calc(1lh+--spacing(2)),1px)] overflow-y-auto p-1 whitespace-pre-wrap wrap-break-word bg-transparent leading-relaxed text-foreground focus:outline-none data-idle-caret:[caret-animation:manual]",
       className,
     ),
     "data-testid": "composer-editor",
@@ -1958,20 +1973,19 @@ function ComposerPromptEditorTiptapInner(
       saveCitationDraft(editor, previousSnapshot.value, previousDraftKey);
       const restoresDraft =
         setAside?.key === draftKey && serializeEditorDoc(setAside.state.doc).value === value;
-      editor.view.updateState(
-        restoresDraft
-          ? setAside.state.reconfigure({ plugins: editor.state.plugins })
-          : EditorState.create({
-              doc: editor.schema.nodeFromJSON(
-                buildDocJson(value, skillLabelFor, {
-                  styling: richText,
-                  literalText,
-                  isKnownModel,
-                }),
-              ),
-              plugins: editor.state.plugins,
-            }),
-      );
+      const nextState = restoresDraft
+        ? setAside.state.reconfigure({ plugins: editor.state.plugins })
+        : EditorState.create({
+            doc: editor.schema.nodeFromJSON(
+              buildDocJson(value, skillLabelFor, {
+                styling: richText,
+                literalText,
+                isKnownModel,
+              }),
+            ),
+            plugins: editor.state.plugins,
+          });
+      changeFromEffect(editor, () => editor.view.updateState(nextState));
       if (restoresDraft) {
         // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
         editor.view.dispatch(closeHistory(editor.state.tr));
@@ -1980,26 +1994,25 @@ function ComposerPromptEditorTiptapInner(
       }
     } else if (initialSelection && value.length > 0) {
       // Hydrate initial drafts here instead of passing content to useEditor, which would rebuild doc JSON on every render.
-      editor.view.updateState(
-        EditorState.create({
-          doc: editor.schema.nodeFromJSON(
-            buildDocJson(value, skillLabelFor, {
-              styling: richText,
-              literalText,
-              isKnownModel,
-            }),
-          ),
-          plugins: editor.state.plugins,
-        }),
-      );
+      const nextState = EditorState.create({
+        doc: editor.schema.nodeFromJSON(
+          buildDocJson(value, skillLabelFor, {
+            styling: richText,
+            literalText,
+            isKnownModel,
+          }),
+        ),
+        plugins: editor.state.plugins,
+      });
+      changeFromEffect(editor, () => editor.view.updateState(nextState));
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value, draftKey);
-      editor.commands.setContent(
-        buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
-        {
-          emitUpdate: false,
-        },
-      );
+      const content = buildDocJson(value, skillLabelFor, {
+        styling: richText,
+        literalText,
+        isKnownModel,
+      });
+      changeFromEffect(editor, () => editor.commands.setContent(content, { emitUpdate: false }));
     }
     selectMarkdownOffset(editor, value, normalizedExpandedCursor);
     const map = serializeEditorDoc(editor.state.doc);
@@ -2259,7 +2272,7 @@ function ComposerPromptEditorTiptapInner(
         <ComposerCitationCommentContext value={citationCommentActions}>
           <div
             className={cn(
-              "relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) max-sm:pointer-coarse:text-(length:--font-size-prompt-touch)",
+              "relative grid grid-cols-[minmax(0,1fr)] font-(family-name:--font-composer,var(--font-sans)) text-(length:--font-size-prompt,var(--text-sm)) pointer-coarse:text-(length:--font-size-prompt-touch)",
               containerClassName,
             )}
           >

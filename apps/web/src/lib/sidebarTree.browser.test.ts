@@ -34,7 +34,7 @@ function press(target: HTMLElement, key: string, init: KeyboardEventInit = {}) {
 }
 
 describe("sidebar keyboard navigation", () => {
-  it("moves focus without activating rows, clamps at the ends, and keeps every row in the Tab order", () => {
+  it("moves focus without activating rows, clamps at the ends, and leaves one stop in the Tab order", () => {
     using tree = setup();
     const first = tree.row("first");
     const second = tree.row("second");
@@ -52,7 +52,46 @@ describe("sidebar keyboard navigation", () => {
     press(last, "Home");
     expect(document.activeElement).toBe(first);
     expect(activate).not.toHaveBeenCalled();
-    expect([first.tabIndex, second.tabIndex, last.tabIndex]).toEqual([0, 0, 0]);
+    expect([first.tabIndex, second.tabIndex, last.tabIndex]).toEqual([0, -1, -1]);
+  });
+
+  it("keeps the Tab stop on the open thread, wherever the list moves it", async () => {
+    using tree = setup();
+    const first = tree.row("first");
+    const open = tree.row("open");
+    open.setAttribute("aria-current", "page");
+    tree.install();
+    expect([first.tabIndex, open.tabIndex]).toEqual([-1, 0]);
+    open.removeAttribute("aria-current");
+    first.setAttribute("aria-current", "page");
+    await vi.waitFor(() => expect([first.tabIndex, open.tabIndex]).toEqual([0, -1]));
+    // A row that changes section mounts anew.
+    first.remove();
+    await vi.waitFor(() => expect(open.tabIndex).toBe(0));
+  });
+
+  it("steps from a row into its own controls and back", () => {
+    using tree = setup();
+    const row = document.createElement("div");
+    row.dataset.sidebarRow = "thread";
+    const [snooze, settle] = ["snooze", "settle"].map((name) => {
+      const control = document.createElement("button");
+      control.textContent = name;
+      row.append(control);
+      return control;
+    });
+    tree.root.append(row);
+    tree.install();
+    row.focus();
+    press(row, "ArrowRight");
+    expect(document.activeElement).toBe(snooze);
+    press(snooze!, "ArrowRight");
+    expect(document.activeElement).toBe(settle);
+    press(settle!, "ArrowRight");
+    expect(document.activeElement).toBe(settle);
+    press(settle!, "ArrowLeft");
+    press(snooze!, "ArrowLeft");
+    expect(document.activeElement).toBe(row);
   });
 
   it("expands a group before entering its first child and returns to the parent", () => {

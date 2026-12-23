@@ -983,6 +983,8 @@ export const ServerConfig = Schema.Struct({
   threadFindProgressive: Schema.optionalKey(Schema.Boolean),
   /** Server resolves skill labels from its provider catalog when `searchThread` omits `skills`. */
   threadFindServerSkills: Schema.optionalKey(Schema.Boolean),
+  /** `searchThread` also covers steps and changed files when given `toolCallVisibility`. */
+  threadFindSteps: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
   /**

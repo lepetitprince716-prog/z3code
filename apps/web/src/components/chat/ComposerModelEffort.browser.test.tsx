@@ -95,6 +95,9 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
   expect(status.element().querySelector("[data-composer-effort-glyph]")).not.toBeNull();
   await expect.element(status).toHaveTextContent("");
 
+  // The list beside the column can show another provider, so it says whose levels these are.
+  await expect.element(screen.getByText(/^Fusion/)).toBeVisible();
+
   const levels = screen.getByRole("radiogroup", { name: "Thinking" });
   await expect.element(levels.getByRole("radio")).toHaveLength(3);
   await expect.element(screen.getByRole("radio", { name: "Plan" })).not.toBeInTheDocument();
@@ -123,4 +126,18 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
     .element(screen.getByRole("button", { name: "Session Mode: Plan" }))
     .toBeInTheDocument();
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
+});
+
+it("lays the levels out in one line on a phone", async () => {
+  const { innerWidth, innerHeight } = window;
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
+  };
+  await page.viewport(390, 844);
+  await using screen = await render(<Column />, { router: false }); // no routes involved
+  const rects = ["Low", "Medium", "High"].map((name) =>
+    screen.getByRole("radio", { name }).element().getBoundingClientRect(),
+  );
+  expect(new Set(rects.map((rect) => Math.round(rect.top))).size).toBe(1);
+  for (const rect of rects) expect(rect.height).toBeGreaterThanOrEqual(40);
 });

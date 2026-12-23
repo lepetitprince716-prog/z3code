@@ -2,16 +2,20 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
+  type AuthEnvironmentScope,
   AuthStandardClientScopes,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
   MessageId,
+  NodeId,
   OrchestrationV2DispatchCommandError,
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   ProviderInstanceId,
+  ProviderSessionId,
   RunId,
+  RuntimeRequestId,
   ServerConfig,
   ThreadId,
   TurnItemId,
@@ -282,6 +286,92 @@ export function threadWithHistory(
     );
   }
   return { id, title: `Thread ${name}`, modelSelection, runs, items };
+}
+
+export const at = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 2, 17, 19, 13, second));
+
+/** A thread whose second turn is running and has started to answer. */
+export function runningThread(name: string) {
+  const history = threadWithHistory(name, 2);
+  const live = history.runs[1]!;
+  const reply = history.items.at(-1)!;
+  if (reply.type !== "assistant_message") throw new Error("The fixture ends with a reply");
+  const thread: FakeThread = {
+    ...history,
+    runs: [history.runs[0]!, { ...live, status: "running", completedAt: null }],
+    items: [
+      ...history.items.slice(0, -1),
+      { ...reply, text: "Reading", streaming: true, status: "running", completedAt: null },
+    ],
+  };
+  return { thread, live, reply };
+}
+
+/** A running thread that waits for `commands` to be approved. */
+export function threadAwaitingApproval(name: string, commands: ReadonlyArray<string>) {
+  const { thread, live, reply } = runningThread(name);
+  const requests = commands.map((_, index) => RuntimeRequestId.make(`${name}-request-${index}`));
+  const waiting: FakeThread = {
+    ...thread,
+    runtimeRequests: requests.map((id, index) => ({
+      id,
+      nodeId: NodeId.make(`node-${id}`),
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "command",
+      status: "pending",
+      responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
+      createdAt: at(2 + index),
+      resolvedAt: null,
+    })),
+    items: [
+      ...thread.items,
+      ...requests.map((requestId, index) => ({
+        ...reply,
+        id: TurnItemId.make(`${name}-approval-${index}`),
+        ordinal: 9 + index,
+        startedAt: at(2 + index),
+        updatedAt: at(2 + index),
+        type: "approval_request" as const,
+        status: "waiting" as const,
+        completedAt: null,
+        requestId,
+        requestKind: "command" as const,
+        prompt: commands[index]!,
+      })),
+    ],
+  };
+  return { thread: waiting, live, requests };
+}
+
+/** The same, which also waits for the answer to an optional question. */
+export function threadAwaitingAnswer(name: string, commands: ReadonlyArray<string> = []) {
+  const { thread, live, requests } = threadAwaitingApproval(name, [...commands, "question"]);
+  const requestId = requests.at(-1)!;
+  const asked: FakeThread = {
+    ...thread,
+    runtimeRequests: thread.runtimeRequests!.map((request) =>
+      request.id === requestId ? { ...request, kind: "user_input" } : request,
+    ),
+    items: thread.items.map((item) =>
+      item.type === "approval_request" && item.requestId === requestId
+        ? {
+            ...item,
+            type: "user_input_request" as const,
+            questions: [
+              {
+                id: "region",
+                header: "Region",
+                question: "Which region?",
+                required: false,
+                options: [{ label: "eu", description: "Frankfurt" }],
+              },
+            ],
+          }
+        : item,
+    ),
+  };
+  return { thread: asked, live, requestId };
 }
 
 const parentOf = (thread: FakeThread) => thread.sideChatOf ?? thread.providerSubagentOf;
@@ -607,11 +697,15 @@ export function installFakeEnvironment(
     readonly acceptCommands?: boolean;
     readonly keybindings?: ResolvedKeybindingsConfig;
     readonly extraProjects?: ReadonlyArray<Pick<OrchestrationProjectShell, "id" | "title">>;
+    /** An installation nobody has added a project to. */
+    readonly withoutProjects?: boolean;
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** What this browser may do; everything a paired client may by default. */
+    readonly scopes?: ReadonlyArray<AuthEnvironmentScope>;
   },
 ): Disposable {
   threads = fixtures;
@@ -627,7 +721,7 @@ export function installFakeEnvironment(
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;
   projects = [
-    project,
+    ...(options?.withoutProjects ? [] : [project]),
     ...(options?.extraProjects ?? []).map((extra) => ({
       ...project,
       ...extra,
@@ -644,7 +738,7 @@ export function installFakeEnvironment(
       return json({
         authenticated: true,
         auth,
-        scopes: AuthStandardClientScopes,
+        scopes: options?.scopes ?? AuthStandardClientScopes,
         sessionMethod: "browser-session-cookie",
         expiresAt: "2099-01-01T00:00:00.000Z",
       });
@@ -688,6 +782,43 @@ export async function rejectPendingCommand(message: string): Promise<void> {
 /** Commands the app dispatched to the environment, oldest first. */
 export function dispatchedCommands(): ReadonlyArray<OrchestrationV2Command> {
   return dispatched;
+}
+
+/** Sends one item to the thread's open subscription, after the events already sent. */
+export function pushThreadItem(
+  threadId: ThreadId,
+  item: (sequence: number) => OrchestrationV2ThreadStreamItem,
+): void {
+  const subscriber = threadSubscribers.get(threadId);
+  if (!subscriber) throw new Error(`No open subscription to ${threadId}`);
+  sequence += 1;
+  Effect.runSync(Queue.offer(subscriber, item(sequence)));
+}
+
+/** Replaces the thread's open detail with this one, as a resubscription does. */
+export function pushThreadSnapshot(thread: FakeThread): void {
+  pushThreadItem(thread.id, (snapshotSequence) => ({
+    kind: "snapshot",
+    snapshotSequence,
+    projection: projectionOf(thread),
+  }));
+}
+
+/** Sends a thread's shell row to the open shell subscription, as every step of a turn does. */
+export function pushThreadShell(
+  thread: FakeThread,
+  changes: Partial<OrchestrationV2ThreadShell>,
+): void {
+  if (shellSubscriber === null) throw new Error("No open shell subscription");
+  sequence += 1;
+  Effect.runSync(
+    Queue.offer(shellSubscriber, {
+      kind: "thread.updated",
+      sequence,
+      location: "active",
+      thread: { ...shellOf(thread), ...changes },
+    }),
+  );
 }
 
 /** Answers one RPC method with `handler` until disposed. */

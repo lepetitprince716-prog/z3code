@@ -2,6 +2,8 @@ import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "rea
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 
+const MENU_GAP_PX = 6;
+
 type ComposerCommandMenuPosition = {
   bottom: number;
   left: number;
@@ -47,26 +49,19 @@ export function ComposerCommandMenuLayer(props: {
         '[data-chat-composer-main-surface="true"]',
       );
       const rect = (mainSurface ?? form ?? anchor).getBoundingClientRect();
-      const rootFontSizePx =
-        Number.parseFloat(view.getComputedStyle(view.document.documentElement).fontSize) || 16;
-      const drawerInsetRem = Number.parseFloat(
-        view.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
-      );
-      const drawerInset = drawerInsetRem * rootFontSizePx;
-      const width = rect.width - drawerInset * 2;
+      const width = rect.width;
       if (width <= 0) {
         setPosition(null);
         return;
       }
-      const composerOverlap = rootFontSizePx + 1;
-      const spaceAbove = rect.top + composerOverlap;
+      const spaceAbove = rect.top - MENU_GAP_PX;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
       const maxHeight = canOverflowTop ? floorHeight : Math.min(floorHeight, view.innerHeight);
       const next = {
         // With too little room above, the menu slides down over the composer instead of past the window top.
         bottom: canOverflowTop ? bottom : Math.min(bottom, view.innerHeight - maxHeight),
-        left: rect.left + drawerInset,
+        left: rect.left,
         maxHeight,
         width,
       };
@@ -96,8 +91,9 @@ export function ComposerCommandMenuLayer(props: {
 
   return createPortal(
     <div
-      className="pointer-events-auto fixed z-50 flex flex-col"
+      className="dropdown-glass pointer-events-auto fixed z-50 flex flex-col overflow-hidden rounded-xl shadow-popup"
       data-composer-drawer-layer="true"
+      data-side-chat={anchor.closest<HTMLElement>("[data-side-chat-pane]")?.dataset.sideChatPane}
       style={{
         bottom: position.bottom,
         left: position.left,

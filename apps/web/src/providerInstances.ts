@@ -50,6 +50,16 @@ export function hasInstanceBadge(entries: ReadonlyArray<ProviderInstanceEntry>):
  * Disabled instances may retain ready status until reconciliation. A warning still offers
  * the models of sub-providers that report no problem of their own.
  */
+/** Checked, and known to fail: a message sent to it would not get an answer. */
+export function isProviderUnusable(provider: ServerProvider): boolean {
+  if (provider.awaitingFirstCheck || provider.status === "disabled") return false;
+  // A first status before the check ends reads as not installed too.
+  if (provider.status === "warning" && provider.auth.status === "unknown") return false;
+  return (
+    !provider.installed || provider.auth.status === "unauthenticated" || provider.status === "error"
+  );
+}
+
 function isProviderInstanceHealthy(entry: ProviderInstanceEntry): boolean {
   if (!entry.enabled || !entry.isAvailable) return false;
   if (entry.status === "ready") return true;
@@ -188,6 +198,18 @@ export function getDefaultProviderInstanceModel(
     entry.models[0]?.slug ??
     DEFAULT_MODEL_BY_PROVIDER[entry.driverKind]
   );
+}
+
+/**
+ * The entries a new thread may start on by itself: without the ones known to fail, or all of them
+ * when none is ready to take over.
+ */
+export function withoutUnusableProviderInstances(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+): ReadonlyArray<ProviderInstanceEntry> {
+  return entries.some(isProviderInstanceHealthy)
+    ? entries.filter((entry) => !isProviderUnusable(entry.snapshot))
+    : entries;
 }
 
 const isSelectableProviderInstanceEntry = (entry: ProviderInstanceEntry): boolean =>

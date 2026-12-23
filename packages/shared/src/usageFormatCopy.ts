@@ -18,8 +18,8 @@ export function usageSourceMessages(
       msg`${plural(
         { count },
         {
-          one: part`${{ count }} malformed or inconsistent usage record was skipped; usage may be incomplete.`,
-          other: part`${{ count }} malformed or inconsistent usage records were skipped; usage may be incomplete.`,
+          one: part`${{ count }} usage record can't be read and was skipped. Totals may be low.`,
+          other: part`${{ count }} usage records can't be read and were skipped. Totals may be low.`,
         },
       )}`,
     ),

@@ -63,7 +63,7 @@ test(
       await browser.setViewport({ width: 1920, height: 1000 });
       await t3.open(thread);
 
-      const servers = screen.getByRole("region", "Servers");
+      const servers = screen.getByRole("region", "Local servers");
       await servers.getByText(`localhost:${serverPort}`).waitFor({ timeout: 60_000 });
       await app.screenshot("thread-servers");
       await expect(servers.getByText(`localhost:${devToolsPort}`)).toHaveCount(0);

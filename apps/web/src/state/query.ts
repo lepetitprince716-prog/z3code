@@ -28,10 +28,7 @@ export function formatEnvironmentQueryError(
   resolve: MessageResolver = m,
 ): string {
   const error = Cause.squash(cause);
-  return (
-    (error instanceof Error ? errorDisplayMessage(error, resolve) : null) ??
-    resolve(msg("The environment request failed."))
-  );
+  return errorDisplayMessage(error, resolve) ?? resolve(msg("The workstation request failed."));
 }
 
 function queryUpdatedAt(result: AsyncResult.AsyncResult<unknown, unknown>): number {

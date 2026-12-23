@@ -33,6 +33,7 @@ import {
   type T3ToolSummaryCall,
 } from "@t3tools/client-runtime/t3ToolSummary";
 import { mFallback, msg, plural, part } from "gt-i18n";
+import { serverTextLabel } from "../contractLabels.ts";
 import { t3ToolSentence } from "./t3ToolSentences.ts";
 import type { M } from "gt-i18n";
 
@@ -95,7 +96,7 @@ export function systemNoticeText(
 ): string {
   switch (item.codeMode?.state) {
     case undefined:
-      return item.message;
+      return serverTextLabel(item.message, resolve);
     case "active":
       return resolve(msg("Code Mode is on: Claude can write code that calls its tools."));
     case "refused":
@@ -649,7 +650,10 @@ function joinClauses(items: ReadonlyArray<string>, resolve: M): string {
   if (items.length === 2) {
     return resolve(msg`${{ first: items[0]! }} and ${{ second: items[1]! }}`);
   }
-  return resolve(msg`${{ items: items.slice(0, -1).join(", ") }}, and ${{ last: items.at(-1)! }}`);
+  const leading = items
+    .slice(0, -1)
+    .reduce((joined, item) => resolve(msg`${{ items: joined }}, ${{ item }}`));
+  return resolve(msg`${{ items: leading }}, and ${{ last: items.at(-1)! }}`);
 }
 
 function t3ToolSummaryCall(entry: WorkLogPresentationEntry): T3ToolSummaryCall {
@@ -773,9 +777,10 @@ export function summarizeToolGroup(
           failedCount: group.entries.filter(workEntryDisplayIndicatesToolFailure).length,
         }),
   }));
+  // Two kinds and a count of the rest. When the rest is one kind, its own words are no longer.
   const selected = [...summaries]
     .sort((a, b) => a.priority - b.priority || a.index - b.index)
-    .slice(0, 2)
+    .slice(0, summaries.length === 3 ? 3 : 2)
     .sort((a, b) => a.index - b.index);
   const labels = selected.map(({ label }) => label);
   if (sources.size > 0) {

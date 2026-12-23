@@ -7,7 +7,7 @@ import {
   type Word,
   type WordPart,
 } from "unbash";
-import { isPowerShellValueOption, powerShellParameter } from "./commandLabel.ts";
+import { isPowerShellValueOption, powerShellParameter } from "@t3tools/shared/commandLabel";
 
 /** starts[i]..ends[i] spans the original spelling of text[i], including escapes. */
 export interface EmbeddedScript {

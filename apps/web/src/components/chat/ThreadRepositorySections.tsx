@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   addableTaskFolderRepositories,
   pinnableThreadRepositories,
@@ -64,8 +65,6 @@ interface ThreadRepositorySectionsProps {
   /** False when the thread reaches no tracked repository: it lists only what it changed. */
   reachesTracked: boolean;
   onTaskFolderChange: () => void;
-  /** Says so when no repository is listed, instead of leaving the section blank. */
-  explainsEmpty: boolean;
 }
 
 const RepositorySection = memo(function RepositorySection(props: {
@@ -186,7 +185,7 @@ function OtherRepositoryItems(props: {
   if (folders.data === null) {
     return (
       <MenuItem disabled>
-        <MenuItemLabel>{folders.error ?? gt`Loading repositories...`}</MenuItemLabel>
+        <MenuItemLabel>{folders.error ?? gt`Loading repositories…`}</MenuItemLabel>
       </MenuItem>
     );
   }
@@ -268,8 +267,8 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg`Could not add ${{ name: repository.name }}`),
-          description: error instanceof Error ? error.message : String(error),
+          title: m(msg`Couldn't add ${{ name: repository.name }}`),
+          description: thrownErrorMessage(error, m) ?? undefined,
         }),
       );
       return;
@@ -297,13 +296,6 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
 
   return (
     <>
-      {sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked ? (
-        <p className="px-2.5 py-2 text-xs/5 text-muted-foreground">
-          {taskFolder === null
-            ? gt`Repositories appear here once this thread changes them.`
-            : gt`This thread has no repository worktrees yet.`}
-        </p>
-      ) : null}
       {sections.visible.map(renderSection)}
       {sections.hidden.length > 0 ||
       (showAll && sections.visible.length > THREAD_REPOSITORY_SECTIONS_VISIBLE) ? (
@@ -331,8 +323,8 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
             <PlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
             <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
               {addingName === null
-                ? gt`Other repositories...`
-                : gt`Adding a worktree of ${{ name: addingName }}...`}
+                ? gt`Other repositories…`
+                : gt`Adding a worktree of ${{ name: addingName }}…`}
             </span>
           </MenuTrigger>
           <MenuPopup align="start">

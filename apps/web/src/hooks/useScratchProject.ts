@@ -8,7 +8,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 import { msg } from "gt-react";
 import { useContext } from "react";
@@ -21,6 +21,7 @@ import {
   usePrimaryEnvironmentId,
 } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
+import { useEnvironmentsWithScope } from "~/state/session";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
 function reportScratchFailure(title: string, error: unknown) {
@@ -40,6 +41,8 @@ type ScratchEnvironment = Pick<EnvironmentPresentation, "connection" | "serverCo
 export function createScratchProjectActions(input: {
   readonly environments: () => Iterable<ScratchEnvironment>;
   readonly primaryEnvironmentId: () => EnvironmentId | null;
+  /** Opening the scratch project creates it on first use. */
+  readonly canOperate: (environmentId: EnvironmentId) => boolean;
   readonly registry: AtomRegistry.AtomRegistry;
   readonly handleNewThread: NewThreadHandler;
 }) {
@@ -51,20 +54,25 @@ export function createScratchProjectActions(input: {
     return availableScratchWorkspaceRoot(environment?.connection.phase, environment?.serverConfig);
   };
 
-  // The primary (local) environment wins; `fallback` only applies when it offers no scratch root.
+  const offersScratch = (environmentId: EnvironmentId | null) =>
+    environmentId !== null &&
+    scratchWorkspaceRootFor(environmentId) !== null &&
+    input.canOperate(environmentId);
+
+  // The primary (local) environment wins; `fallback` only applies when it can't start one.
   const scratchEnvironmentId = (fallback: EnvironmentId | null): EnvironmentId | null => {
     const primary = input.primaryEnvironmentId();
-    if (primary !== null && scratchWorkspaceRootFor(primary) !== null) return primary;
-    if (fallback !== null && scratchWorkspaceRootFor(fallback) !== null) return fallback;
-    const offering = [...input.environments()].filter(
-      (entry) => scratchWorkspaceRootFor(entry.environmentId) !== null,
+    if (offersScratch(primary)) return primary;
+    if (offersScratch(fallback)) return fallback;
+    const offering = [...input.environments()].filter((entry) =>
+      offersScratch(entry.environmentId),
     );
     return offering.length === 1 ? (offering[0]?.environmentId ?? null) : null;
   };
 
   const openScratchProject = async (
     environmentId: EnvironmentId,
-    failureTitle = m(msg("Could not start without a project")),
+    failureTitle = m(msg("Couldn't start without a project")),
   ): Promise<EnvironmentProject | null> => {
     const command = projectEnvironment.openScratch;
     const result = await runAtomCommand(
@@ -86,7 +94,7 @@ export function createScratchProjectActions(input: {
       await input
         .handleNewThread(scopeProjectRef(project.environmentId, project.id))
         .catch((error: unknown) =>
-          reportScratchFailure(m(msg("Could not start without a project")), error),
+          reportScratchFailure(m(msg("Couldn't start without a project")), error),
         );
     }
   };
@@ -97,11 +105,13 @@ export function createScratchProjectActions(input: {
 export function useScratchProject() {
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const operable = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope);
   const registry = useContext(RegistryContext);
   const handleNewThread = useNewThreadHandler();
   return createScratchProjectActions({
     environments: () => environments,
     primaryEnvironmentId: () => primaryEnvironmentId,
+    canOperate: (environmentId) => operable.has(environmentId),
     registry,
     handleNewThread,
   });

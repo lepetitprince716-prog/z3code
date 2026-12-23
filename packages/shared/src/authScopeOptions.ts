@@ -25,28 +25,34 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
 }> = [
   {
     scope: AuthOrchestrationReadScope,
-    title: msg("View environment"),
+    title: msg("View workstation"),
     description: msg("Read threads, status, checkpoints, and configuration."),
   },
   {
     scope: AuthOrchestrationOperateScope,
-    title: msg("Operate tasks"),
-    description: msg("Start, update, and stop tasks."),
+    title: msg("Manage threads and projects"),
+    description: msg(
+      "Start, message, stop, archive and delete threads. Add, change and remove projects, scheduled tasks and task-list items.",
+    ),
   },
   {
     scope: AuthSettingsWriteScope,
-    title: msg("Change environment settings"),
-    description: msg("Edit environment preferences and keybindings."),
+    title: msg("Change workstation settings"),
+    description: msg(
+      "Edit workstation settings and shortcuts, and run storage cleanup, which can delete worktrees.",
+    ),
   },
   {
     scope: AuthProvidersManageScope,
     title: msg("Manage providers"),
-    description: msg("Configure, install, sign in to, and update providers and usage sources."),
+    description: msg("Change provider settings and usage sources."),
   },
   {
     scope: AuthEnvironmentMaintainScope,
-    title: msg("Maintain environment"),
-    description: msg("Update the server and control environment processes."),
+    title: msg("Maintain workstation"),
+    description: msg(
+      "Stop processes, free memory, reclaim database space (restarts z3code), and change the sleep setting.",
+    ),
   },
   {
     scope: AuthDiagnosticsReadScope,
@@ -65,13 +71,17 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthSourceControlWriteScope,
-    title: msg("Change source control"),
-    description: msg("Commit, push, and manage branches and repositories."),
+    title: msg("Manage branches and worktrees"),
+    description: msg(
+      "Create and switch branches, add and remove worktrees, and start Git repositories.",
+    ),
   },
   {
     scope: AuthFilesystemReadScope,
     title: msg("Read files"),
-    description: msg("Browse host files, search workspaces, and inspect local changes."),
+    description: msg(
+      "Browse this workstation's files, search workspaces, and inspect local changes.",
+    ),
   },
   {
     scope: AuthFilesystemWriteScope,
@@ -88,12 +98,12 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthAccessReadScope,
     title: msg("View access"),
-    description: msg("Inspect pairing links and authorized clients."),
+    description: msg("View pairing links and authorized devices."),
   },
   {
     scope: AuthAccessWriteScope,
     title: msg("Manage access"),
-    description: msg("Issue and revoke credentials for other clients."),
+    description: msg("Let other devices in and shut them out."),
   },
 ];
 
@@ -108,11 +118,10 @@ export function sessionPermissionsUnavailableMessage(
   },
   resolve: M = mFallback,
 ): string {
-  if (!input.connected)
-    return resolve(msg("Connect to this environment to view this session’s permissions."));
+  if (!input.connected) return resolve(msg("Connect to this workstation to see your permissions."));
   if (input.rejected)
-    return resolve(msg("This environment did not accept your session. Reconnect to try again."));
+    return resolve(msg("This workstation did not accept your sign-in. Reconnect to try again."));
   return input.failed
-    ? resolve(msg("Could not verify your permissions. Retrying automatically."))
+    ? resolve(msg("Couldn't verify your permissions. Retrying automatically."))
     : resolve(msg("Checking permissions…"));
 }

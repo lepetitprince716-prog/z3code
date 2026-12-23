@@ -53,7 +53,7 @@ const report = (failures: ReadonlyArray<string>, result: DriveResult) => {
   console.error(`Last ${SERVER_LOG_TAIL} lines of the server log:`);
   console.error(
     log
-      .filter((line) => !/Token:|\/pair#|[█▀▄]/.test(line))
+      .filter((line) => !/Pairing code:|\/pair#|[█▀▄]/.test(line))
       .slice(-SERVER_LOG_TAIL)
       .join("\n"),
   );

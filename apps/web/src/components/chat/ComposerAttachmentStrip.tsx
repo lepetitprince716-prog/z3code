@@ -63,7 +63,7 @@ function ComposerImageFallback() {
     <span
       role="img"
       aria-label={gt`Image attachment`}
-      className="flex size-full items-center justify-center p-3 text-secondary-label"
+      className="flex size-full items-center justify-center p-3 text-muted-foreground"
     >
       <ImageIcon aria-hidden="true" className="size-4" />
     </span>
@@ -134,7 +134,7 @@ export function ComposerAttachmentMediaRow({
       className={cn(
         "mb-3 flex max-w-full gap-2",
         expandedImages.some((image) => image.source?.kind === "snap-shot")
-          ? "snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1 scrollbar-thumb-foreground/18 scrollbar-track-transparent [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-3 [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-foreground/18 [&::-webkit-scrollbar-thumb]:bg-clip-content [&::-webkit-scrollbar-thumb:hover]:bg-foreground/28 [&::-webkit-scrollbar-track]:mx-1 [&::-webkit-scrollbar-track]:bg-transparent"
+          ? "snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin]"
           : "flex-wrap",
       )}
     >
@@ -149,12 +149,11 @@ export function ComposerAttachmentMediaRow({
         return (
           <div
             key={image.id}
-            data-chat-composer-expanded-image="true"
             className={cn(
               "group/attachment shrink-0 snap-start bg-background",
               source?.kind === "snap-shot"
                 ? SNAP_SHOT_ATTACHMENT_FRAME_CLASS
-                : "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80",
+                : "relative size-16 overflow-hidden rounded-lg border border-border",
             )}
           >
             {!ready || ready.previewUrl ? (
@@ -200,7 +199,7 @@ export function ComposerAttachmentMediaRow({
                   <span
                     role="img"
                     aria-label={gt`Draft attachment may not persist`}
-                    className="absolute left-1 top-1 inline-flex items-center justify-center rounded bg-background/85 p-0.5 text-warning-foreground"
+                    className="absolute left-1 top-1 inline-flex items-center justify-center rounded-sm bg-background p-0.5 text-warning-foreground"
                   >
                     <CircleAlertIcon className="size-3" />
                   </span>
@@ -215,7 +214,7 @@ export function ComposerAttachmentMediaRow({
               />
             )}
             {(!ready || upload?.status === "uploading") && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/65 px-1 text-center text-2xs text-white tabular-nums">
                 {upload?.status === "uploading" ? (
                   <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
                 ) : (
@@ -276,7 +275,7 @@ export function ComposerAttachmentMediaRow({
         return (
           <div
             key={file.id}
-            className="relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-black"
+            className="relative size-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border bg-black"
           >
             <button
               type="button"
@@ -295,13 +294,13 @@ export function ComposerAttachmentMediaRow({
               {file.file && (
                 <>
                   <ComposerVideoThumbnail file={file.file} />
-                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
+                  <span className="pointer-events-none absolute inset-0 bg-black/30" />
                 </>
               )}
-              <PlayIcon className="relative z-10 size-4 fill-current drop-shadow-md" />
+              <PlayIcon className="relative z-10 size-4 fill-current" />
             </button>
             {upload?.status === "uploading" && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/65 px-1 text-center text-2xs text-white tabular-nums">
                 <ComposerAttachmentUploadProgress id={file.id} upload={upload} />
               </span>
             )}
@@ -373,7 +372,7 @@ export function ComposerAttachmentFileList({
   const locale = useFormattingLocale();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   return (
-    <div className="mb-3 flex flex-col gap-1">
+    <div className="mb-3 flex flex-wrap gap-2">
       {files.map((file) => {
         const fileCanUpload =
           supportsAttachmentUploads &&
@@ -385,18 +384,23 @@ export function ComposerAttachmentFileList({
         return (
           <div
             key={file.id}
-            className="flex min-w-0 items-center gap-2 py-1 text-sm text-foreground"
+            className="flex h-10 min-w-0 max-w-72 items-center gap-2 rounded-lg bg-muted ps-3 pe-1.5 text-foreground text-sm"
           >
             <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
             <button
               type="button"
               disabled={needsReattach}
-              className="min-w-0 flex-1 truncate text-left hover:underline focus-visible:outline-2"
+              className="min-w-0 flex-1 cursor-pointer truncate rounded-xs text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
               onClick={() => onPreviewFile(file.id)}
             >
               {file.name}
             </button>
-            <span className="shrink-0 text-xs text-secondary-label">
+            <span
+              className={cn(
+                "shrink-0 text-xs tabular-nums",
+                needsReattach ? "text-warning-foreground" : "text-muted-foreground",
+              )}
+            >
               {needsReattach ? (
                 canReattachFile ? (
                   gt`Attach again`
@@ -417,7 +421,7 @@ export function ComposerAttachmentFileList({
               <SharedTooltipTrigger
                 render={
                   <Button
-                    variant="ghost"
+                    variant="ghost-muted"
                     size="icon-xs"
                     onClick={() =>
                       retryAttachmentUpload({
@@ -436,7 +440,7 @@ export function ComposerAttachmentFileList({
               </SharedTooltipTrigger>
             ) : null}
             <Button
-              variant="ghost"
+              variant="ghost-muted"
               size="icon-xs"
               onClick={() => onRemoveFile(file.id)}
               aria-label={gt`Remove ${{ name: file.name }}`}
@@ -527,7 +531,7 @@ export function ComposerRestingImagePreviews({
         <button
           key={image.id}
           type="button"
-          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
+          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border bg-muted"
           aria-label={gt`Preview ${{ name: image.name }}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -567,7 +571,7 @@ export function ComposerRestingImagePreviews({
       {counts.overflowCount > 0 ? (
         <button
           type="button"
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-muted/60 font-medium text-secondary-label text-xs tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md bg-muted font-medium text-muted-foreground text-xs tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           aria-label={gt`${plural(
             { count: counts.overflowCount },
             {
@@ -602,12 +606,12 @@ export function ComposerQueuedAttachmentRow({
       {attachments.map(({ attachment, url }) => (
         <div
           key={attachment.id}
-          className="relative h-16 w-16 overflow-hidden rounded-lg border border-border/80 bg-background"
+          className="relative size-16 overflow-hidden rounded-lg border border-border bg-muted"
         >
           {attachment.type === "image" && url ? (
             <img src={url} alt={attachment.name} className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center px-1 text-center text-3xs text-secondary-label">
+            <div className="flex h-full w-full items-center justify-center px-1 text-center text-2xs text-muted-foreground">
               {attachment.name}
             </div>
           )}

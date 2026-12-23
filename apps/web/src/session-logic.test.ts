@@ -22,6 +22,7 @@ import {
   OrchestrationV2DomainEventJson,
   OrchestrationV2TurnItemJson,
   type OrchestrationV2TurnItem,
+  type ProviderApprovalDecision,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
@@ -1055,6 +1056,34 @@ describe("native provider presentation in the v2 timeline", () => {
     item,
   });
 
+  it("translates labels the server writes and keeps an agent's own words", () => {
+    const entry = (fields: Record<string, unknown>) => {
+      const [first] = deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [visible({ ...base, ...fields } as OrchestrationV2TurnItem)],
+        optimisticMessages: [],
+        resolve: (() => "translated") as never,
+      });
+      return first?.kind === "work" ? first.entry : undefined;
+    };
+    const label = (fields: Record<string, unknown>) => entry(fields)?.label;
+    const search = { type: "file_search", pattern: "export", results: [] };
+    expect(label({ ...search, title: "Searched export" })).toBe("translated");
+    expect(label({ ...search, title: "Searched files export in src" })).toBe("translated");
+    expect(label({ ...search, title: "Looked for the export route" })).toBe(
+      "Looked for the export route",
+    );
+    const notice = { type: "system_notice", level: "warning" };
+    expect(
+      label({
+        ...notice,
+        message: "Cancelled because the server restarted before the provider work completed.",
+      }),
+    ).toBe("translated");
+    expect(label({ ...notice, message: "Try again tomorrow" })).toBe("Try again tomorrow");
+    const failure = { class: "transport_error", message: "The provider process exited." };
+    expect(entry({ type: "error", status: "failed", failure })?.detail).toBe("translated");
+  });
+
   it("shows a dispatch once, falling back to the task when the card is on another page", () => {
     const environmentId = EnvironmentId.make("lab");
     const providerInstanceId = ProviderInstanceId.make("review");
@@ -1299,6 +1328,105 @@ describe("tool results in the timeline", () => {
       supportsConversationRollback: false,
     }).map((row) => row.kind);
 
+  const rootNodeId = NodeId.make("root");
+  const requestUnder = (
+    parentNodeId: NodeId,
+    status: "pending" | "resolved",
+    decision?: ProviderApprovalDecision,
+  ) => ({
+    nodes: [
+      {
+        id: NodeId.make("request"),
+        threadId: ThreadId.make("render-thread"),
+        runId,
+        parentNodeId,
+        rootNodeId,
+        kind: "approval_request" as const,
+        status: "waiting" as const,
+        countsForRun: false,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        runtimeRequestId: RuntimeRequestId.make("request"),
+        checkpointScopeId: null,
+        startedAt: at(1),
+        completedAt: null,
+      },
+    ],
+    runtimeRequests: [
+      {
+        id: RuntimeRequestId.make("request"),
+        nodeId: NodeId.make("request"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command" as const,
+        status,
+        responseCapability: { type: "message" as const },
+        ...(decision === undefined ? {} : { decision }),
+        createdAt: at(1),
+        resolvedAt: null,
+      },
+    ],
+  });
+
+  it.each([
+    { status: "pending" as const, decision: undefined, shown: ["other"] },
+    { status: "resolved" as const, decision: "accept" as const, shown: ["step", "other"] },
+    { status: "resolved" as const, decision: "decline" as const, shown: ["other"] },
+  ])("shows a step only if it may run: $status, $decision", ({ status, decision, shown }) => {
+    const nodeId = NodeId.make("step");
+    const step = { ...command("step", 1), nodeId, status: "running" as const };
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(step), visible(command("other", 2))],
+      optimisticMessages: [],
+      ...requestUnder(nodeId, status, decision),
+    });
+    expect(entries.map((entry) => entry.id)).toEqual(shown);
+  });
+
+  it.each([
+    { status: "pending" as const, shown: ["done"] },
+    { status: "resolved" as const, shown: ["step", "next", "done"] },
+  ])("hides the steps an agent announced behind a $status request", ({ status, shown }) => {
+    const ids = ["step", "next", "done"].map((id) => NodeId.make(id));
+    const request = requestUnder(ids[0]!, status, status === "resolved" ? "accept" : undefined);
+    const stepNodes = ids.map((id, index) => ({
+      ...request.nodes[0]!,
+      id,
+      startedAt: at(index + 1),
+      parentNodeId: rootNodeId,
+      kind: "tool_call" as const,
+      runtimeRequestId: null,
+    }));
+    const input = {
+      visibleTurnItems: ids.map((nodeId, index) =>
+        visible({
+          ...command(nodeId, index + 1),
+          nodeId,
+          status: nodeId === "done" ? ("completed" as const) : ("running" as const),
+        }),
+      ),
+      optimisticMessages: [],
+      ...request,
+      nodes: [...request.nodes, ...stepNodes],
+    };
+    const first = deriveTimelineEntriesFromVisibleTurnItemsWithState({
+      ...input,
+      visibleTurnItems: input.visibleTurnItems.slice(0, 1),
+    });
+    const { entries } = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, first);
+    expect(entries.map((entry) => entry.id)).toEqual(shown);
+  });
+
+  it("keeps the turn's message while a request that names no step is pending", () => {
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible({ ...command("turn", 1), nodeId: rootNodeId })],
+      optimisticMessages: [],
+      ...requestUnder(rootNodeId, "pending"),
+    });
+    expect(entries.map((entry) => entry.id)).toEqual(["turn"]);
+  });
+
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (
@@ -1536,6 +1664,75 @@ describe("incremental v2 timeline entries", () => {
       "live-work",
       "live-assistant",
     ]);
+  });
+
+  it("keeps the steps before a new one, and relabels an approval once it is answered", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const nodeId = NodeId.make("approval-node");
+    const requestId = RuntimeRequestId.make("approval");
+    const row = fixture.visibleTurnItems.at(-1)!;
+    const approval = {
+      ...row,
+      position: row.position + 1,
+      sourceItemId: TurnItemId.make("approval-item"),
+      item: {
+        ...fixture.base("approval-item", fixture.runId, 8),
+        type: "approval_request" as const,
+        requestId,
+        requestKind: "command" as const,
+        prompt: "vp test",
+      },
+    };
+    const request = {
+      id: requestId,
+      nodeId,
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "command" as const,
+      status: "resolved" as const,
+      responseCapability: { type: "message" as const },
+      createdAt: approval.item.updatedAt,
+      resolvedAt: null,
+    };
+    const input = {
+      visibleTurnItems: [...fixture.visibleTurnItems, approval],
+      optimisticMessages: [],
+      nodes: [],
+      runtimeRequests: [request],
+    };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const nextInput = {
+      ...input,
+      nodes: [
+        {
+          id: nodeId,
+          threadId: fixture.threadId,
+          runId: fixture.runId,
+          parentNodeId: null,
+          rootNodeId: nodeId,
+          kind: "approval_request" as const,
+          status: "completed" as const,
+          countsForRun: false,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          runtimeRequestId: requestId,
+          checkpointScopeId: null,
+          startedAt: null,
+          completedAt: null,
+        },
+      ],
+      runtimeRequests: [{ ...request, decision: "decline" as const }],
+    };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    const work = (entries: ReadonlyArray<TimelineEntry>, id: string) =>
+      entries.flatMap((entry) =>
+        entry.kind === "work" && entry.id === id ? [entry.entry] : [],
+      )[0];
+    expect(work(next.entries, "live-work")).toBeDefined();
+    expect(work(next.entries, "live-work")).toBe(work(previous.entries, "live-work"));
+    expect(work(next.entries, "approval-item")).toMatchObject({ approvalAnswer: "declined" });
   });
 
   it("keeps every other entry when streaming plan text changes", () => {

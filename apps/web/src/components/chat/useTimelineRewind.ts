@@ -56,6 +56,12 @@ interface TimelineRewindInput {
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
 
+/** The new thread's title. A fork of a fork keeps the one mark it has. */
+function forkTitle(title: string): string {
+  const mark = m(msg`${{ title: "" }} (fork)`);
+  return title.endsWith(mark) ? title : m(msg`${{ title }} (fork)`);
+}
+
 /**
  * Going back in a thread's timeline: reverting to an earlier turn (restoring that message into
  * the composer) and forking a new thread from a run.
@@ -198,7 +204,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         sourceThreadId: input.sourceThreadId,
         targetThreadId,
         runId: input.runId,
-        title: m(msg`${{ title: activeThread.title }} fork`),
+        title: forkTitle(activeThread.title),
       },
     });
     if (result._tag === "Failure") {
@@ -206,7 +212,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
           activeThread.id,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to fork this response.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't fork this response.")),
         );
       }
       return;

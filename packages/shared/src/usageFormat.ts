@@ -230,7 +230,9 @@ export function enumerateHourStarts(sinceTime: string, untilTime: string): reado
 }
 
 function hourOptions(hour12: boolean): Intl.DateTimeFormatOptions {
-  return hour12 ? { hour: "numeric", hour12: true } : { hour: "2-digit", hourCycle: "h23" };
+  return hour12
+    ? { hour: "numeric", hour12: true }
+    : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 }
 
 function formatHour(formatter: Intl.DateTimeFormat, date: Date, hour12: boolean): string {
@@ -238,7 +240,7 @@ function formatHour(formatter: Intl.DateTimeFormat, date: Date, hour12: boolean)
   // Rolling buckets can start between whole hours, but their labels always name the hour.
   return formatter
     .formatToParts(date)
-    .map((part) => (part.type === "hour" ? `${part.value}:00` : part.value))
+    .map((part) => (part.type === "minute" ? "00" : part.value))
     .join("");
 }
 
@@ -314,19 +316,23 @@ export function formatRelativeHourShort(
     return formatDateTimeShort(hourStart, timeZone, hour12, locale);
   }
 
-  const dayFormat = dateTimeFormatter("en-CA", {
-    ...(timeZone === undefined ? {} : { timeZone }),
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const instantDay = Date.parse(`${dayFormat.format(instant)}T00:00:00Z`);
-  const referenceDay = Date.parse(`${dayFormat.format(reference)}T00:00:00Z`);
+  const instantDay = Date.parse(`${usageDayOf(hourStart, timeZone)}T00:00:00Z`);
+  const referenceDay = Date.parse(`${usageDayOf(relativeTo, timeZone)}T00:00:00Z`);
   const calendarDaysAgo = Math.round((referenceDay - instantDay) / (24 * HOUR_MS));
   const hour = formatHourShort(hourStart, timeZone, hour12, locale);
 
   if (calendarDaysAgo === 0 || calendarDaysAgo === 1) return relativeDay(hour, calendarDaysAgo);
   return formatDateTimeShort(hourStart, timeZone, hour12, locale);
+}
+
+/** The day an instant falls on in a time zone, or in the local one. */
+export function usageDayOf(instant: string, timeZone?: string): string {
+  return dateTimeFormatter("en-CA", {
+    ...(timeZone === undefined ? {} : { timeZone }),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(instant));
 }
 
 export function makeWindow(

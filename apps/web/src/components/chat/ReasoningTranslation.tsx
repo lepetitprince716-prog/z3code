@@ -111,7 +111,7 @@ export function ReasoningTranslation({
                 <T>Translating…</T>
               </span>
             ) : null}
-            {query.error ? <span className="text-destructive">{query.error}</span> : null}
+            {query.error ? <span className="text-error-foreground">{query.error}</span> : null}
             {retryable ? (
               <InlineButton tone="muted" onClick={query.refresh}>
                 <T>Retry</T>

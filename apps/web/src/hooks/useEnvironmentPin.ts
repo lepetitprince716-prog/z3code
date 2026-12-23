@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -54,14 +54,13 @@ export function useSetEnvironmentPinned() {
           stackedThreadToast({
             type: "error",
             title: pinned
-              ? m(msg("Could not pin environment"))
-              : m(msg("Could not unpin environment")),
+              ? m(msg("Couldn't pin workstation"))
+              : m(msg("Couldn't unpin workstation")),
             description:
-              error instanceof Error
-                ? (errorDisplayMessage(error, m) ?? error.message)
-                : pinned
-                  ? m(msg("Failed to pin the environment."))
-                  : m(msg("Failed to unpin the environment.")),
+              thrownErrorMessage(error, m) ??
+              (pinned
+                ? m(msg("Couldn't pin the workstation."))
+                : m(msg("Couldn't unpin the workstation."))),
           }),
         );
       }

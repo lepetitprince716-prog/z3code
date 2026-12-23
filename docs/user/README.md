@@ -1,6 +1,6 @@
 # Use z3code
 
-[Build and start the server](./install.md), then [open a project](./welcome-page.md). You can work in the browser on that machine or [connect several workstations](./remote-access.md).
+[Build and start the server](./install.md), then [open a project](./welcome-page.md). You can work in the browser on that workstation, [give z3code its own window](./app-window.md) or [connect several workstations](./remote-access.md).
 
 ## Agents
 
@@ -30,4 +30,4 @@ Sign in with the CLI on the workstation where the agent runs. Open **Settings �
 
 ## Preferences and troubleshooting
 
-[Appearance](./appearance.md) · [Shortcuts](./keybindings.md) · [Keyboard navigation](./keyboard-focus.md) · [Diagnostics](./diagnostics.md) · [Older databases](./thread-migration.md) · [Frequently asked questions](./faq.md) · [Licenses](./open-source-licenses.md)
+[Appearance](./appearance.md) · [Shortcuts](./keybindings.md) · [Keyboard navigation](./keyboard-focus.md) · [Network destinations](./network.md) · [Connection self-check](./network-self-check.md) · [Diagnostics](./diagnostics.md) · [Diagnostic export](./telemetry-export.md) · [Older databases](./thread-migration.md) · [Frequently asked questions](./faq.md) · [Licenses](./open-source-licenses.md)

@@ -19,7 +19,7 @@ import { clearProjectSettingsOverrides } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import {
   decodeProjectScriptKeybindingRule,
@@ -43,11 +43,8 @@ function reportScriptFailure(result: AtomCommandResult<unknown, unknown>) {
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: m(msg("Failed to save project actions")),
-      description:
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : m(msg("An error occurred.")),
+      title: m(msg("Couldn't save project scripts")),
+      description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     });
   }
   return mapAtomCommandResult(result, () => undefined);
@@ -62,7 +59,6 @@ export function useProjectScriptSettings(
   }[],
 ) {
   const projects = useProjects();
-  const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, "project actions update");
   const upsertKeybinding = useAtomCommand(
@@ -81,10 +77,10 @@ export function useProjectScriptSettings(
     onSettingsSaved?: () => void,
   ): Promise<AtomCommandResult<void, unknown>> {
     if (savingRef.current || targets.length === 0) {
-      const message = m(msg("No available machine, or another action change is saving."));
+      const message = m(msg("No available workstation, or another script change is saving."));
       toastManager.add({
         type: "error",
-        title: m(msg("Actions not saved")),
+        title: m(msg("Scripts not saved")),
         description: message,
       });
       return AsyncResult.failure(Cause.fail(new Error(message)));
@@ -99,17 +95,15 @@ export function useProjectScriptSettings(
           Cause.fail(
             new EnvironmentAuthorizationError({
               requiredScope: AuthSettingsWriteScope,
-              message: m(msg("This connection cannot change environment settings.")),
+              message: m(msg("This connection cannot change workstation settings.")),
             }),
           ),
         ),
       );
     }
     savingRef.current = true;
-    setSaving(true);
     return writeTargets(transform, scriptId, keybinding, onSettingsSaved).finally(() => {
       savingRef.current = false;
-      setSaving(false);
     });
   }
 
@@ -245,5 +239,5 @@ export function useProjectScriptSettings(
     );
   }
 
-  return { saving, persist, submit };
+  return { persist, submit };
 }

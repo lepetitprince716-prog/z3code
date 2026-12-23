@@ -145,7 +145,7 @@ export default function LargeTextViewer(props: {
           copyPending.current?.resolve(result.text);
           copyPending.current = null;
         } else if (result.type === "error") {
-          copyPending.current?.reject(new Error(previewFailureText(result)));
+          copyPending.current?.reject(new Error(previewFailureText(result.code)));
           copyPending.current = null;
           if (result.operation !== "copy") setError(result);
         } else if (result.type === "meta") {
@@ -190,11 +190,7 @@ export default function LargeTextViewer(props: {
         if (controller.signal.aborted) return;
         copyPending.current?.reject(new Error(m(msg("The text viewer stopped."))));
         copyPending.current = null;
-        setError({
-          type: "error",
-          operation: "open",
-          message: m(msg("Could not load the text viewer. Close the file and try again.")),
-        });
+        setError({ type: "error", operation: "open", code: "viewer-failed" });
       });
       engine.postMessage(
         {
@@ -327,7 +323,7 @@ export default function LargeTextViewer(props: {
       if (clipboardSession.current === session) {
         toastManager.add({
           type: "error",
-          title: gt`Could not copy file`,
+          title: gt`Couldn't copy file`,
           description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
         });
       }
@@ -337,7 +333,7 @@ export default function LargeTextViewer(props: {
   if (error)
     return (
       <FileSurfaceFailure
-        message={previewFailureText(error, messages)}
+        message={previewFailureText(error.code, messages)}
         onRetry={error.code === "document-too-large" ? undefined : props.onRetry}
         downloadSize={{ src: props.src, sizeBytes: error.sizeBytes }}
         onLoadAnyway={
@@ -354,7 +350,7 @@ export default function LargeTextViewer(props: {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
+        className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 px-4 py-2 text-xs text-muted-foreground tabular-nums"
         role="status"
       >
         {/* Counts appear once indexing ends; the prefix count alone would understate the file. */}
@@ -415,7 +411,7 @@ export default function LargeTextViewer(props: {
           }}
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
+        <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
           <T>This file is empty.</T>
         </div>
       )}

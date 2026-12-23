@@ -17,7 +17,7 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 import { type UnifiedSettings } from "@t3tools/contracts/settings";
-import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
+import { getComposerProviderState } from "./composerProviderState";
 import { resolveComposerProviderSelection } from "../ChatView.logic";
 
 const NO_PROVIDER_MODELS: ServerProvider["models"] = [];
@@ -28,14 +28,16 @@ const NO_PROVIDER_MODELS: ServerProvider["models"] = [];
  * hook here; in the composer body they would straddle its later hooks and lose their cache.
  */
 export function useComposerProviderModel(
-  input: Omit<Parameters<typeof resolveComposerProviderSelection>[0], "entries"> & {
+  input: Omit<
+    Parameters<typeof resolveComposerProviderSelection>[0],
+    "entries" | "replacesUnusable"
+  > & {
     readonly providerStatuses: ReadonlyArray<ServerProvider>;
     readonly settings: UnifiedSettings;
     readonly activeProjectId: ProjectId | null;
     readonly threadRef: ScopedThreadRef | DraftId;
     readonly threadModelSelection: ModelSelection | null | undefined;
     readonly projectModelSelection: ModelSelection | null | undefined;
-    readonly promptInjectionState: ReturnType<typeof getComposerPromptInjectionState>;
     readonly threadStarted: boolean;
   },
 ) {
@@ -46,7 +48,6 @@ export function useComposerProviderModel(
     threadRef,
     threadModelSelection,
     projectModelSelection,
-    promptInjectionState,
     candidateInstanceIds,
     lockedProvider,
     lockedInstanceId,
@@ -68,6 +69,7 @@ export function useComposerProviderModel(
     ],
     lockedProvider,
     lockedInstanceId,
+    replacesUnusable: !threadStarted && draftModelState?.modelSelectionExplicit !== true,
   });
   const selectedInstanceId =
     selection.selectedProviderEntry?.instanceId ?? NO_PROVIDER_MODEL_SELECTION.instanceId;
@@ -89,7 +91,6 @@ export function useComposerProviderModel(
     provider: selectedProvider,
     model: modelState.selectedModel,
     models: selectedProviderModels,
-    promptInjectionState,
     modelOptions: modelState.modelOptions?.[selectedInstanceId],
   });
   return {

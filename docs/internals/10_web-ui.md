@@ -24,20 +24,77 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Themes and shared looks
+
+The default theme's colors live in `index.css`. Every other theme is a `ThemeDefinition` whose roles
+[`themePalette.ts`](../../apps/web/src/themePalette.ts) writes to `--app-theme-*` variables, which
+`index.css` maps onto the same tokens.
+[`themePalettes.ts`](../../packages/shared/src/themePalettes.ts) holds a second copy of the default
+colors, because the theme editor, the previews and the server need them without a stylesheet, and
+`index.html` holds the few the page paints before the stylesheet loads. `themePalette.test.ts` and
+`themeBoot.test.ts` fail when a copy drifts.
+
+- `themeDerivedVariables` solves colors from each theme's own surfaces, once for the page and once
+  for the sidebar. Attention, success and info are not theme roles, so a theme can't make "waiting for
+  you" unreadable or the same color as its accent. Quiet text, status colors and the focus ring are
+  roles, and move in lightness only where they would miss WCAG AA. The three levels of text stay apart,
+  and the saved theme keeps the value its author wrote. Use `attention` only for what waits for the
+  user.
+- A block painted in sidebar colors outside the sidebar, such as the settings navigation, carries
+  `data-sidebar-palette`, so its text is solved against those colors. A theme's sidebar can be dark
+  beside a light page, so a color that differs by appearance there uses `light-dark()`, not `dark:`.
+- A theme that names only a few colors gets the rest from its canvas and accent, and what stands on a
+  sidebar it names from that sidebar. No derived action color is red, which means failure and deletion.
+- A gray accent leaves actions in ink. A colored accent colors them.
+- A panel gives or takes its room in one commit, so the conversation is laid out once and its text
+  wraps once. [`PanelGlide`](../../apps/web/src/components/chat/PanelGlide.tsx) then moves what the
+  panel pushed from where it was to where it now is, by `translate` alone, and does the same when the
+  first message sends the composer down from the start screen. Never animate the width or height of
+  anything that holds a conversation. A motion turned back midway starts from where things are.
+- Popups, menus and selects share `popup-motion`. On a phone, menus and selects open as a sheet
+  through `popup-sheet`; `dropdown-glass` and `dialog-glass` own the surface and the shadow.
+- Keyboard focus is `focus-ring`: two pixels inside the control's edge, where a scroll container
+  can't clip it.
+- In a high contrast mode the system replaces every fill and drops shadows. The `forced-colors` rules at
+  the end of `index.css` outline whatever carries `aria-current`, `aria-pressed`, `aria-selected` or
+  `data-highlighted`, and leave empty elements such as dots and bars their own color. State shown by a
+  fill needs one of those attributes. Text on a filled action needs `bg-primary` or
+  `forced-color-adjust-none`, or the system puts a box behind it that hides it.
+- Toasts keep off the controls of whatever is in front: a dialog, a sheet or the actions over a file,
+  which `toastPlacement.ts` finds by `data-surface-subheader`.
+- Text is at least 11px (`text-2xs`). Lower emphasis with a text token, not with opacity.
+- Chips and links in prose keep the color of the text around them. A chip has its icon and a link
+  its underline, so an answer full of either stays readable.
+
 ## Composition
 
-The composer banners are the reference.
+The composer surface is the reference.
 
-- [`ComposerBanner.tsx`](../../apps/web/src/components/chat/ComposerBanner.tsx) exports one object
-  of small slots. Slots own their classes, take `className`, and spread the rest of their props,
-  merging classes with `cn`. Variants and density are props on `Root`. A slot that needs a control
-  renders `Button`.
-- [`ComposerBannerStack.tsx`](../../apps/web/src/components/chat/ComposerBannerStack.tsx) composes
-  the slots and owns only stack behavior: priority, expand and collapse, dismiss transitions.
+- [`ComposerSurface.tsx`](../../apps/web/src/components/chat/ComposerSurface.tsx) exports one object
+  of small slots: the card, the shelf that stands on it and the strip under it. Slots own their
+  classes, take `className`, and spread the rest of their props, merging classes with `cn`. Tone is
+  a prop. A slot that needs a control renders `Button`.
+- [`ComposerBannerStack.tsx`](../../apps/web/src/components/chat/ComposerBannerStack.tsx) and
+  [`YourTurnCard.tsx`](../../apps/web/src/components/chat/YourTurnCard.tsx) compose the shelf. The
+  stack owns the order of notices and folds all but the most urgent. The card owns everything that
+  waits for the user, approvals and questions alike, so none of it is answered in the timeline.
+  In a short window only the text of the open request gives way and scrolls. Its answers, the
+  message box and Stop keep their size, so every element between the overlay and that text has to
+  be a column that can shrink.
+- [`Inbox.tsx`](../../apps/web/src/components/inbox/Inbox.tsx) gathers the same requests from every
+  thread and builds them from the card's parts. An answered entry keeps its room while the pointer
+  is over the list. It can stand in a window of its own, so popups inside it take their container
+  from `PopupContainer` instead of this page's body.
+
+- A part of a page that shows something else once its button was pressed carries
+  `data-workspace-focus-place`. [`workspaceFocus.ts`](../../apps/web/src/lib/workspaceFocus.ts) then
+  keeps focus there, and waits for the new controls, where it would otherwise go to the first control
+  of the area. While the work runs, the button stays and is `aria-disabled`, so it is still there if
+  the attempt fails.
 
 Build new UI the same way. Compose or extend a component instead of copying its markup and classes.
 When a call site repeats a treatment another one already uses, make it a variant or a slot on the
-shared component. A new composer banner or notice uses the `ComposerBanner` slots.
+shared component. A new composer notice is an item of `ComposerBannerStack`.
 
 ## Handlers in large components
 

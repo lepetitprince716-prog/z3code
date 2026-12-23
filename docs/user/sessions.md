@@ -10,11 +10,11 @@ When a job exits, z3code delivers its exit status and log location to the thread
 
 ## Free memory
 
-Expand **Agent session** in the thread to inspect its processes. Refresh to see current readings. A warm session is idle but still running. A hibernated session resumes on the next message. The transcript stays in the thread.
+Expand **Agent processes** in the thread to inspect its processes. Refresh to see current readings. **Idle** means the agent is waiting but still running. A stopped agent resumes on the next message. The transcript stays in the thread.
 
-In **Settings → Maintenance**, set the idle timeout and the number of sessions to keep warm. The default idle timeout is one day. Pin a thread to protect it from automatic hibernation. Busy sessions and threads waiting for an answer stay open.
+In **Settings → Maintenance**, set when idle agents stop and how many may stay idle. The default idle timeout is one day. Pin a thread to protect it from being stopped automatically. Busy sessions and threads waiting for an answer stay open.
 
-**Free memory now** shows the sessions and processes it can stop before you confirm. Hibernation stops the agent and its session processes, including servers it started. It leaves jobs running. If you need a background command to survive, start it as a job from the outset.
+**Free memory now** shows the sessions and processes it can stop before you confirm. This stops the agent and its session processes, including servers it started. It leaves jobs running. If you need a background command to survive, start it as a job from the outset.
 
 ## Run with the lid closed on a Mac
 

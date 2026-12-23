@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vite-plus/test";
 import { type ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import {
   compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
   parseKeybindingShortcut,
 } from "@t3tools/shared/keybindings";
 import { resolveShortcutCommand } from "../../keybindings";
@@ -36,6 +37,10 @@ describe("KeybindingsSettings.logic", () => {
         (row) => row.command,
       ),
     ).toEqual(["chat.new"]);
+    // The key caps stand side by side without a plus sign.
+    expect(
+      filterKeybindingRows(rows, "ctrl k", undefined, "Linux x86_64").map((row) => row.command),
+    ).toEqual(["commandPalette.toggle"]);
   });
 
   it("finds an accented label from an unaccented or decomposed query", () => {
@@ -232,6 +237,37 @@ describe("KeybindingsSettings.logic", () => {
     });
   });
 
+  it("tells a changed default from an extra shortcut for the same command", () => {
+    const row = (custom: Parameters<typeof compileResolvedKeybindingsConfig>[0], key: string) =>
+      buildKeybindingRows(compileResolvedKeybindingsConfig(custom), "Linux x86_64").find(
+        (candidate) => candidate.key === key,
+      );
+    expect(row([{ command: "sidebar.toggle", key: "mod+j" }], "mod+j")).toMatchObject({
+      replacesDefault: true,
+    });
+    expect(
+      row(
+        [
+          { command: "sidebar.toggle", key: "mod+b" },
+          { command: "sidebar.toggle", key: "mod+j" },
+        ],
+        "mod+j",
+      ),
+    ).toMatchObject({ replacesDefault: false });
+  });
+
+  it("stays quiet about defaults that share a key until one of them changes", () => {
+    const rows = buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS, "MacIntel");
+    expect(rows.flatMap((row) => row.conflicts)).toEqual([]);
+
+    const next = rows.find((row) => row.command === "thread.next")!;
+    const moved = { rowId: next.id, key: "mod+shift+[", when: next.when };
+    expect(keybindingConflictLabels(rows, moved, "MacIntel")).toEqual([
+      "Terminal: Previous",
+      "Thread: Previous",
+    ]);
+  });
+
   it("reports conflicting shortcuts that share an active when context", () => {
     const rows = buildKeybindingRows([
       {
@@ -266,7 +302,7 @@ describe("KeybindingsSettings.logic", () => {
       },
     ] satisfies ResolvedKeybindingsConfig);
 
-    expect(rows[0]?.conflicts).toEqual(["Chat: New Local"]);
+    expect(rows[0]?.conflicts).toEqual(["Thread: New local"]);
     const disabledRows = buildKeybindingRows([
       rows[0]!.binding,
       { ...rows[1]!.binding, whenAst: { type: "identifier", name: "false" } },
@@ -280,6 +316,6 @@ describe("KeybindingsSettings.logic", () => {
         key: "mod+n",
         when: "",
       }),
-    ).toEqual(["Chat: New Local"]);
+    ).toEqual(["Thread: New local"]);
   });
 });

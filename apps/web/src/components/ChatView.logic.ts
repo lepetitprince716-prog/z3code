@@ -27,7 +27,11 @@ import {
   trimMessageText,
 } from "@t3tools/shared/model";
 import { getProviderModelCapabilities } from "../providerModels";
-import { sanitizeThreadErrorMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  sanitizeThreadErrorMessage,
+  serverFailureText,
+  thrownErrorMessage,
+} from "@t3tools/client-runtime/errors";
 import type {
   EnvironmentThread,
   EnvironmentThreadShell,
@@ -106,6 +110,7 @@ import { derivePhase, type TimelineEntry } from "../session-logic";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   resolveSelectableProviderInstanceEntry,
+  withoutUnusableProviderInstances,
   type ProviderInstanceEntry,
 } from "../providerInstances";
 
@@ -182,18 +187,6 @@ export function codexArtifactTemplatePromptToAppend(
 
 export const LastInvokedScriptByProjectSchema = Schema.Record(ProjectId, Schema.String);
 
-export function shouldDockDraftHeroForSubmission(input: {
-  isDraftHeroState: boolean;
-  activeThreadKey: string | null;
-  submissionIntent: ComposerSubmissionIntent;
-}): boolean {
-  return (
-    input.submissionIntent === "foreground" &&
-    input.isDraftHeroState &&
-    input.activeThreadKey !== null
-  );
-}
-
 export function shouldReleaseTimelineAnchorForToolActivity(input: {
   anchorMessageId: MessageId | null;
   liveFollowEnabled: boolean;
@@ -247,8 +240,6 @@ export function resolveWorktreeSetupProgress(input: {
 export function resolveDraftHeroState(input: {
   isLocalDraftThread: boolean;
   hasTimelineEntries: boolean;
-  isWorking: boolean;
-  draftHeroDockRequested: boolean;
   backgroundSubmissionPending: boolean;
   hasWorktreeSetupCard?: boolean;
 }): boolean {
@@ -258,12 +249,8 @@ export function resolveDraftHeroState(input: {
   if (input.backgroundSubmissionPending) {
     return true;
   }
-  return (
-    input.isLocalDraftThread &&
-    !input.hasTimelineEntries &&
-    !input.isWorking &&
-    !input.draftHeroDockRequested
-  );
+  // A send that is still being checked has no message yet, so the screen stays until it does.
+  return input.isLocalDraftThread && !input.hasTimelineEntries;
 }
 
 /** Remounting or initially emptying LegendList flashes the chat pane, even for cached threads. */
@@ -418,6 +405,8 @@ export function resolveComposerProviderSelection(input: {
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
   lockedInstanceId: ProviderInstanceId | null | undefined;
+  /** A new thread nobody picked a model for starts on another agent when its own cannot run. */
+  replacesUnusable?: boolean;
 }) {
   const requestedInstanceId = input.candidateInstanceIds.find(
     (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
@@ -436,7 +425,10 @@ export function resolveComposerProviderSelection(input: {
     input.lockedProvider === "antigravity" &&
     input.lockedInstanceId != null &&
     lockedContinuationGroupKey === null;
-  const compatibleEntries = input.entries.filter(
+  const startableEntries = input.replacesUnusable
+    ? withoutUnusableProviderInstances(input.entries)
+    : input.entries;
+  const compatibleEntries = startableEntries.filter(
     (entry) =>
       (!input.lockedProvider || entry.driverKind === input.lockedProvider) &&
       (!lockedContinuationGroupKey || entry.continuationGroupKey === lockedContinuationGroupKey) &&
@@ -487,7 +479,7 @@ export function getAntigravitySendBlockReason(
   if (provider.auth.status !== "authenticated") return null;
   if (provider.models.length === 0) {
     return resolve(
-      msg("Antigravity did not report any models. Check the instance’s sign-in and try again."),
+      msg("Antigravity did not report any models. Check the instance's sign-in and try again."),
     );
   }
   if (
@@ -565,7 +557,7 @@ export async function resolveFileAttachmentUrl(input: {
   });
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
   const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
-  if (url === null) throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+  if (url === null) throw new Error(m(msg("The workstation returned an invalid attachment URL.")));
   return url;
 }
 
@@ -594,10 +586,10 @@ export async function prepareRevertedMessageAttachments(input: {
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
       if (url === null)
-        throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+        throw new Error(m(msg("The workstation returned an invalid attachment URL.")));
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (!response.ok)
-        throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
+        throw new Error(m(msg`Couldn't restore attachment: ${{ name: attachment.name }}`));
       const file = new File([await response.blob()], attachment.name, {
         type: attachment.mimeType,
       });
@@ -855,7 +847,7 @@ export function getStartedThreadModelChangeBlockReason(
     return null;
   }
   return {
-    title: resolve(msg("Start a new chat to switch providers")),
+    title: resolve(msg("Start a new thread to switch providers")),
     description: resolve(
       msg("This thread does not support switching providers after it has started."),
     ),
@@ -911,7 +903,7 @@ export async function waitForRevertedMessage(
       if (!thread) return;
       const failure = thread.thread.rollbackFailure;
       if (failure?.requestId === requestId) {
-        finish(new Error(failure.message));
+        finish(new Error(serverFailureText(failure.message, m)));
         return;
       }
       if (

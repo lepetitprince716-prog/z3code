@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 
 import { InlineButton } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
 import { useId, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -32,7 +33,7 @@ export function ExpandableText({
           !expanded && canExpand ? collapsedClassName : null,
         )}
       >
-        {expanded ? text : collapsedText}
+        <CodeMarks text={expanded ? text : collapsedText} />
       </div>
       {canExpand ? (
         <InlineButton

@@ -25,12 +25,13 @@ export function RightPanelSheet(props: {
         transitionDurationMs={props.animationDurationMs}
         side="right"
         showCloseButton={false}
+        coversTitlebar
         keepMounted
-        className="w-[min(42vw,28rem)] min-w-80 max-w-[28rem] max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0 wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
+        className="md:w-xl md:max-w-xl max-md:w-full max-md:max-w-none wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>
-            <T>Workspace panel</T>
+            <T>Right panel</T>
           </SheetTitle>
         </SheetHeader>
         {props.children}

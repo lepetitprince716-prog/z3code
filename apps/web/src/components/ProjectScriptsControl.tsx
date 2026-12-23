@@ -2,6 +2,7 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
+  AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type EnvironmentId,
   type ProjectScript,
@@ -21,7 +22,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { commandForProjectScript, primaryProjectScript } from "~/projectScripts";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { serverEnvironment } from "~/state/server";
-import { readEnvironmentScope } from "~/state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import {
   EMPTY_PROJECT_SCRIPT_INPUT,
   editorRequestForScript,
@@ -56,7 +57,6 @@ import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./chat/threadDetailsPanelStyles";
 
 export type { NewProjectScriptInput, ProjectScriptActionResult };
@@ -122,10 +122,11 @@ export default function ProjectScriptsControl({
   const [editorRequest, setEditorRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const editorRequestIdRef = React.useRef(0);
 
+  const canEdit = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const primaryScript =
     (preferredScriptId ? scripts.find((script) => script.id === preferredScriptId) : undefined) ??
     primaryProjectScript(scripts);
-  const importableScripts = fileScripts.filter(
+  const importableScripts = (canEdit ? fileScripts : NO_FILE_SCRIPTS).filter(
     (fileScript) =>
       !scripts.some(
         (script) =>
@@ -171,7 +172,7 @@ export default function ProjectScriptsControl({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to import ${{ name: fileScript.name }}.`,
+          title: gt`Couldn't import ${{ name: fileScript.name }}.`,
           ...(message ? { description: message } : {}),
         }),
       );
@@ -180,7 +181,7 @@ export default function ProjectScriptsControl({
     setEditorRequest({
       scriptId: null,
       initial: payload,
-      error: message ?? gt`Failed to import action.`,
+      error: message ?? gt`Couldn't import script.`,
     });
   };
 
@@ -266,10 +267,12 @@ export default function ProjectScriptsControl({
         );
       })}
       {importMenuItems}
-      <MenuItem density={presentation === "menu" ? "touch" : "default"} onClick={openAddDialog}>
-        <PlusIcon className="size-4" />
-        <MenuItemLabel>{isPanel ? gt`Add project script` : gt`Add action`}</MenuItemLabel>
-      </MenuItem>
+      {canEdit ? (
+        <MenuItem density={presentation === "menu" ? "touch" : "default"} onClick={openAddDialog}>
+          <PlusIcon className="size-4" />
+          <MenuItemLabel>{isPanel ? gt`Add project script` : gt`Add script`}</MenuItemLabel>
+        </MenuItem>
+      ) : null}
     </>
   );
 
@@ -302,22 +305,22 @@ export default function ProjectScriptsControl({
               <MenuSubTrigger density="touch">
                 <ScriptIcon icon="play" className="size-4" />
                 <MenuItemLabel>
-                  <T>Project actions</T>
+                  <T>Project scripts</T>
                 </MenuItemLabel>
               </MenuSubTrigger>
               <MenuSubPopup>{scriptItems}</MenuSubPopup>
             </MenuSub>
-          ) : (
+          ) : canEdit ? (
             <MenuItem
               density={presentation === "menu" ? "touch" : "default"}
               onClick={openAddDialog}
             >
               <PlusIcon className="size-4" />
               <MenuItemLabel>
-                <T>Add project action…</T>
+                <T>Add project script…</T>
               </MenuItemLabel>
             </MenuItem>
-          )}
+          ) : null}
         </>
       ) : primaryScript ? (
         <ActionGroup
@@ -345,7 +348,7 @@ export default function ProjectScriptsControl({
             label={
               onRunScript
                 ? gt`Run ${{ name: primaryScript.name }}`
-                : gt`Pair this client again with permission to run terminal commands.`
+                : gt`Pair this device again with permission to run terminal commands.`
             }
           >
             <ScriptIcon
@@ -361,11 +364,7 @@ export default function ProjectScriptsControl({
               {primaryScript.name}
             </span>
           </SharedTooltipTrigger>
-          {isPanel ? (
-            <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-          ) : (
-            <GroupSeparator className="hidden @3xl/header-actions:block" />
-          )}
+          {isPanel ? null : <GroupSeparator className="hidden @3xl/header-actions:block" />}
           <Menu
             open={actionsMenuOpen.scripts}
             onOpenChange={(open) => openActionsMenu({ scripts: open, imports: false })}
@@ -408,7 +407,7 @@ export default function ProjectScriptsControl({
         isPanel ? (
           <div
             role="group"
-            aria-label={gt`Project actions`}
+            aria-label={gt`Project scripts`}
             className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}
             ref={panelAnchorRef}
           >
@@ -416,15 +415,14 @@ export default function ProjectScriptsControl({
               size="sm"
               variant="ghost"
               part="primary"
-              aria-label={gt`Project actions`}
+              aria-label={gt`Project scripts`}
               onClick={() => openActionsMenu({ scripts: false, imports: true })}
             >
               <WrenchIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
               <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                <T context="project actions menu">Actions</T>
+                <T context="project actions menu">Scripts</T>
               </span>
             </ThreadDetailsControl>
-            <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
             <Menu
               highlightItemOnHover={false}
               open={actionsMenuOpen.imports}
@@ -436,7 +434,7 @@ export default function ProjectScriptsControl({
                     size="sm"
                     variant="ghost"
                     part="secondary"
-                    aria-label={gt`Choose project action`}
+                    aria-label={gt`Choose project script`}
                   />
                 }
               >
@@ -454,11 +452,11 @@ export default function ProjectScriptsControl({
             onOpenChange={(open) => openActionsMenu({ scripts: false, imports: open })}
           >
             <MenuTrigger
-              render={<Button size="xs" variant="outline" aria-label={gt`Project actions`} />}
+              render={<Button size="xs" variant="outline" aria-label={gt`Project scripts`} />}
             >
               <WrenchIcon className="size-3.5" />
               <span className="sr-only @3xl/header-actions:not-sr-only @3xl/header-actions:ml-0.5">
-                <T context="project actions menu">Actions</T>
+                <T context="project actions menu">Scripts</T>
               </span>
               <ChevronDownIcon className="size-3.5" />
             </MenuTrigger>
@@ -474,21 +472,29 @@ export default function ProjectScriptsControl({
               part="row"
               panel={isPanel}
               className={isPanel ? undefined : "w-7 sm:w-6 @3xl/header-actions:w-auto!"}
-              aria-label={isPanel ? gt`Add project script` : gt`Add action`}
+              aria-label={isPanel ? gt`Add project script` : gt`Add script`}
               data-toolbar-control=""
-              onClick={openAddDialog}
+              aria-disabled={!canEdit || undefined}
+              onClick={canEdit ? openAddDialog : undefined}
             />
           }
-          label={isPanel ? gt`Add project script` : gt`Add action`}
+          label={
+            !canEdit
+              ? gt`This connection cannot change project scripts.`
+              : isPanel
+                ? gt`Add project script`
+                : gt`Add script`
+          }
         >
-          <PlusIcon className="size-3.5" />
+          <PlusIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5"} />
           <span
-            className={cn(
-              "sr-only @3xl/header-actions:not-sr-only @3xl/header-actions:ml-0.5",
-              isPanel && cn("not-sr-only ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS),
-            )}
+            className={
+              isPanel
+                ? THREAD_DETAILS_PANEL_LABEL_CLASS
+                : "sr-only @3xl/header-actions:not-sr-only @3xl/header-actions:ml-0.5"
+            }
           >
-            {isPanel ? gt`Add project script` : gt`Add action`}
+            {isPanel ? gt`Add project script` : gt`Add script`}
           </span>
         </SharedTooltipTrigger>
       )}

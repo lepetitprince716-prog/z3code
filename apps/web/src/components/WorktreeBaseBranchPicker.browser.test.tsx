@@ -1,4 +1,5 @@
 import { EnvironmentId, type VcsRef } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -61,6 +62,7 @@ vi.mock(import("../state/queries"), async (original) => ({
 import "~/index.css";
 import { render } from "../../test/render";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { vcsEnvironment } from "../state/vcs";
 import { WorktreeBaseBranchPicker } from "./WorktreeBaseBranchPicker";
 
 function setup() {
@@ -85,7 +87,7 @@ describe("WorktreeBaseBranchPicker", () => {
     await userEvent.click(screen.getByRole("combobox"));
     await expect.element(page.getByRole("option", { name: "develop" })).toBeInTheDocument();
 
-    await userEvent.type(page.getByPlaceholder("Search refs..."), "main");
+    await userEvent.type(page.getByPlaceholder("Search branches…"), "main");
     await screen.rerender(picker());
 
     await expect.element(page.getByRole("option", { name: "develop" })).not.toBeInTheDocument();
@@ -94,5 +96,30 @@ describe("WorktreeBaseBranchPicker", () => {
       .toHaveAttribute("data-highlighted");
     await userEvent.keyboard("{Enter}");
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith("main");
+  });
+  it("reloads its branches when the window regains focus while open", async () => {
+    setup();
+    using refresh = vi
+      .spyOn(vcsEnvironment.refreshLocalStatusForPicker, "run")
+      .mockReturnValue(Effect.never);
+    await using screen = await render(
+      <WorktreeBaseBranchPicker
+        environmentId={EnvironmentId.make("primary")}
+        cwd="/repo"
+        value=""
+        onValueChange={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    await expect.element(page.getByRole("option", { name: "develop" })).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() =>
+      expect(refresh).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        environmentId: "primary",
+        input: { cwd: "/repo" },
+      }),
+    );
   });
 });

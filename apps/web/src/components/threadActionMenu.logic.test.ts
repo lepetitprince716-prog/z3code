@@ -37,28 +37,16 @@ describe("buildThreadActionMenuItems", () => {
         isSettled: reversed,
         isSnoozed: reversed,
       });
-      const expected = reversed
-        ? [
-            "unpin",
-            "unsettle",
-            "unsnooze",
-            "rename",
-            "regenerate-title",
-            "auto-settle",
-            "archive",
-            "delete",
-          ]
-        : [
-            "pin",
-            "settle",
-            "snooze",
-            "rename",
-            "regenerate-title",
-            "auto-settle",
-            "archive",
-            "delete",
-          ];
-      expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(expected);
+      const flat = items.flatMap((item) => (item.id === "more" ? (item.children ?? []) : [item]));
+      expect(flat.filter((item) => item.disabled).map((item) => item.id)).toEqual([
+        "rename",
+        ...(reversed ? ["unpin", "unsettle", "unsnooze"] : ["pin", "settle", "snooze"]),
+        "archive",
+        "regenerate-title",
+        "auto-settle",
+        "delete",
+      ]);
+      expect(items.find((item) => item.id === "more")?.disabled).toBeUndefined();
       expect(
         items.find((item) => item.id === "snooze")?.children?.every((child) => child.disabled) ??
           true,
@@ -73,6 +61,31 @@ describe("buildThreadActionMenuItems", () => {
       canTurnIntoProject: true,
     });
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
-    expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
+    const more = items.find((item) => item.id === "more")?.children;
+    expect(more?.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
+  });
+
+  it("offers to discard what was typed and not sent, on any connection", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      hasUnsentDraft: true,
+    });
+    const discard = items.find((item) => item.id === "discard-draft");
+    expect(discard).toMatchObject({ label: "Discard draft" });
+    expect(discard?.disabled).toBeUndefined();
+  });
+
+  it("leads with the everyday actions and keeps the rest one step away", () => {
+    const items = buildThreadActionMenuItems(baseState);
+    expect(items.map((item) => item.id)).toEqual([
+      "rename",
+      "pin",
+      "settle",
+      "snooze",
+      "archive",
+      "more",
+    ]);
+    expect(items.at(-1)?.children?.at(-1)).toMatchObject({ id: "delete", separatorBefore: true });
   });
 });

@@ -13,84 +13,19 @@
 /* Window Controls Overlay: active when the browser exposes titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 
+/* Phones, upright and on their side. Matches PHONE_LAYOUT_QUERY in hooks/useMediaQuery.ts. */
+@custom-variant phone {
+  @media (width < 768px), ((pointer: coarse) and (width < 960px) and (height < 480px)) {
+    @slot;
+  }
+}
+
 /* Secondary hovering pointers reveal sidebar actions on touch-primary devices. */
 @custom-variant any-hover {
   @media (any-hover: hover) {
     &:hover {
       @slot;
     }
-  }
-}
-
-/* On mobile, morph the expanded hero composer into the compact docked
-   composer while it moves; the rest of the app remains visually stationary. */
-html[data-mobile-composer-route-transition="true"]::view-transition-old(root),
-html[data-mobile-composer-route-transition="true"]::view-transition-new(root) {
-  animation: none;
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-composer) {
-  animation-duration: var(--mobile-composer-transition-duration);
-  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(t3-mobile-composer) {
-  isolation: isolate;
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-composer) {
-  animation: t3-mobile-composer-old var(--mobile-composer-transition-duration) linear both;
-  mix-blend-mode: normal;
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobile-composer) {
-  animation: t3-mobile-composer-new var(--mobile-composer-transition-duration) linear both;
-  mix-blend-mode: normal;
-}
-
-/* The expanded and compact composers have different internal layouts. Use a
-   brief crossfade while their shared wrapper moves so the layout change does
-   not read as a single-frame cut. */
-@keyframes t3-mobile-composer-old {
-  0%,
-  35% {
-    opacity: 1;
-  }
-  65%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes t3-mobile-composer-new {
-  0%,
-  35% {
-    opacity: 0;
-  }
-  65%,
-  100% {
-    opacity: 1;
-  }
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-draft-headline) {
-  animation-duration: var(--mobile-composer-transition-duration);
-}
-
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-draft-headline) {
-  animation: t3-mobile-draft-headline-exit var(--mobile-composer-transition-duration)
-    cubic-bezier(0.4, 0, 1, 1) both;
-  mix-blend-mode: normal;
-}
-
-@keyframes t3-mobile-draft-headline-exit {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
   }
 }
 
@@ -117,16 +52,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --sidebar-row-content-inset: 0.625rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
-  --floating-content-inset: 0.75rem;
   /* App layer order: the bottom terminal drawer (45, above the timeline minimap),
      docked sheets, then dialogs and popovers (50 and up), including the
      thread details card when it opens as a popover and the composer suggestion menu. */
   --z-sheet: 46;
   --glass-blur: 12px;
-  --glass-opacity: 80%;
+  --glass-opacity: 100%;
   --glass-saturation: 1.14;
+  --glass-filter: none;
   --workspace-topbar-height: 52px;
-  --workspace-controls-top: 0px;
+  /* The app starts under the status bar, and so do the controls fixed over it. */
+  --workspace-controls-top: env(safe-area-inset-top);
   --workspace-titlebar-control-size: 2rem;
   --workspace-titlebar-control-gap: 0.75rem;
   /* Center the 1rem trigger glyph on the sidebar's 1.5rem icon column (Search and footer). */
@@ -154,11 +90,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @variant dark {
     --appearance-contrast-target: white;
-    /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on #000; 35% renders as gray 89, just under. */
+    /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on the canvas. */
     --app-scrollbar-thumb: rgb(255 255 255 / 36%);
     --app-scrollbar-thumb-hover: rgb(255 255 255 / 45%);
     --glass-blur: 16px;
     --glass-saturation: 1.08;
+  }
+
+  /* A backdrop filter costs a full pass per frame, so an opaque surface has none. */
+  &[data-glass] {
+    --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   }
 }
 
@@ -179,68 +120,46 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    the variables and Settings -> Appearance can override them at runtime. The
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono:
-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Interface text. Phones keep Tailwind's 14px, see the media query below. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(1.25 / 0.8125);
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Colour changes. Popups and panels name their own durations. */
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+@layer theme {
+  @media (width < 40rem) {
+    :root {
+      --text-sm: 0.875rem;
+      --text-sm--line-height: calc(1.25 / 0.875);
+    }
+  }
 }
 
 @theme inline {
-  /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
-     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px,
-     3xs is 10px. Provider icon overlays use 4xs (8px) and 5xs (7px) to fit
-     their smaller badges. Registered with tailwind-merge in
-     lib/utils.ts so cn() treats them as font sizes, not colours. */
+  /* Conversation text, one step above the interface around it. */
+  --text-prose: 0.9375rem;
+  --text-prose--line-height: 1.65;
+  /* The smallest size, one step below Tailwind's text-xs (12px), for dense UI: metadata rows,
+     badges, counters, keyboard hints and diagnostics tables. Registered with tailwind-merge in
+     lib/utils.ts so cn() treats it as a font size, not a colour. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(1 / 0.6875);
-  --text-3xs: 0.625rem;
-  --text-3xs--line-height: calc(0.875 / 0.625);
-  --text-4xs: 0.5rem;
-  --text-4xs--line-height: 1;
-  --text-5xs: 0.4375rem;
-  --text-5xs--line-height: 1;
-  /* Motion. drawer is the decelerating curve for surfaces that slide or pop in
-     (composer context, pills). */
-  --inset-shadow-control-highlight: 0 1px rgb(255 255 255 / 16%);
-  --inset-shadow-control-pressed: 0 1px rgb(0 0 0 / 8%);
+  /* The decelerating curve for surfaces that slide or pop in (composer context, pills). */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
-     by the composer, its context strip and attached banners. */
-  --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
-  --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
-  /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
-  --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
-  /* Dark-mode shade where an attached surface meets the composer: 10px of
-     shadow fading away from the seam. Inline, so the offsets resolve on the
-     element. below: the context strip under the composer (1rem seam, faint
-     white fill). above: an attached banner over it (its tint on top). */
-  --background-image-composer-seam-below:
-    linear-gradient(
-      to bottom,
-      transparent 0 1rem,
-      rgb(0 0 0 / 18%) 1rem,
-      transparent calc(1rem + 10px)
-    ),
-    linear-gradient(rgb(255 255 255 / 1%), rgb(255 255 255 / 1%));
-  --background-image-composer-seam-above:
-    linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint)),
-    linear-gradient(
-      to top,
-      transparent 0 var(--chat-composer-attachment-overlap),
-      var(--chat-composer-attached-seam, rgb(0 0 0 / 18%)) var(--chat-composer-attachment-overlap),
-      transparent calc(var(--chat-composer-attachment-overlap) + 10px)
-    );
+     by the composer and what stands on it. */
+  --shadow-composer: var(--composer-shadow);
+  /* Menus, popovers, pickers and hover cards. */
+  --shadow-popup: var(--popup-shadow);
   --color-zinc-25: oklch(99.2% 0 0);
   --animate-skeleton: skeleton 2.4s infinite;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
      compositor updates discrete frames instead of every vsync. */
   --animate-status-pulse: status-pulse 2s infinite;
-  --animate-status-ping: status-ping 2s infinite;
-  /* Stash pulses hold a highlight for 1.2s; the row then eases back over 200ms, the count snaps.
-     The row alternates two identical keyframes so each stash restarts it without a remount. */
-  --animate-stash-pulse-row: stash-pulse-row 1400ms;
-  --animate-stash-pulse-row-alt: stash-pulse-row-alt 1400ms;
-  --animate-stash-pulse-count: stash-pulse-count 1400ms step-start;
   /* One-off arrivals in a workflow run's timeline; nothing here loops. */
   --animate-step-in: step-in 180ms ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
@@ -252,6 +171,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-tool-error-icon: var(--tool-error-icon);
   --color-error: var(--error);
   --color-error-surface: var(--error-surface);
+  --color-attention: var(--attention);
+  --color-attention-on: var(--attention-on);
+  --color-attention-foreground: var(--attention-foreground);
+  --color-attention-surface: var(--attention-surface);
+  --color-running: var(--running);
   --color-update-foreground: var(--update-foreground);
   --color-update: var(--update);
   --color-success-foreground: var(--success-foreground);
@@ -269,7 +193,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-ring: var(--contrast-ring);
   --color-input: var(--contrast-input);
   --color-border: var(--contrast-border);
+  --color-composer-focus: color-mix(in srgb, var(--foreground) 28%, var(--background));
   --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
   --color-accent-foreground: var(--contrast-accent-foreground);
   --color-accent: var(--contrast-accent);
   --color-muted-foreground: var(--contrast-muted-foreground);
@@ -326,24 +252,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       opacity: 1;
     }
   }
-  @keyframes stash-pulse-row {
-    from,
-    85.7% {
-      color: var(--color-foreground);
-    }
-  }
-  @keyframes stash-pulse-row-alt {
-    from,
-    85.7% {
-      color: var(--color-foreground);
-    }
-  }
-  @keyframes stash-pulse-count {
-    from,
-    85.7% {
-      color: var(--color-primary);
-    }
-  }
   @keyframes status-pulse {
     0%,
     40% {
@@ -380,27 +288,12 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       stroke-dashoffset: 12;
     }
   }
-  @keyframes status-ping {
-    /* Burst first (immediate feedback for click ripples), then hold
-       invisible for the rest of the cycle. Mirrors animate-ping's
-       75%-scale start. */
-    0% {
-      opacity: 0.9;
-      scale: 0.75;
-      animation-timing-function: steps(8);
-    }
-    40%,
-    100% {
-      opacity: 0;
-      scale: 2;
-    }
-  }
 }
 
 @utility surface-glass {
   background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     background: var(--background) !important;
@@ -408,34 +301,27 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility alert-glass {
-  --alert-glass-tint: transparent;
+  --alert-tone: transparent;
   background:
-    linear-gradient(
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent),
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent)
-    ),
+    linear-gradient(var(--alert-tone), var(--alert-tone)),
     color-mix(in srgb, var(--background) var(--glass-opacity), transparent) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 
   &[data-variant="error"] {
-    --alert-glass-tint: var(--destructive);
+    --alert-tone: var(--error-surface);
   }
 
   &[data-variant="info"] {
-    --alert-glass-tint: var(--info);
+    --alert-tone: color-mix(in srgb, var(--info) 9%, transparent);
   }
 
   &[data-variant="success"] {
-    --alert-glass-tint: var(--success);
+    --alert-tone: color-mix(in srgb, var(--success) 9%, transparent);
   }
 
   &[data-variant="warning"] {
-    --alert-glass-tint: var(--warning);
-  }
-
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--background) !important;
+    --alert-tone: var(--warning-surface);
   }
 }
 
@@ -471,14 +357,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility dialog-glass {
   background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border-color: color-mix(
     in srgb,
     color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
     var(--foreground) var(--appearance-contrast-border-boost)
   );
-  box-shadow: 0 24px 64px -24px rgb(0 0 0 / 65%);
+  box-shadow: 0 24px 64px -24px rgb(23 24 26 / 40%);
 
   @variant dark {
     border-color: color-mix(
@@ -486,9 +372,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       color-mix(in srgb, var(--color-white) 8%, transparent),
       var(--foreground) var(--appearance-contrast-border-boost)
     );
-    box-shadow:
-      inset 0 1px rgb(255 255 255 / 4%),
-      0 24px 72px -20px rgb(0 0 0 / 90%);
+    box-shadow: 0 24px 72px -20px rgb(0 0 0 / 80%);
   }
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -497,12 +381,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility dialog-backdrop {
-  background: color-mix(in srgb, var(--background) 60%, transparent);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgb(23 24 26 / 28%);
 
   @variant dark {
-    background: color-mix(in srgb, var(--background) 64%, transparent);
+    background: rgb(0 0 0 / 50%);
   }
 }
 
@@ -512,8 +394,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--popover) 18%,
     color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)
   );
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: 1px solid
     color-mix(
       in srgb,
@@ -523,6 +405,85 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     background: var(--popover) !important;
+  }
+}
+
+/* Menus, popovers, pickers, tooltips and toasts all arrive and leave the same way. */
+@utility popup-motion {
+  transition-property: opacity, scale, translate, width, height;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    scale: 0.98;
+  }
+
+  &[data-ending-style] {
+    transition-duration: 100ms;
+  }
+
+  &[data-instant] {
+    transition-duration: 0ms;
+  }
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.98;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-property: opacity;
+  }
+}
+
+/* A menu on a phone is a sheet on the bottom edge. Positioners place themselves inline. */
+@utility popup-sheet-positioner {
+  @variant phone {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    transform: none !important;
+
+    /* The sheet stands on its own, so it stays when the control that opened it is gone. */
+    &[data-anchor-hidden] {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+  }
+}
+
+@utility popup-sheet {
+  @variant phone {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    border-width: 1px 0 0 !important;
+    border-radius: 1rem 1rem 0 0 !important;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    --available-height: 75dvh;
+
+    opacity: 1 !important;
+    scale: none !important;
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      translate: 0 100%;
+    }
+
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+}
+
+/* Outside the control's own box nothing may show, since rows and scrollports clip it. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--contrast-ring);
+    outline-offset: -2px;
   }
 }
 
@@ -608,115 +569,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@keyframes live-tool-shine {
-  from {
-    background-position:
-      -4.5rem 0,
-      0 0;
-  }
-  to {
-    background-position:
-      calc(100% + 4.5rem) 0,
-      0 0;
-  }
-}
-
-@utility live-tool-shine {
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    color: transparent;
-    background-image:
-      linear-gradient(to right, transparent, var(--contrast-foreground), transparent),
-      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
-    background-size:
-      4.5rem 100%,
-      100% 100%;
-    background-repeat: no-repeat;
-    background-clip: text;
-    animation: live-tool-shine 2.2s steps(30) infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-  }
-}
-
 @utility visible-animate-spin {
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
-}
-
-@keyframes live-activity-focus {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes live-activity-focus-counter {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-@utility live-activity-focus {
-  --live-activity-focus-width: 4.5rem;
-
-  right: auto;
-  left: calc(-1 * var(--live-activity-focus-width));
-  width: calc(100% + var(--live-activity-focus-width) + var(--live-activity-focus-width));
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  mask-repeat: no-repeat;
-  animation: live-activity-focus 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    opacity: 0;
-    will-change: auto;
-  }
-}
-
-@utility live-activity-focus-counter {
-  width: 100%;
-  animation: live-activity-focus-counter 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    will-change: auto;
-  }
-}
-
-@utility live-activity-focus-aligned {
-  width: calc(100% - var(--live-activity-focus-width) - var(--live-activity-focus-width));
-  margin-inline-start: var(--live-activity-focus-width);
 }
 
 @property --assistant-citation-highlight-opacity {
@@ -731,16 +587,21 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   [data-citation-highlighted] ::highlight(t3-assistant-citation) {
     background-color: color-mix(
       in oklab,
-      var(--primary) calc(var(--assistant-citation-highlight-opacity) * 100%),
+      var(--app-theme-search-match-background, light-dark(#ffde8b, #8c6c1f))
+        calc(var(--assistant-citation-highlight-opacity) * 100%),
       transparent
     );
   }
   :root[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
-    background-color: color-mix(in oklab, var(--primary) 45%, transparent);
+    background-color: color-mix(
+      in oklab,
+      var(--app-theme-search-match-background, light-dark(#ffde8b, #8c6c1f)) 70%,
+      transparent
+    );
   }
   :root {
-    /* Keep the original z3code artwork palettes as the defaults. Built-in
-       themes override them with their own pigments in the components layer. */
+    /* The default theme's artwork. Built-in themes override it with their own
+       pigments in the components layer. */
     --stage-art-top: oklch(0.782169 0.123386 240.226);
     --stage-art-mid: oklch(0.616111 0.195824 259.735);
     --stage-art-bottom: oklch(0.441553 0.232394 265.474);
@@ -774,7 +635,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+
+  /* The highlight lifts a menu row above the surface the quietest label is measured on. */
+  [data-highlighted] {
+    --contrast-secondary-label: var(--contrast-muted-foreground);
+  }
+
+  /* Whatever takes keyboard focus shows it, unless its component draws its own ring. */
+  :focus-visible {
+    outline: 2px solid var(--contrast-ring);
   }
   /* The app's 2px outlines stay inside controls at clipped and scrollport edges. */
   *,
@@ -999,7 +870,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   [data-settings-page-scroll] div.settings-search-target-pulse,
   [data-settings-page-scroll] section.settings-search-target-pulse > div:first-child {
     animation: settings-search-target-pulse 650ms ease-in-out 2;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
   }
 
   /* The pulse is the destination indicator; without it (reduced motion), the
@@ -1039,7 +910,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 
   .settings-slider::-webkit-slider-runnable-track {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
     background: linear-gradient(
       to right,
@@ -1047,18 +918,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       color-mix(in srgb, var(--contrast-muted-foreground) 22%, transparent)
         var(--settings-slider-fill-position) 100%
     );
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--contrast-border) 55%, transparent);
   }
 
   .settings-slider::-moz-range-track {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
     background: color-mix(in srgb, var(--contrast-muted-foreground) 22%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--contrast-border) 55%, transparent);
   }
 
   .settings-slider::-moz-range-progress {
-    height: 0.375rem;
+    height: 0.25rem;
     border-radius: 9999px;
     background: var(--primary);
   }
@@ -1067,14 +936,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     appearance: none;
     width: 1rem;
     height: 1rem;
-    margin-top: -0.3125rem;
+    margin-top: -0.375rem;
     border: 2px solid var(--primary);
     border-radius: 9999px;
     background: var(--background);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--contrast-foreground) 12%, transparent);
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
   }
 
   .settings-slider::-moz-range-thumb {
@@ -1083,28 +948,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     border: 2px solid var(--primary);
     border-radius: 9999px;
     background: var(--background);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--contrast-foreground) 12%, transparent);
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
-  }
-
-  .settings-slider:hover::-webkit-slider-thumb {
-    transform: scale(1.08);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--contrast-foreground) 20%, transparent);
-  }
-
-  .settings-slider:hover::-moz-range-thumb {
-    transform: scale(1.08);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--contrast-foreground) 20%, transparent);
-  }
-
-  .settings-slider:active::-webkit-slider-thumb {
-    transform: scale(0.94);
-  }
-
-  .settings-slider:active::-moz-range-thumb {
-    transform: scale(0.94);
   }
 
   .settings-slider:focus-visible {
@@ -1158,15 +1001,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   padding-right: max(env(safe-area-inset-right), 0px);
 }
 
-/* Grain texture for chrome surfaces that float above the body (see the
-   --surface-grain note). Layered over the element's background-color, so it
-   composes with bg-* utilities. */
-@utility surface-grain {
-  background-image: var(--surface-grain);
-  background-repeat: repeat;
-  background-size: var(--surface-grain-size);
-}
-
 /* Suppress all transitions during theme changes */
 .no-transitions,
 .no-transitions *,
@@ -1179,7 +1013,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: var(--color-zinc-25);
+  --background: #ffffff;
   --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
@@ -1187,175 +1021,129 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --toolbar-control: var(--popover);
   --toolbar-control-foreground: var(--foreground);
   --toolbar-control-hover: var(--accent);
-  --surface-raised: color-mix(in srgb, var(--card) 20%, transparent);
-  --foreground: var(--color-zinc-900);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-900);
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-zinc-900);
-  --primary: oklch(0.488 0.217 264);
-  --primary-foreground: var(--color-white);
-  --secondary: var(--color-zinc-50);
-  --secondary-foreground: var(--color-zinc-800);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --placeholder: var(--muted-foreground);
-  --secondary-label: var(--muted-foreground);
-  --icon-muted: var(--muted-foreground);
-  /* One step past the accent, so a user turn stands off the near-white canvas. */
-  --message-surface: color-mix(in srgb, var(--color-zinc-200) 55%, var(--color-zinc-100));
+  --surface-raised: var(--card);
+  --foreground: #17181a;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  /* Actions are ink. The one saturated colour is --attention, for what waits on the user. */
+  --primary: #17181a;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f2f3;
+  --secondary-foreground: var(--foreground);
+  --muted: #f7f7f8;
+  --muted-foreground: #5a5e65;
+  --placeholder: #63676e;
+  --secondary-label: #63676e;
+  --icon-muted: #63676e;
+  --message-surface: #f1f2f3;
   --message-foreground: var(--foreground);
   --message-action: var(--primary);
   --message-action-foreground: var(--primary-foreground);
   --message-action-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --error: var(--color-red-500);
-  --error-foreground: var(--color-red-700);
+  --accent: #eff0f2;
+  --accent-foreground: var(--foreground);
+  --attention: #f04a00;
+  --attention-on: #17181a;
+  --attention-foreground: #b83600;
+  --attention-surface: color-mix(in srgb, var(--attention) 9%, transparent);
+  --running: var(--muted-foreground);
+  --error: #cc1f3a;
+  --error-foreground: #b8182f;
   --tool-error-icon: var(--error);
-  --error-surface: color-mix(in srgb, var(--error) 8%, transparent);
+  --error-surface: color-mix(in srgb, var(--error) 7%, transparent);
   --destructive: var(--error);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
-  --ring: var(--primary);
   --destructive-foreground: var(--error-foreground);
-  --info: var(--color-blue-500);
-  --info-foreground: var(--color-blue-700);
+  /* A filled destructive button with white text, in both appearances. */
+  --destructive-fill: #c8203a;
+  --border: #e8e9eb;
+  --input: #d9dbde;
+  --ring: color-mix(in srgb, var(--foreground) 62%, var(--background));
+  --info: #2f6bd0;
+  --info-foreground: #2457a8;
   /* Historical messages from guests. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
   --guest-surface: color-mix(in srgb, var(--guest) 14%, var(--message-surface));
-  --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-700);
-  --warning: var(--color-amber-500);
-  --warning-foreground: var(--color-amber-700);
-  --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
+  --success: #23915a;
+  --success-foreground: #1a7043;
+  --warning: #a87900;
+  --warning-foreground: #7a5600;
+  --warning-surface: color-mix(in srgb, var(--warning) 9%, transparent);
   --update: var(--primary);
-  --update-foreground: var(--primary);
-  /* Keep every sidebar primitive on the same light surface hierarchy, including
-     portaled mobile sheets and settings navigation outside the app sidebar. */
-  --sidebar: var(--color-zinc-50);
+  --update-foreground: var(--foreground);
+  --composer-shadow: 0 1px 2px rgb(23 24 26 / 4%), 0 8px 24px -12px rgb(23 24 26 / 12%);
+  --popup-shadow: 0 12px 32px -8px rgb(23 24 26 / 16%), 0 2px 6px -2px rgb(23 24 26 / 8%);
+  /* Tone separates the sidebar from the canvas, so it needs no edge. */
+  --sidebar: #f5f5f6;
   --sidebar-foreground: var(--foreground);
   --sidebar-muted-foreground: var(--muted-foreground);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--border);
+  --sidebar-control-surface: #ebecee;
+  --sidebar-row-hover: #edeef0;
+  --sidebar-row-active: #e7e8eb;
+  --sidebar-row-selected: #e7e8eb;
+  --sidebar-border: transparent;
   --sidebar-stage-fade: var(--sidebar);
-  --code-background: color-mix(in srgb, var(--card) 90%, var(--background));
+  --code-background: #f7f7f8;
+  /* Translucent, so a block keeps its edge inside cards and message bubbles too. */
+  --code-tone: color-mix(in srgb, var(--foreground) 4%, transparent);
   --code-foreground: var(--foreground);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
-  --terminal-cursor: rgb(38 56 78);
-  --terminal-selection-background: rgb(37 63 99 / 20%);
+  --terminal-cursor: var(--foreground);
+  --terminal-selection-background: color-mix(in srgb, var(--foreground) 14%, transparent);
 
   @variant dark {
     color-scheme: dark;
-    /* The canvas is true black, matching the sidebar. Raised surfaces keep the tone they had
-       over neutral-950, so cards, popovers, and the composer still lift. Borders and hover
-       states provide separation without milky gray fills. */
-    --background: #000;
-    --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --foreground: var(--color-neutral-100);
-    --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --card-foreground: var(--color-neutral-100);
-    --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --popover-foreground: var(--color-neutral-100);
-    --primary: oklch(0.571 0.21 264);
-    --secondary: --alpha(var(--color-white) / 3%);
-    --secondary-foreground: var(--color-neutral-100);
-    --muted: --alpha(var(--color-white) / 3%);
-    --muted-foreground: var(--color-neutral-400);
-    --accent: --alpha(var(--color-white) / 4%);
-    --accent-foreground: var(--color-neutral-100);
-    /* A user turn sits above the composer tone, level with the selected sidebar row. */
-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
-    --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
-    --error-foreground: var(--color-red-400);
-    --tool-error-icon: #fca5a5;
-    --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
+    /* Graphite: the sidebar sits below the canvas, cards and the composer one step above it. */
+    --background: #111214;
+    --foreground: #ecedee;
+    --card: #18191c;
+    --popover: #1d1e22;
+    --primary: #ecedee;
+    --primary-foreground: #111214;
+    --secondary: --alpha(var(--color-white) / 6%);
+    --muted: --alpha(var(--color-white) / 4%);
+    --muted-foreground: #a0a4ab;
+    --placeholder: #8b8f97;
+    --secondary-label: #8b8f97;
+    --icon-muted: #8b8f97;
+    --message-surface: #212327;
+    --accent: --alpha(var(--color-white) / 6%);
+    --attention: #ff5c14;
+    --attention-on: #111214;
+    --attention-foreground: #ff8a57;
+    --attention-surface: color-mix(in srgb, var(--attention) 14%, transparent);
+    --error: #ff6b78;
+    --error-foreground: #ff7a85;
+    --error-surface: color-mix(in srgb, var(--error) 13%, transparent);
     --border: --alpha(var(--color-white) / 8%);
-    --input: --alpha(var(--color-white) / 11%);
-    --info-foreground: var(--color-blue-400);
+    --input: --alpha(var(--color-white) / 14%);
+    --info: #6ea2f2;
+    --info-foreground: #8ab4f8;
     --guest-foreground: var(--color-fuchsia-300);
-    --success-foreground: var(--color-emerald-400);
-    --warning-foreground: var(--color-amber-400);
-    --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
-    --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: var(--accent);
-    --sidebar-row-active: var(--accent);
-    --sidebar-row-selected: var(--muted);
-    --sidebar-stage-fade: var(--card);
-    --terminal-cursor: rgb(180 203 255);
-    --terminal-selection-background: rgb(180 203 255 / 25%);
+    --success: #3fb574;
+    --success-foreground: #5cc98b;
+    --warning: #c99a2e;
+    --warning-foreground: #d9b24c;
+    --warning-surface: color-mix(in srgb, var(--warning) 14%, transparent);
+    --composer-shadow: 0 14px 32px -18px rgb(0 0 0 / 75%);
+    --popup-shadow: 0 16px 40px -12px rgb(0 0 0 / 60%), 0 2px 8px -2px rgb(0 0 0 / 40%);
+    --sidebar: #0b0c0d;
+    --sidebar-control-surface: --alpha(var(--color-white) / 6%);
+    --sidebar-row-hover: --alpha(var(--color-white) / 5%);
+    --sidebar-row-active: --alpha(var(--color-white) / 9%);
+    --sidebar-row-selected: --alpha(var(--color-white) / 9%);
+    --code-background: #18191c;
   }
-}
-
-/* Keep both sidebar implementations (default and legacy) on the same quiet
-   zinc hierarchy: zinc-50 navigation, zinc-25 hover, and white selected/raised
-   surfaces. */
-[data-app-sidebar] {
-  --background: var(--color-zinc-25);
-  --foreground: var(--color-zinc-900);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-900);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
-  --sidebar: var(--color-zinc-50);
-  --sidebar-foreground: var(--color-zinc-900);
-  --sidebar-muted-foreground: var(--color-zinc-500);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--color-zinc-200);
-  --sidebar-stage-fade: var(--sidebar);
-
-  @variant dark {
-    --background: #000;
-    --foreground: #f1f3f7;
-    --card: #000;
-    --card-foreground: var(--foreground);
-    --accent: #191a1d;
-    --accent-foreground: #f7f9ff;
-    --muted: #0a0a0a;
-    --muted-foreground: #a3a3a3;
-    --border: rgb(255 255 255 / 8%);
-    --input: rgb(255 255 255 / 18%);
-    --sidebar: var(--card);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-muted-foreground: var(--muted-foreground);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 8%, transparent);
-    --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
-    --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
-    --sidebar-border: var(--border);
-    --sidebar-stage-fade: var(--card);
-    /* Row metadata sits a step below read titles (75% white). */
-    --secondary-label: #8f8f8f;
-  }
-}
-
-/* Sections in the provider detail pane sit flat in its card instead of nesting cards inside
-   it. Headings and row dividers still separate them. */
-[data-provider-detail] [data-slot="settings-group"] {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
 
 /* Theme files are expressed in app color roles and mapped to the existing
    semantic surface tokens here. Keep this block after the sidebar-version
    compatibility overrides so both navigation implementations receive the
-   same palette. Success, info, provider, and channel identity colors remain
-   independent; error, warning, and update roles are themeable below. */
+   same palette. Attention, success, info and the diff counts are solved from the
+   theme's surfaces rather than named by it. Provider and channel identity colors stay independent. */
 /* The non-empty marker adds enough specificity to outrank the generated root
    dark variant without reintroducing raw `.dark` selectors. */
 html[data-theme-id]:not([data-theme-id=""]) {
@@ -1397,13 +1185,20 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --error-foreground: var(--app-theme-error-foreground);
   --tool-error-icon: var(--error-foreground);
   --error-surface: var(--app-theme-error-surface);
-  --destructive: var(--error);
+  --destructive: var(--error-foreground);
   --destructive-foreground: var(--error-foreground);
   --warning: var(--app-theme-warning);
   --warning-foreground: var(--app-theme-warning-foreground);
   --warning-surface: var(--app-theme-warning-surface);
   --update: var(--app-theme-update);
   --update-foreground: var(--app-theme-update-foreground);
+  --attention: var(--app-theme-attention);
+  --attention-on: var(--app-theme-attention-on);
+  --attention-foreground: var(--app-theme-attention-foreground);
+  --success: var(--app-theme-success);
+  --success-foreground: var(--app-theme-success-foreground);
+  --info: var(--app-theme-info);
+  --info-foreground: var(--app-theme-info-foreground);
   --border: var(--app-theme-border);
   --input: var(--app-theme-input);
   --ring: var(--app-theme-focus);
@@ -1448,15 +1243,28 @@ html[data-theme-token-probe] *::after {
   z-index: 120;
 }
 
+/* A dialog opened while the theme editor floats covers it. The Settings window itself, whose
+   viewport has no slot, stays below. */
+:root:has([data-theme-editor-panel])
+  :is(
+    [data-slot$="dialog-viewport"],
+    [data-slot$="dialog-backdrop"]:has(~ [data-slot$="dialog-viewport"])
+  ) {
+  z-index: 115;
+}
+
+:root:has([data-theme-editor-panel]) [data-slot="toast-viewport"] {
+  z-index: 120;
+}
+
 .theme-inspector-spotlight-dimmer {
   fill: rgb(2 3 8 / 54%);
 }
 
 .theme-inspector-spotlight-glow {
-  fill: color-mix(in oklab, var(--ring) 9%, transparent);
-  stroke: color-mix(in oklab, var(--ring) 72%, white);
+  fill: transparent;
+  stroke: var(--contrast-ring);
   stroke-width: 2px;
-  opacity: 0.92;
   vector-effect: non-scaling-stroke;
 }
 
@@ -1464,11 +1272,8 @@ html[data-theme-token-probe] *::after {
   position: fixed;
   z-index: 101;
   pointer-events: none;
-  background: color-mix(in oklab, var(--ring) 7%, transparent);
-  border: 1px solid color-mix(in oklab, var(--ring) 70%, white);
-  box-shadow:
-    0 0 0 3px color-mix(in oklab, var(--ring) 16%, transparent),
-    0 0 18px color-mix(in oklab, var(--ring) 38%, transparent);
+  background: color-mix(in oklab, var(--ring) 12%, transparent);
+  border: 2px solid var(--contrast-ring);
 }
 
 #theme-inspector-hover [data-theme-inspector-hover-label] {
@@ -1476,11 +1281,11 @@ html[data-theme-token-probe] *::after {
   left: 0;
   max-width: 12rem;
   overflow: hidden;
-  padding: 0.2rem 0.45rem;
-  border: 1px solid color-mix(in oklab, var(--ring) 48%, var(--contrast-border));
-  border-radius: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--contrast-border);
+  border-radius: 0.5rem;
   background: var(--popover);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+  box-shadow: var(--popup-shadow);
   color: var(--contrast-popover-foreground);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1552,12 +1357,9 @@ html[data-theme-id] [data-chat-header] [data-slot="separator"] {
   background-color: var(--contrast-toolbar-border);
 }
 
-/* Chat code blocks join the other code surfaces on the code tokens. The
-   default look keeps its secondary/input tints; themed palettes tint those
-   surfaces with the accent, which fights syntax highlighting. */
+/* Chat code blocks join the other code surfaces on the code tokens in themed palettes. */
 html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock {
   background-color: var(--code-background);
-  border-color: var(--contrast-border);
   color: var(--code-foreground);
 }
 
@@ -1570,35 +1372,53 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   background-color: transparent;
 }
 
-html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
-}
-
-/* z3code renders inline code with its translucent
-   secondary surface flattened over the light chat canvas. The raw muted and
-   secondary tokens are substantially darker than those visible pixels. */
+/* Rose renders inline code with its translucent secondary surface flattened over
+   the light chat canvas. The raw muted and secondary tokens are substantially
+   darker than those visible pixels. */
 html[data-theme-id="t3-chat"] {
   @variant light {
     & .chat-markdown :not(pre) > code {
       background-color: var(--message-surface);
-      border-color: transparent;
       color: var(--contrast-message-foreground);
     }
   }
 }
 
-html[data-theme-id] [data-app-sidebar] {
-  --background: var(--app-theme-canvas);
-  --foreground: var(--app-theme-text);
-  --card: var(--app-theme-surface);
-  --card-foreground: var(--app-theme-text);
-  --accent: var(--app-theme-accent-surface);
-  --accent-foreground: var(--app-theme-accent-surface-foreground);
-  --muted: var(--app-theme-muted);
-  --muted-foreground: var(--app-theme-muted-foreground);
-  --secondary-label: var(--app-theme-secondary-label);
-  --border: var(--app-theme-border);
-  --input: var(--app-theme-input);
+/* The toggle floats over the sidebar while that is open, and over the page when it is not. */
+html[data-theme-id]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  --background: var(--app-theme-sidebar);
+  --foreground: var(--app-theme-sidebar-foreground);
+  --card: var(--app-theme-sidebar);
+  --card-foreground: var(--app-theme-sidebar-foreground);
+  --popover: var(--app-theme-sidebar);
+  --popover-foreground: var(--app-theme-sidebar-foreground);
+  --accent: var(--app-theme-sidebar-row-active);
+  --accent-foreground: var(--app-theme-sidebar-foreground);
+  --muted: var(--app-theme-sidebar-control-surface);
+  --muted-foreground: var(--app-theme-sidebar-muted-foreground);
+  --secondary: var(--app-theme-sidebar-control-surface);
+  --secondary-foreground: var(--app-theme-sidebar-foreground);
+  --secondary-label: var(--app-theme-sidebar-secondary-label);
+  --icon-muted: var(--app-theme-sidebar-icon-muted);
+  --placeholder: var(--app-theme-sidebar-placeholder);
+  --running: var(--muted-foreground);
+  --ring: var(--app-theme-sidebar-focus);
+  --error: var(--app-theme-sidebar-error);
+  --error-foreground: var(--app-theme-sidebar-error-foreground);
+  --tool-error-icon: var(--error-foreground);
+  --error-surface: color-mix(in srgb, var(--error) 14%, transparent);
+  --destructive: var(--error-foreground);
+  --destructive-foreground: var(--error-foreground);
+  --warning: var(--app-theme-sidebar-warning);
+  --warning-foreground: var(--app-theme-sidebar-warning-foreground);
+  --warning-surface: color-mix(in srgb, var(--warning) 14%, transparent);
+  --border: color-mix(in srgb, var(--app-theme-sidebar-foreground) 14%, transparent);
+  --input: color-mix(in srgb, var(--app-theme-sidebar-foreground) 22%, transparent);
   --sidebar: var(--app-theme-sidebar);
   --sidebar-foreground: var(--app-theme-sidebar-foreground);
   --sidebar-muted-foreground: var(--app-theme-sidebar-muted-foreground);
@@ -1608,6 +1428,14 @@ html[data-theme-id] [data-app-sidebar] {
   --sidebar-row-selected: var(--app-theme-sidebar-row-selected);
   --sidebar-border: var(--app-theme-sidebar-border);
   --sidebar-stage-fade: var(--app-theme-sidebar);
+  --attention: var(--app-theme-sidebar-attention);
+  --attention-on: var(--app-theme-sidebar-attention-on);
+  --attention-foreground: var(--app-theme-sidebar-attention-foreground);
+  --attention-surface: color-mix(in srgb, var(--attention) 14%, transparent);
+  --success: var(--app-theme-sidebar-success);
+  --success-foreground: var(--app-theme-sidebar-success-foreground);
+  --info: var(--app-theme-sidebar-info);
+  --info-foreground: var(--app-theme-sidebar-info-foreground);
   border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 10%, transparent);
 
   @variant dark {
@@ -1615,8 +1443,27 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
-/* z3code's panel divider is deliberately pink, and its resize affordance
-   keeps that color while hovered. Do not neutralize this branded edge. */
+/* A theme's sidebar can be dark beside a light page, and the other way around. */
+html[data-theme-id][data-theme-sidebar="light"]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  color-scheme: light;
+}
+
+html[data-theme-id][data-theme-sidebar="dark"]
+  :is(
+    [data-app-sidebar],
+    [data-sidebar-palette],
+    [data-slot="sidebar"][data-state="expanded"] ~ [data-sidebar-control]
+  ) {
+  color-scheme: dark;
+}
+
+/* Rose's panel divider is deliberately pink, and its resize affordance keeps
+   that color while hovered. */
 html[data-theme-id="t3-chat"] [data-app-sidebar] {
   @variant dark {
     border-color: var(--contrast-sidebar-border);
@@ -1625,7 +1472,8 @@ html[data-theme-id="t3-chat"] [data-app-sidebar] {
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-sidebar-palette] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -1777,6 +1625,7 @@ body {
   /* Reference the theme token (not a literal stack) so the Settings ->
      Appearance runtime override of --font-sans reaches all interface text. */
   font-family: var(--font-sans);
+  text-autospace: normal;
   margin: 0;
   padding: 0;
 }
@@ -1816,35 +1665,16 @@ body {
   padding-top: max(env(safe-area-inset-top), 0px);
 }
 
-/* App-chrome grain. Baked into each surface's own background (behind
-   content) rather than a fixed overlay on top: a full-viewport overlay
-   forces the compositor to re-blend every frame any animation produces,
-   which multiplied idle GPU cost. The overlay's 0.035 opacity lives in the
-   SVG rect instead. Surfaces that float over the body (e.g. the inset main
-   card) must opt in via the surface-grain utility, or they lose the
-   grain's subtle brightening and stand out against the body. */
-:root {
-  --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  --surface-grain-size: 256px 256px;
-}
-
-/* The live z3code texture is a 128px grayscale tile with a constant 7/255
-   alpha. Keep our procedural texture cheap while matching that scale and
-   strength for the branded preset. */
-html[data-theme-id="t3-chat"] {
-  --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02745'/%3E%3C/svg%3E");
-  --surface-grain-size: 128px 128px;
-}
-
-body {
-  background-image: var(--surface-grain);
-  background-repeat: repeat;
-  background-size: var(--surface-grain-size);
-}
-
 pre,
 code {
   font-family: var(--font-mono);
+}
+
+/* Extra space between Chinese and Latin text would break columns. */
+pre,
+code,
+.font-mono {
+  text-autospace: no-autospace;
 }
 
 /* Code blocks in chat carry the size preference. Scoped to chat markdown
@@ -1915,10 +1745,14 @@ code {
 .chat-markdown ol,
 .chat-markdown blockquote,
 .chat-markdown pre,
-.chat-markdown .chat-markdown-table-container,
+.chat-markdown-block,
 .composer-tiptap ul,
 .composer-tiptap ol {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
+}
+
+.chat-markdown li > :is(p, ul, ol) {
+  margin-block: 0.375rem;
 }
 
 :is(.chat-markdown, .composer-tiptap) h1,
@@ -1929,8 +1763,21 @@ code {
 :is(.chat-markdown, .composer-tiptap) h6 {
   margin: 1.25rem 0 0.5rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--contrast-foreground);
+}
+
+/* A section starts further from the text above it than from its own. */
+.chat-markdown :is(h1, h2) {
+  margin-top: 1.75rem;
+}
+
+.chat-markdown h3 {
+  margin-top: 1.5rem;
+}
+
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0.75rem;
 }
 
 :is(.chat-markdown, .composer-tiptap) h1 {
@@ -1945,13 +1792,14 @@ code {
   font-size: 1rem;
 }
 
+/* The text's own size: weight and space still tell them from a paragraph. */
 :is(.chat-markdown, .composer-tiptap) h4,
 :is(.chat-markdown, .composer-tiptap) h5,
 :is(.chat-markdown, .composer-tiptap) h6 {
-  font-size: 0.875rem;
+  font-size: 1em;
 }
 
-:is(.chat-markdown, .composer-tiptap) h6 {
+:is(.chat-markdown, .composer-tiptap) :is(h5, h6) {
   color: var(--contrast-muted-foreground);
 }
 
@@ -2062,20 +1910,41 @@ code {
   list-style-type: none;
 }
 
+.chat-markdown input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--secondary-label);
+  border-radius: 0.25rem;
+  vertical-align: -0.125rem;
+}
+
+.chat-markdown input[type="checkbox"]:checked {
+  border-color: var(--contrast-foreground);
+  background: var(--contrast-foreground);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.15625rem;
+    width: 0.4375rem;
+    height: 0.25rem;
+    border: solid var(--background);
+    border-width: 0 0 1.5px 1.5px;
+    rotate: -45deg;
+  }
+}
+
 .chat-markdown li.task-list-item input[type="checkbox"] {
-  margin-block: 0 0.15em;
-  margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.35em;
-  vertical-align: middle;
+  margin-inline: calc(-1 * var(--list-gutter, 1.25rem)) 0.375rem;
 }
 
 /* Markdown assumes inline images — GitHub comments lay button images out in a row — and the
    Tailwind preflight's block-level img would stack them one per line. */
 .chat-markdown img {
   display: inline-block;
-}
-
-.chat-markdown a {
-  text-decoration: none;
 }
 
 /* Triple-click selection stops at block-level boxes, flex items included, so file chips in
@@ -2116,48 +1985,64 @@ code {
   display: inline;
 }
 
-/* File links and context chips own their color and focus ring. */
-.chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
-  color: var(--info-foreground);
-}
-
+/* Links keep the text's color, so the underline carries them. File links and context chips have
+   an icon instead. */
 .chat-markdown
   a:not(
     .chat-markdown-file-link,
     :has([data-slot="context-chip-label"]),
-    [data-markdown-image-link]
-  ):hover,
-.chat-markdown
-  a:not(
-    .chat-markdown-file-link,
-    :has([data-slot="context-chip-label"]),
-    [data-markdown-image-link]
-  ):focus-visible {
-  background-image: radial-gradient(circle, currentcolor 0.75px, transparent 1px);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 4px 2px;
-}
+    [data-markdown-image-link],
+    [data-footnote-ref],
+    [data-footnote-backref]
+  ) {
+  text-decoration: underline 1px color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 120ms ease-out;
 
-:is(.chat-markdown, .composer-tiptap) blockquote {
-  border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
-  padding-inline-start: 0.8rem;
-  color: inherit;
-}
-
-.composer-tiptap blockquote {
-  margin: 0.65rem 0;
-}
-
-/* Surface borders can blend into dark message bubbles; rules need a readable color. */
-:is(.chat-markdown, .composer-tiptap) hr {
-  @variant dark {
-    border-color: var(--contrast-muted-foreground);
+  &:is(:hover, :focus-visible) {
+    text-decoration-color: currentcolor;
   }
 }
 
+:is(.chat-markdown, .composer-tiptap) blockquote {
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentcolor 5%, transparent);
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+}
+
+.composer-tiptap blockquote,
 .composer-tiptap hr {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
+}
+
+.chat-markdown blockquote > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Surface borders can blend into message bubbles; a rule follows the text's own color. */
+.chat-markdown [data-markdown-alert] > p {
+  margin-block: 0.25rem 0;
+}
+
+.chat-markdown [data-markdown-alert] > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown [data-markdown-alert] > :last-child {
+  margin-bottom: 0;
+}
+
+:is(.chat-markdown, .composer-tiptap) hr {
+  border-color: color-mix(in srgb, currentcolor 16%, transparent);
+}
+
+.chat-markdown hr {
+  margin: 1.5rem 0;
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -2177,11 +2062,9 @@ code {
 }
 
 .chat-markdown section[data-footnotes] {
-  margin-top: 1.25rem;
-  border-top: 1px solid var(--contrast-border);
-  padding-top: 0.75rem;
+  margin-top: 1.5rem;
   color: var(--contrast-muted-foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .chat-markdown section[data-footnotes] ol {
@@ -2192,8 +2075,7 @@ code {
   margin-top: 0.35rem;
 }
 
-.chat-markdown a[data-footnote-ref],
-.chat-markdown a[data-footnote-backref] {
+.chat-markdown a:is([data-footnote-ref], [data-footnote-backref]):not(.chat-markdown-file-link) {
   display: inline-flex;
   min-width: 1rem;
   align-items: center;
@@ -2201,18 +2083,17 @@ code {
   border-radius: 0.25rem;
   text-decoration: none;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .chat-markdown :not(pre) > code {
-  border: 1px solid transparent;
   border-radius: 0.25rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
-  padding: 0.1em 0.35em;
+  background: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
+  padding: 0.125em 0.3em;
   color: var(--contrast-foreground);
-  font-size: 0.85em;
+  font-size: 0.875em;
 }
 
 .chat-markdown.user-message-markdown :not(pre) > code {
@@ -2221,16 +2102,24 @@ code {
 }
 
 .chat-markdown strong {
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* Chinese has no italic and many of its fonts no weight between regular and bold, so its emphasis
+   looks like strong. */
+.chat-markdown em[data-weighted] {
+  font-style: normal;
+  font-weight: 600;
 }
 
 .chat-markdown pre {
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--contrast-border);
   border-radius: 0.5rem;
-  background: var(--muted);
-  padding: 0.8rem 0.9rem;
+  background: var(--code-tone);
+  padding: 0.75rem;
+  font-size: var(--font-size-code, 0.8125rem);
+  line-height: 1.55;
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
@@ -2254,8 +2143,25 @@ code {
   background: var(--app-scrollbar-thumb-hover);
 }
 
+:is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock {
+  background-color: var(--code-tone);
+}
+
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--contrast-foreground) 72%, transparent);
+  color: var(--contrast-muted-foreground);
+}
+
+@property --code-end-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes code-end-fade {
+  from,
+  90% {
+    --code-end-fade: 2.5rem;
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {
@@ -2263,6 +2169,16 @@ code {
   border: none;
   border-radius: 0;
   background: transparent;
+  padding-top: 0.25rem;
+}
+
+/* Lines that run on fade at the edge until scrolled to their end. */
+@supports (animation-timeline: scroll()) {
+  .chat-markdown-codeblock[data-wrap="false"] pre {
+    mask-image: linear-gradient(to right, black calc(100% - var(--code-end-fade)), transparent);
+    animation: code-end-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock[data-wrap="true"] pre {
@@ -2322,9 +2238,8 @@ code {
    no layout change. */
 @media (prefers-reduced-motion: no-preference) {
   .chat-markdown[data-streaming] > *,
-  .chat-markdown[data-streaming] .chat-markdown-shiki,
   .chat-markdown[data-streaming] .chat-markdown-mermaid {
-    transition: opacity 600ms ease-out;
+    transition: opacity 240ms ease-out;
 
     @starting-style {
       opacity: 0;
@@ -2344,13 +2259,14 @@ code {
   word-break: normal;
   /* One step under 15px prose. */
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Top-aligned so wrapped rows share a first line, and the outer columns sit
    flush with the surrounding prose. */
 .chat-markdown th,
 .chat-markdown td {
-  padding: 0.45rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   text-wrap: pretty;
   text-align: start;
   vertical-align: top;
@@ -2365,19 +2281,34 @@ code {
 }
 
 .chat-markdown thead th {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
-  padding-block: 0.55rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.chat-markdown tbody td {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+/* Hairlines between rows only; a message bubble's own tone would swallow the border token. */
+.chat-markdown tbody tr > :is(th, td) {
+  border-top: 1px solid color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+.chat-markdown table:not(:has(thead)) tbody tr:first-child > :is(th, td) {
+  border-top: none;
 }
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */
 .chat-markdown :is(th, td) {
   max-width: 24rem;
   overflow-wrap: break-word;
+}
+
+/* A value stays on one line. Text keeps a width it can be read at: a crowded column would narrow
+   it to a word, or in Chinese, which breaks anywhere, to one or two characters. */
+.chat-markdown td {
+  white-space: nowrap;
+}
+
+.chat-markdown td[data-prose] {
+  min-width: 9rem;
+  white-space: normal;
 }
 
 .chat-markdown [data-markdown-math] {
@@ -2404,10 +2335,19 @@ code {
 }
 
 :root {
-  --diff-addition: var(--success);
-  --diff-deletion: var(--destructive);
-  --diff-addition-foreground: light-dark(var(--color-emerald-700), var(--color-emerald-400));
-  --diff-deletion-foreground: light-dark(var(--color-red-700), var(--color-red-400));
+  --diff-addition: var(--color-emerald-500);
+  --diff-deletion: light-dark(
+    var(--color-red-500),
+    color-mix(in srgb, var(--color-red-500) 90%, var(--color-white))
+  );
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-foreground,
+    light-dark(var(--color-emerald-700), var(--color-emerald-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-foreground,
+    light-dark(var(--color-red-700), var(--color-red-400))
+  );
 }
 
 /* Chat width setting. Comfortable keeps the default --chat-content-max-width,
@@ -2423,8 +2363,14 @@ code {
 :root[data-diff-color-scheme="blue-orange"] {
   --diff-addition: light-dark(var(--color-blue-600), var(--color-blue-400));
   --diff-deletion: light-dark(var(--color-orange-600), var(--color-orange-400));
-  --diff-addition-foreground: var(--diff-addition);
-  --diff-deletion-foreground: var(--diff-deletion);
+  --diff-addition-foreground: var(
+    --app-theme-diff-addition-alternate-foreground,
+    light-dark(var(--color-blue-700), var(--color-blue-400))
+  );
+  --diff-deletion-foreground: var(
+    --app-theme-diff-deletion-alternate-foreground,
+    light-dark(var(--color-orange-700), var(--color-orange-400))
+  );
 }
 
 .diff-render-surface diffs-container {
@@ -2457,84 +2403,6 @@ code {
   --diffs-dark-bg: var(--code-background) !important;
   background-color: var(--code-background) !important;
   color: var(--code-foreground) !important;
-}
-
-.ultrathink-frame {
-  --ultrathink-spectrum: linear-gradient(
-    120deg,
-    #ff6b6b 0%,
-    #f59e0b 18%,
-    #22c55e 36%,
-    #14b8a6 54%,
-    #3b82f6 72%,
-    #ec4899 90%,
-    #ff6b6b 100%
-  );
-  position: relative;
-}
-
-.ultrathink-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
-  background-image: var(--ultrathink-spectrum);
-  background-size: 220% 220%;
-  background-position: 0% 50%;
-  pointer-events: none;
-  filter: saturate(0.82) brightness(0.92);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-
-.ultrathink-frame > * {
-  position: relative;
-}
-
-.ultrathink-chroma {
-  filter: saturate(1.2);
-}
-
-@keyframes preview-loading-progress {
-  from {
-    transform: scaleX(0.04);
-  }
-
-  to {
-    transform: scaleX(0.9);
-  }
-}
-
-.preview-loading-progress {
-  opacity: 0;
-  transform: scaleX(1);
-  transition:
-    transform 150ms ease-out,
-    opacity 150ms ease-out 220ms;
-}
-
-.preview-loading-progress[data-loading="true"] {
-  opacity: 1;
-  animation: preview-loading-progress 5.3s cubic-bezier(0.1, 0.5, 0.2, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .preview-loading-progress,
-  .preview-loading-progress[data-loading="true"] {
-    transition: none;
-    animation: none;
-  }
-
-  .preview-loading-progress[data-loading="true"] {
-    transform: scaleX(0.9);
-  }
 }
 
 /* Let the sortable rows open label clearance before painting the dividers.
@@ -2588,8 +2456,7 @@ code {
 
 /* Markdown delimiters shown, as editable text, around styled text with the caret in it. */
 .composer-rich-marker {
-  color: var(--muted-foreground);
-  opacity: 0.75;
+  color: var(--contrast-secondary-label);
   font-weight: 400;
   font-style: normal;
   text-decoration: none;
@@ -2677,6 +2544,10 @@ code {
       env(safe-area-inset-right) + 0.75rem + var(--chat-lane-inset-end, 0px)
     );
   }
+  /* Rows that glide past the end must not lengthen the scroll range. */
+  .messages-timeline-scroll > .legend-list-content-container {
+    overflow-y: clip;
+  }
   [data-chat-canvas] .messages-timeline-scroll {
     padding-inline-start: calc(
       0.75rem + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px)
@@ -2712,14 +2583,15 @@ code {
 }
 
 /* A workspace area with no control of its own takes F6 focus itself; keep that visible.
-   workspaceFocus.ts marks those, since :focus-visible also matches a clicked area after a key press.
+   workspaceFocus.ts marks those, since :focus-visible also matches an area that was clicked, or that
+   took focus when something opened in it.
    The conversation's timeline takes it instead, and its top fade mask would hide its own ring. */
 [data-workspace-area]:focus-visible {
   outline: none;
 }
-[data-workspace-keyboard-focus]:focus,
+[data-workspace-keyboard-focus="moved"]:focus,
 [data-workspace-area="conversation"]:has(
-  .messages-timeline-scroll[data-workspace-keyboard-focus]:focus
+  .messages-timeline-scroll[data-workspace-keyboard-focus="moved"]:focus
 ) {
   outline: 2px solid var(--contrast-ring);
   outline-offset: -2px;
@@ -2727,4 +2599,113 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* The system's own colours replace every fill here, so a state shown by a fill alone needs an
+   outline, and anything that is only a fill (a dot, a bar, a swatch, a switch thumb) keeps its own. */
+@media (forced-colors: active) {
+  :root,
+  [data-app-sidebar],
+  [data-sidebar-palette] {
+    --background: Canvas !important;
+    --foreground: CanvasText !important;
+    --primary: Highlight !important;
+    --primary-foreground: HighlightText !important;
+  }
+
+  :is(span, div, i):empty,
+  [data-slot="radio-indicator"] {
+    forced-color-adjust: none;
+  }
+
+  :is(.group\/switch, [data-slot="checkbox"], [data-slot="radio"]):is(
+    [data-checked],
+    [data-indeterminate]
+  ) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  /* Text here would get a box in the page's own colour, which is that of the text. */
+  .bg-primary {
+    forced-color-adjust: none;
+  }
+
+  [data-highlighted],
+  [data-active-tab="true"],
+  :is([aria-selected="true"], [aria-pressed="true"]),
+  [aria-current]:not(li, [aria-current="false"]),
+  [data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Rings are shadows, which the system removes. */
+  :focus-visible:not([role="dialog"], [role="alertdialog"], [data-slot$="-popup"]) {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
+
+  /* On a highlighted fill the ring takes the colour of the text. */
+  :is(
+    .bg-primary,
+    :is(.group\/switch, [data-slot="checkbox"], [data-slot="radio"]):is(
+      [data-checked],
+      [data-indeterminate]
+    )
+  ):focus-visible {
+    outline-color: HighlightText !important;
+  }
+}
+
+/* Paper gets the conversation, or the Settings or Usage page over it, and nothing around it. The
+   timeline is virtual, so TimelinePrintCopy holds every row while the browser takes a print. */
+@media print {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+
+  body:not(:has([data-app-modal]))
+    :has(.timeline-print-copy)
+    > :not(:has(.timeline-print-copy), .timeline-print-copy),
+  body:not(:has([data-app-modal])) > :not(#root),
+  [data-workspace-area="panel"],
+  body:has([data-app-modal]) > #root,
+  [data-workspace-area="settings-nav"],
+  [data-slot="scroll-area-scrollbar"],
+  :has([data-app-modal]) > :not(:has([data-app-modal]), [data-app-modal]) {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  :has(.timeline-print-copy),
+  .timeline-print-copy,
+  :has([data-app-modal]),
+  [data-app-modal],
+  [data-app-modal] :is(.min-h-0, .overflow-y-auto, [data-slot="scroll-area-viewport"]) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    mask: none !important;
+    overflow: visible !important;
+  }
+
+  /* Bars and switches are backgrounds, which browsers leave out unless told otherwise. */
+  [data-app-modal],
+  [data-app-modal] * {
+    print-color-adjust: exact;
+  }
 }

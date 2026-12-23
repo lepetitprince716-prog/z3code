@@ -97,7 +97,7 @@ describe("thread links", () => {
         local,
         () => undefined,
       ),
-    ).toBe("Thread on another machine, Thread no longer available, Old title");
+    ).toBe("Thread on another workstation, Thread no longer available, Old title");
     expect(relabelThreadLinks("[Old](z3code-thread://v1/t1)", local, () => undefined)).toBe(
       "[Old](z3code-thread://v1/t1)",
     );

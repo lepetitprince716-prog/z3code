@@ -330,7 +330,7 @@ describe("v2 thread shell lists", () => {
 
     withRequest("user_input");
     expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
-    expect(childThreadInputsTitle(registry.get(inputs))).toBe("Side chat needs input");
+    expect(childThreadInputsTitle(registry.get(inputs))).toBe("Side chat needs an answer");
     expect(registry.get(threads.navigationThreadShellsAtom).map((thread) => thread.id)).toEqual([
       root.id,
     ]);
@@ -668,7 +668,7 @@ describe("v2 thread shell lists", () => {
         const entries = new Map(catalog.entries);
         entries.set(remoteEnvironmentId, {
           ...entries.get(remoteEnvironmentId)!,
-          ...(paused ? state : { enabled: true, unsupportedReason: undefined }),
+          ...(paused ? state : { enabled: true, unsupported: undefined }),
         });
         registry.set(catalogValueAtom, { ...catalog, entries });
       };

@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 import { newMessageId } from "~/lib/utils";
 import type { ComposerHandleRef } from "../../composerHandleContext";
-import { DEFAULT_INTERACTION_MODE } from "../../types";
+import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import type { makeThreadErrorSetter } from "../ChatView.logic";
@@ -51,9 +51,22 @@ interface ComposerResumeInput {
   readonly setThreadError: ReturnType<typeof makeThreadErrorSetter>;
 }
 
+/** The message a failed run started from: its first, before anyone steered it. */
+export function failedRunMessage(
+  messages: ReadonlyArray<ChatMessage>,
+  runId: RunId,
+): ChatMessage | undefined {
+  return messages.find(
+    (message) =>
+      message.runId === runId &&
+      message.role === "user" &&
+      (message.createdBy ?? "user") === "user",
+  );
+}
+
 /**
- * Resumes an interrupted run and/or releases the turns held
- * in its queue. Shares the per-route send lock with the composer's send paths.
+ * Resumes an interrupted run and/or releases the turns held in its queue, and sends a failed run's
+ * message again. Shares the per-route send lock with the composer's send paths.
  */
 export function useComposerResume(input: ComposerResumeInput) {
   const {
@@ -88,10 +101,11 @@ export function useComposerResume(input: ComposerResumeInput) {
   const isResuming = resumingThreadKeys.has(routeThreadKey);
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
 
-  const onResume = async () => {
+  const start = async (
+    turn: { readonly kind: "resume" } | { readonly kind: "retry"; readonly message: ChatMessage },
+  ) => {
     if (
       !activeThread ||
-      !canResume ||
       isSendBusy ||
       isResuming ||
       isRevertingCheckpoint ||
@@ -107,7 +121,7 @@ export function useComposerResume(input: ComposerResumeInput) {
     setThreadError(threadId, null);
     // Commands settle into a result, so this always runs.
     const resume = async () => {
-      if (resumableRunId === null) {
+      if (turn.kind === "resume" && resumableRunId === null) {
         return resumeThreadQueue({ environmentId, input: { threadId } });
       }
       // Read before the first await: the composer follows the route, so after the user switches
@@ -128,13 +142,20 @@ export function useComposerResume(input: ComposerResumeInput) {
         environmentId,
         input: {
           threadId,
-          manualContinuationOfRunId: resumableRunId,
+          ...(turn.kind === "resume" && resumableRunId !== null
+            ? { manualContinuationOfRunId: resumableRunId }
+            : {}),
           ...(modelSelection ? { modelSelection } : {}),
           message: {
             messageId: newMessageId(),
             role: "user",
-            text: "",
-            attachments: [],
+            ...(turn.kind === "retry"
+              ? {
+                  text: turn.message.text,
+                  attachments: turn.message.attachments ?? [],
+                  ...(turn.message.context ? { context: turn.message.context } : {}),
+                }
+              : { text: "", attachments: [] }),
           },
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
@@ -151,7 +172,8 @@ export function useComposerResume(input: ComposerResumeInput) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
           threadId,
-          thrownErrorMessage(error, m) ?? m(msg("Could not resume thread.")),
+          thrownErrorMessage(error, m) ??
+            m(turn.kind === "retry" ? msg("Couldn't retry.") : msg("Couldn't resume thread.")),
         );
       }
     } else {
@@ -166,5 +188,12 @@ export function useComposerResume(input: ComposerResumeInput) {
     });
   };
 
-  return { onResume, isResuming };
+  const onResume = async () => {
+    if (canResume) await start({ kind: "resume" });
+  };
+  const onRetry = async (message: ChatMessage) => {
+    await start({ kind: "retry", message });
+  };
+
+  return { onResume, onRetry, isResuming };
 }

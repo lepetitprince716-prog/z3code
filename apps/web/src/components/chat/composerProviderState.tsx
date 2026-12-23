@@ -11,7 +11,6 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
-  isClaudeUltrathinkPrompt,
   resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@t3tools/shared/model";
@@ -28,20 +27,14 @@ type ComposerProviderStateInput = {
   provider: ProviderDriverKind;
   model: string;
   models: ReadonlyArray<ServerProviderModel>;
-  promptInjectionState?: ComposerPromptInjectionState;
   modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
   includePlanAgent?: boolean | undefined;
 };
-
-type ComposerPromptInjectionState = "none" | "ultrathink";
 
 type ComposerProviderState = {
   provider: ProviderDriverKind;
   promptEffort: string | null;
   modelOptionsForDispatch: ReadonlyArray<ProviderOptionSelection> | undefined;
-  composerFrameClassName?: string;
-  composerSurfaceClassName?: string;
-  modelPickerIconClassName?: string;
 };
 
 type ComposerTraitsTarget = {
@@ -59,10 +52,6 @@ type ComposerTraitsTarget = {
   includePlanAgent?: boolean | undefined;
 };
 
-export function getComposerPromptInjectionState(prompt: string): ComposerPromptInjectionState {
-  return isClaudeUltrathinkPrompt(prompt) ? "ultrathink" : "none";
-}
-
 function resolveComposerOptionSelections(
   models: ReadonlyArray<ServerProviderModel>,
   model: string,
@@ -78,14 +67,7 @@ function resolveComposerOptionSelections(
 }
 
 export function getComposerProviderState(input: ComposerProviderStateInput): ComposerProviderState {
-  const {
-    provider,
-    model,
-    models,
-    modelOptions,
-    promptInjectionState = "none",
-    includePlanAgent,
-  } = input;
+  const { provider, model, models, modelOptions, includePlanAgent } = input;
   if (keepsUnavailableModelOptions(provider, model)) {
     if (resolveSelectableModel(provider, model, models) === null) {
       const preservedOptions = modelOptions?.filter(
@@ -113,9 +95,6 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
   );
   const primaryValue = getProviderOptionCurrentValue(primarySelectDescriptor ?? null);
   const promptEffort = typeof primaryValue === "string" ? primaryValue : null;
-  const ultrathinkActive =
-    (primarySelectDescriptor?.promptInjectedValues?.length ?? 0) > 0 &&
-    promptInjectionState === "ultrathink";
 
   return {
     provider,
@@ -124,13 +103,6 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
       descriptors,
       selections,
     ),
-    ...(ultrathinkActive
-      ? {
-          composerFrameClassName: "ultrathink-frame",
-          composerSurfaceClassName: "shadow-[0_0_0_1px_rgba(255,255,255,0.07)_inset]",
-          modelPickerIconClassName: "ultrathink-chroma",
-        }
-      : {}),
   };
 }
 

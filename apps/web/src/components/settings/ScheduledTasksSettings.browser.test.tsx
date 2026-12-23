@@ -17,10 +17,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
+import { startWorkspaceFocus } from "../../lib/workspaceFocus";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { toastManager } from "../ui/toast";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
@@ -63,8 +66,11 @@ const state = vi.hoisted(() => ({
   connected: true,
   tasksLoaded: true,
   remove: vi.fn(),
+  run: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
+  secondaryLabel: "Secondary",
+  readOnly: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
@@ -86,11 +92,14 @@ function setup() {
   state.connected = true;
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.run.mockReset();
   state.tasks = [task];
   state.secondary = false;
+  state.secondaryLabel = "Secondary";
+  state.readOnly = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
-  state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.upsert.mockReset().mockReturnValue(Effect.succeed({ task }));
   permissions.clear();
   taskLists.clear();
   permissions.set(environmentId, Atom.make(true));
@@ -99,12 +108,13 @@ function setup() {
 }
 
 function secondaryEnvironment() {
-  return { ...environment(), environmentId: secondaryId, label: "Secondary" };
+  return { ...environment(), environmentId: secondaryId, label: state.secondaryLabel };
 }
 
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: () => true,
+  useEnvironmentScopeDenied: () => state.readOnly,
 }));
 
 function environment() {
@@ -151,6 +161,7 @@ vi.mock(import("../../state/server"), async (original) => {
         ...actual.serverEnvironment.deleteScheduledTask,
         run: state.remove,
       },
+      runScheduledTaskNow: { ...actual.serverEnvironment.runScheduledTaskNow, run: state.run },
       providersValueAtom: (() => state.providers) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
@@ -184,6 +195,7 @@ vi.mock(import("../../state/query"), async (original) => ({
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironmentHttpBaseUrl: () => "http://laptop.example:3737",
   useEnvironment: ((id: EnvironmentId) =>
     id === secondaryId ? secondaryEnvironment() : environment()) as never,
 }));
@@ -269,12 +281,75 @@ describe("ScheduledTasksSettings", () => {
       .toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
     await userEvent.click(page.getByRole("menuitem", { name: "Delete", exact: true }));
-    await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
+    await userEvent.click(page.getByRole("button", { name: "Delete", exact: true }));
     await vi.waitFor(() =>
       expect(state.remove).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
         environmentId,
         input: { id: task.id },
       }),
+    );
+  });
+
+  it("moves focus to the next task after a delete, then to New task", async () => {
+    setup();
+    const weekly = { ...task, id: ScheduledTaskId.make("weekly"), title: "Weekly report" };
+    state.tasks = [task, weekly];
+    const stopFocus = startWorkspaceFocus();
+    using _focus = { [Symbol.dispose]: stopFocus };
+    const screenOf = () => (
+      <div data-workspace-area="settings">
+        <ScheduledTasksSettings />
+        <ConfirmDialogHost />
+      </div>
+    );
+    await using screen = await render(screenOf());
+    const remove = async (title: string, left: ScheduledTask[]) => {
+      state.remove.mockImplementationOnce(() => {
+        state.tasks = left;
+        return Effect.succeed({ id: task.id });
+      });
+      await userEvent.click(screen.getByRole("button", { name: `Actions for ${title}` }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Delete", exact: true }));
+      await userEvent.click(page.getByRole("button", { name: "Delete", exact: true }));
+    };
+    await remove("Review issues", [weekly]);
+    await expect.element(screen.getByRole("button", { name: "Weekly report" })).toHaveFocus();
+    await screen.rerender(screenOf());
+    await remove("Weekly report", []);
+    await expect.element(screen.getByRole("button", { name: "New task" })).toHaveFocus();
+  });
+
+  it("says that a run started and leads to its thread, then when it last ran", async () => {
+    setup();
+    vi.setSystemTime("2026-09-17T08:00:45.000Z");
+    const addToast = vi.spyOn(toastManager, "add");
+    using _restore = {
+      [Symbol.dispose]: () => {
+        addToast.mockRestore();
+        vi.useRealTimers();
+      },
+    };
+    const ran = {
+      ...task,
+      threadId: null,
+      lastRunAt: "2026-09-17T08:00:30.000Z",
+      lastRunStatus: "succeeded" as const,
+    };
+    state.tasks = [ran];
+    state.run.mockReturnValue(
+      Effect.succeed({ task: ran, threadId: ThreadId.make("started-thread") }),
+    );
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect.element(screen.getByText("Last run just now")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+    await userEvent.click(page.getByRole("menuitem", { name: "Run now" }));
+    await vi.waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Run started",
+          actionProps: expect.objectContaining({ children: "Open thread" }),
+        }),
+      ),
     );
   });
 
@@ -303,6 +378,160 @@ describe("ScheduledTasksSettings", () => {
       );
     },
   );
+
+  it("says what holds a task back and folds an error it does not know", async () => {
+    setup();
+    const held =
+      "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
+    state.tasks = [
+      { ...task, lastRunStatus: "failed", lastRunError: held },
+      {
+        ...task,
+        id: ScheduledTaskId.make("weekly"),
+        title: "Weekly report",
+        lastRunStatus: "failed",
+        lastRunError: "spawn ENOENT",
+      },
+    ];
+    taskLists.set(
+      environmentId,
+      Atom.make<AsyncResult.AsyncResult<TaskList>>(
+        AsyncResult.success({ tasks: state.tasks, timeZone: "UTC" }),
+      ),
+    );
+    await using _screen = await render(<ScheduledTasksSettings />);
+    await expect.element(page.getByText(held)).toBeVisible();
+    await expect.element(page.getByText("spawn ENOENT")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "The last run failed" }).click();
+    await expect.element(page.getByText("spawn ENOENT")).toBeVisible();
+  });
+
+  it("lets a client that may only look read a task without offering changes", async () => {
+    setup();
+    state.readOnly = true;
+    permissions.set(environmentId, Atom.make(false));
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect
+      .element(screen.getByText("This connection can view scheduled tasks but cannot change them."))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: /^Actions for/ }).query()).toBeNull();
+    await screen.getByRole("button", { name: "Review issues" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveValue(task.prompt);
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveAttribute("readonly");
+    await expect.element(dialog.getByRole("combobox", { name: "Project" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Save task" }).query()).toBeNull();
+  });
+
+  it("shows the URL of a new webhook task before the editor closes", async () => {
+    setupEffortTask();
+    const created: ScheduledTask = {
+      ...task,
+      id: ScheduledTaskId.make("hook"),
+      schedule: { type: "webhook", signature: null },
+      webhook: { path: "/hooks/new-token", hasSecret: false },
+    };
+    state.upsert.mockReturnValue(Effect.succeed({ task: created }));
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("combobox", { name: "Workspace" }).click();
+    await page.getByRole("option", { name: "Use the project checkout" }).click();
+    await page.getByRole("button", { name: "On webhook" }).click();
+    await fillTitleAndPrompt();
+    await page.getByRole("button", { name: "Create task" }).click();
+
+    const url = page.getByRole("textbox", { name: "Webhook URL" });
+    await expect.element(url).toHaveValue("http://laptop.example:3737/hooks/new-token");
+    await expect.element(url).toHaveFocus();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("names the time zone a one-time run is entered in", async () => {
+    setup();
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("button", { name: "Once", exact: true }).click();
+    const zone = scheduleTimeZoneLabel(new Intl.DateTimeFormat().resolvedOptions().timeZone)!;
+    await expect.element(page.getByLabelText("Run on")).toHaveAccessibleDescription(zone);
+  });
+
+  it.each([
+    { destination: "a chosen thread", threadId: task.threadId, asks: false },
+    { destination: "a new thread", threadId: null, asks: true },
+  ])(
+    "asks where to work only if no thread decides it: $destination",
+    async ({ threadId, asks }) => {
+      setupEffortTask();
+      state.tasks = [{ ...task, threadId }];
+      await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+      await expect.element(page.getByRole("combobox", { name: "Project" })).toBeVisible();
+      expect(page.getByRole("combobox", { name: "Workspace" }).query() !== null).toBe(asks);
+    },
+  );
+
+  it("marks the fields that are missing and clears each mark once it is filled in", async () => {
+    setupEffortTask();
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("combobox", { name: "Workspace" }).click();
+    await page.getByRole("option", { name: "Use the project checkout" }).click();
+    const name = page.getByRole("textbox", { name: "Name" });
+    const prompt = page.getByRole("textbox", { name: "Prompt", exact: true });
+    await page.getByRole("button", { name: "Create task" }).click();
+
+    await expect.element(page.getByText("Enter a name.")).toBeVisible();
+    await expect.element(page.getByText("Enter a prompt.")).toBeVisible();
+    await expect.element(name).toHaveFocus();
+    expect(state.upsert).not.toHaveBeenCalled();
+
+    await userEvent.fill(name, "Morning review");
+    await expect.element(page.getByText("Enter a name.")).not.toBeInTheDocument();
+    await expect.element(prompt).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("lets the last day go, says that one is needed and does not save without it", async () => {
+    setupEffortTask();
+    state.tasks = [
+      {
+        ...task,
+        threadId: null,
+        schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [3] },
+      },
+    ];
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    const days = page.getByRole("group", { name: "Days to run" });
+    await days.getByRole("button", { name: "Wed" }).click();
+    await expect.element(page.getByText("Choose at least one day.")).toBeVisible();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await expect.element(days.getByRole("button", { name: "Mon" })).toHaveFocus();
+    expect(state.upsert).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("Choose at least one day.")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Save task" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1] },
+        }),
+      }),
+    );
+  });
+
+  it("tells two workstations of one name apart once one is chosen", async () => {
+    setup();
+    state.secondary = true;
+    state.secondaryLabel = "Laptop";
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Laptop · laptop");
+  });
 
   it("saves a changed effort and drops options when switching models", async () => {
     const selection = setupEffortTask();

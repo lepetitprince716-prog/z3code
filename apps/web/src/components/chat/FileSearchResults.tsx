@@ -3,7 +3,7 @@ import { groupFileSearchResults } from "@t3tools/client-runtime/work-log/item-de
 import { splitSearchText, type SearchRange } from "@t3tools/shared/paletteSearch";
 import { useGT, plural, part as gtPart } from "gt-react";
 
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
 import { cn } from "../../lib/utils";
 import {
   FileToolResultPath,
@@ -91,9 +91,7 @@ export function FileSearchResults(props: {
 
   const matchers = patternMatchers(props.pattern);
   return (
-    <div
-      className={cn("divide-y divide-border/60", fileToolResultFrameClassName, resultsClassName)}
-    >
+    <div className={cn("space-y-2 py-2", fileToolResultFrameClassName, resultsClassName)}>
       {groups.map((group) => {
         const lines = group.results.filter((result) => result.line !== undefined);
         const notes = group.results.flatMap((result) =>
@@ -106,14 +104,14 @@ export function FileSearchResults(props: {
           firstNote !== undefined &&
           !firstNote.includes("\n");
         return (
-          <section key={group.fileName} className="min-w-0 px-2.5 py-1.5">
+          <section key={group.fileName} className="min-w-0 px-3">
             <div className="flex min-w-0 items-baseline gap-2">
               <FileToolResultPath
                 path={formatWorkspaceRelativePath(group.fileName, props.workspaceRoot)}
                 className="min-w-0 truncate"
               />
               {lines.length > 1 ? (
-                <span className="shrink-0 text-muted-foreground/60 tabular-nums">
+                <span className="shrink-0 text-secondary-label tabular-nums">
                   {gt`${plural(
                     { count: lines.length },
                     {
@@ -124,16 +122,14 @@ export function FileSearchResults(props: {
                 </span>
               ) : null}
               {inlineNote ? (
-                <span className="shrink-0 text-muted-foreground/70">{firstNote}</span>
+                <span className="shrink-0 text-secondary-label">{firstNote}</span>
               ) : null}
             </div>
             {lines.length > 0 ? (
               <div className={cn("mt-0.5", fileToolResultGridClassName)}>
                 {lines.map((result) => (
                   <div key={`${result.line}:${result.column ?? ""}`} className="contents">
-                    <span
-                      className={cn(fileToolResultLineNumberClassName, "text-muted-foreground/45")}
-                    >
+                    <span className={cn(fileToolResultLineNumberClassName, "text-secondary-label")}>
                       {result.line}
                     </span>
                     <span className="line-clamp-3 break-words whitespace-pre-wrap text-muted-foreground">

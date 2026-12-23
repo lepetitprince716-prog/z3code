@@ -4,6 +4,11 @@ import {
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 
+/** A run that stopped before its work was done: by the user, or because the server went away. */
+export function runWasCutShort(run: Pick<OrchestrationV2Run, "status" | "startedAt">): boolean {
+  return run.status === "interrupted" || (run.status === "cancelled" && run.startedAt !== null);
+}
+
 export function unsentManualContinuationSource(
   run: Pick<OrchestrationV2Run, "manualContinuationOfRunId"> | undefined,
   projection: Pick<OrchestrationV2ThreadProjection, "runs" | "attempts" | "providerTurns">,

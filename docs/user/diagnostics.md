@@ -4,20 +4,27 @@ Open **Settings → Maintenance** on the workstation you want to inspect. [Sessi
 
 ## Background activity and power
 
-Configure under **Settings → Maintenance** (per environment):
+Configure under **Settings → Maintenance** (per workstation):
 
-- **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Advanced** to change when background checks pause, such as when the host is locked or a client reports low power.
+- **Policy**: Choose **Balanced**, **Performance**, or **Battery saver**. Select **Custom** to change when background checks pause, such as when the host is locked or a client reports low power.
 - **Keep awake while agents work**: Prevents the host OS from sleeping while an agent turn is running.
 - **Continue threads after restarts**: Resume supported active threads when the server starts again.
 
 ## Diagnostics view
 
-Open **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
+Open **Settings → Maintenance → Diagnostics** and choose a workstation.
 
-- Live server logs and recent failures
-- Trace spans and CPU/memory resource history
-- Resource readings from the optional native monitor, when installed
-- OpenTelemetry export to endpoints you choose. See [diagnostic export](../operations/04_observability.md).
+The first line says whether everything works. When something needs you, such as a full disk or an agent that cannot start, each problem is listed with what to do. When the server's log cannot be read, the line says so, because failures may then be missing. **Copy report** puts the readings on this page on the clipboard, without conversation titles or addresses, for a bug report. While the workstation is not connected, the page says why and offers **Reconnect**.
+
+Below it:
+
+- **CPU, memory and processes** of the workstation
+- **Running processes**, each with its conversation. **Stop** ends a process. Stopping the agent itself ends its current work and keeps the conversation; your next message starts the agent again.
+- **Recent failures**, grouped by cause. Open one to read the full error. **Open logs folder** opens the server's logs in your editor.
+
+**Technical details** holds everything else and loads only when you open it: [OpenTelemetry export](./telemetry-export.md), the resource monitor, and the trace log with its slowest and most common spans.
+
+The resource monitor is optional. Without it you still see all of the above. With it you also see CPU use for each process, terminal processes, and up to an hour of history.
 
 ## Inspect local trace files (`z3code trace`)
 

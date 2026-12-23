@@ -37,9 +37,9 @@ export interface EnvironmentUsageStatus {
   readonly summary: UsageSummary | null;
 }
 
-const usageByWindowAtom = Atom.family((windowKey: string | null) =>
+const usageByWindowAtom = Atom.family((windowKey: string) =>
   Atom.make((get): readonly EnvironmentUsageStatus[] => {
-    const input = windowKey === null ? null : (JSON.parse(windowKey) as UsageSummaryInput);
+    const input = JSON.parse(windowKey) as UsageSummaryInput;
     const presentations = get(environmentPresentations.presentationsAtom);
 
     const statuses: EnvironmentUsageStatus[] = [];
@@ -54,7 +54,7 @@ const usageByWindowAtom = Atom.family((windowKey: string | null) =>
         },
         m,
       );
-      if (!access.canReadDiagnostics || input === null) {
+      if (!access.canReadDiagnostics) {
         statuses.push({
           environmentId,
           label: presentation.entry.target.label,
@@ -92,7 +92,7 @@ const usageByWindowAtom = Atom.family((windowKey: string | null) =>
               }),
         isConnected,
         error:
-          result._tag === "Failure" ? m(msg("This environment could not report usage.")) : null,
+          result._tag === "Failure" ? m(msg("This workstation could not report usage.")) : null,
         summary,
       });
     }
@@ -199,7 +199,6 @@ export function useUsage(
   input: UsageSummaryInput,
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
   hiddenProviders: ReadonlySet<UsageProviderKind> = NO_HIDDEN_PROVIDERS,
-  { readTranscripts = true } = {},
 ): UsageView {
   const windowKey = JSON.stringify({
     sinceDay: input.sinceDay,
@@ -209,7 +208,7 @@ export function useUsage(
     sinceTime: input.sinceTime,
     untilTime: input.untilTime,
   });
-  const atom = usageByWindowAtom(readTranscripts ? windowKey : null);
+  const atom = usageByWindowAtom(windowKey);
   const environments = useAtomValue(atom);
   // Identity-based render sync needs a derivation retained by inputs across renders.
   const [derived, setDerived] = useState(() =>
@@ -232,7 +231,7 @@ export function useUsage(
   const stillReporting = selectedEnvironments.filter(
     (environment) => environment.summary === null && environment.error === null,
   ).length;
-  const isPending = readTranscripts && answeredCount === 0 && stillReporting > 0;
+  const isPending = answeredCount === 0 && stillReporting > 0;
 
   const [lastAnswered, setLastAnswered] = useState<
     | (NonNullable<UsageView["shown"]> & {
@@ -263,7 +262,8 @@ export function useUsage(
       ? lastAnswered
       : null;
   const fresh = { window: input, merged, environments: selectedEnvironments };
-  const shown = isPending ? kept : fresh;
+  const isAway = selectedEnvironments.every((environment) => !environment.isConnected);
+  const shown = isPending || (isAway && answeredCount === 0) ? kept : fresh;
 
   return {
     merged,

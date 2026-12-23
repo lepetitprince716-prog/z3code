@@ -167,7 +167,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not switch machine")),
+            title: m(msg("Couldn't switch workstation")),
             description: m(msg("This project is no longer available.")),
           }),
         );
@@ -213,7 +213,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     const switchMachine = async () => {
       const project =
         knownProject ??
-        (await openScratchProject(target.environmentId, m(msg("Could not switch machine"))));
+        (await openScratchProject(target.environmentId, m(msg("Couldn't switch workstation"))));
       if (project) await retarget(project);
     };
     setBusyEnvironmentChange(request);

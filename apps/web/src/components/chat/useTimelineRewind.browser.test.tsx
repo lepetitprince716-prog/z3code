@@ -10,6 +10,7 @@ import { useTimelineRewind } from "./useTimelineRewind";
 
 const mocks = vi.hoisted(() => ({
   waitForThreadShell: vi.fn<(threadRef: ScopedThreadRef) => Promise<boolean>>(),
+  command: vi.fn(async (_input: { input: { title?: string } }) => ({ _tag: "Success" })),
 }));
 
 vi.mock(import("../../state/entities"), async (original) => ({
@@ -18,7 +19,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
 }));
 
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: () => async () => ({ _tag: "Success" }),
+  useAtomCommand: () => mocks.command,
 }));
 
 const environmentId = EnvironmentId.make("fork-environment");
@@ -26,7 +27,13 @@ const sourceThreadId = ThreadId.make("source");
 const otherThreadId = ThreadId.make("other");
 const sourcePath = `/${environmentId}/${sourceThreadId}`;
 
-function ForkButton({ onFinished }: { onFinished: () => void }) {
+function ForkButton({
+  title = "Source chat",
+  onFinished,
+}: {
+  title?: string;
+  onFinished: () => void;
+}) {
   // Like ChatView, the rendered thread follows the committed match, not a pending navigation.
   const pathname = useRouterState({
     select: (state) => (state.resolvedLocation ?? state.location).pathname,
@@ -42,7 +49,7 @@ function ForkButton({ onFinished }: { onFinished: () => void }) {
     routeThreadRef,
     routeThreadKey,
     currentRouteThreadKeyRef,
-    activeThread: makeThreadFixture({ ...routeThreadRef, title: "Source chat" }),
+    activeThread: makeThreadFixture({ ...routeThreadRef, title }),
     serverProjection: null,
     timelineMessages: [],
     phase: "ready",
@@ -81,4 +88,20 @@ it("opens the response fork when the user stays in its source chat", async () =>
   expect(screen.router!.state.location.pathname).toBe(
     `/${forkRef.environmentId}/${forkRef.threadId}`,
   );
+});
+
+it.each([
+  { locale: "en", title: "Stream the order export", fork: "Stream the order export (fork)" },
+  { locale: "zh", title: "订单导出改成流式", fork: "订单导出改成流式（分叉）" },
+  { locale: "zh", title: "订单导出改成流式（分叉）", fork: "订单导出改成流式（分叉）" },
+])("names the fork of $title in the interface's language", async ({ locale, title, fork }) => {
+  const finished = Promise.withResolvers<void>();
+  mocks.waitForThreadShell.mockResolvedValue(true);
+  await using screen = await render(<ForkButton title={title} onFinished={finished.resolve} />, {
+    router: sourcePath,
+    locale,
+  });
+  await screen.getByRole("button").click();
+  await finished.promise;
+  expect(mocks.command.mock.lastCall![0].input.title).toBe(fork);
 });

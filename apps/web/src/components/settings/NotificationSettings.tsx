@@ -8,10 +8,12 @@ import {
   NOTIFICATION_MODE_LABELS,
   unlockNotificationAudio,
 } from "../../threadNotifications";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { SettingsSelect } from "./SettingsSelect";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+
+const NOTIFICATION_MODES = ["off", "notifications", "sound", "notifications-and-sound"] as const;
 
 export function NotificationSettings() {
   const searchableSetting = useSearchableSetting();
@@ -27,20 +29,18 @@ export function NotificationSettings() {
       {...searchableSetting("thread-notifications")}
       description={
         permissionMessage ??
-        gt`System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while z3code is open.`
+        gt`From your system, when a thread finishes, fails or needs you. Only on this device, while z3code is open.`
       }
       control={
-        <Select
+        <SettingsSelect
+          label={gt`Thread notifications`}
           value={mode}
           disabled={requesting}
-          onValueChange={async (value) => {
-            if (
-              value !== "off" &&
-              value !== "notifications" &&
-              value !== "sound" &&
-              value !== "notifications-and-sound"
-            )
-              return;
+          options={NOTIFICATION_MODES.map((value) => ({
+            value,
+            label: m(NOTIFICATION_MODE_LABELS[value]),
+          }))}
+          onChange={async (value) => {
             setPermissionMessage(null);
             if (hasNotificationSound(value)) unlockNotificationAudio();
             if (hasDesktopNotifications(value)) {
@@ -68,18 +68,7 @@ export function NotificationSettings() {
             }
             updateSettings({ notificationMode: value });
           }}
-        >
-          <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Thread notifications`}>
-            <SelectValue>{m(NOTIFICATION_MODE_LABELS[mode])}</SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {Object.entries(NOTIFICATION_MODE_LABELS).map(([value, label]) => (
-              <SelectItem key={value} hideIndicator value={value}>
-                {m(label)}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        />
       }
     />
   );

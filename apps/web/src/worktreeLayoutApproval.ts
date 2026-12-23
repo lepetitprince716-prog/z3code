@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
@@ -104,7 +105,7 @@ export async function ensureWorktreeLayoutApproved(input: {
       status: "blocked",
       message: m(
         msg(
-          "This project sets up worktrees with its own command, which nobody has approved as it is written now. This connection cannot approve it: approve it from a client that can use the terminal.",
+          "This project sets up worktrees with its own command, and nobody has approved its current text. This connection can't approve it. Use a client that can use the terminal.",
         ),
       ),
     };
@@ -128,10 +129,7 @@ export async function ensureWorktreeLayoutApproved(input: {
     const error = squashAtomCommandFailure(approved);
     return {
       status: "blocked",
-      message:
-        error instanceof Error
-          ? error.message
-          : m(msg("Could not approve the worktree layout command.")),
+      message: thrownErrorMessage(error, m) ?? m(msg("Couldn't approve the worktree command.")),
     };
   }
   return { status: "proceed" };

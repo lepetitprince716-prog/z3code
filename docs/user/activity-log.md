@@ -18,7 +18,11 @@ Configure **Settings → Chat → Tool calls in chat** to reduce noise in the co
 | **Hide all**           | Hides every tool call and shows **Thinking** while the agent works.                                                                                       |
 | **Zen**                | Also hides intermediate agent messages, showing only your prompt and the agent's final reply once the turn ends (plus any reply finished before a steer). |
 
-Approvals, questions, and errors are always shown. Opening Find temporarily reveals hidden intermediate messages.
+Approvals, questions, and errors are always shown. Searching with Find temporarily reveals hidden intermediate messages. Find skips the steps this setting hides.
+
+## Print a conversation
+
+Use your browser's print command. It prints the turns the page has loaded, in the light palette, without the sidebar and panels. A long thread loads its earlier turns only when you scroll to them, so the printout says which turns it leaves out. Choose **Print all turns** in the notice that follows to load the rest and print again.
 
 ## Screen reader announcements
 
@@ -32,6 +36,6 @@ Agent reasoning text is never read. Announcements follow actual agent activity r
 
 ### Screen reader window title
 
-Turn on **Settings → Chat → Screen reader window title** to prefix the window title with the open thread's status (**Working**, **Needs approval**, or **Needs your input**), thread title, and project name. The status prefix clears when the turn ends.
+Turn on **Settings → Chat → Screen reader window title** to prefix the window title with the open thread's status (**Working**, **Needs approval**, or **Needs an answer**), thread title, and project name. The status prefix clears when the turn ends.
 
 > Note: This title is visible in your taskbar, window switcher, and shared screens, and time trackers that group by window title will count each status separately.

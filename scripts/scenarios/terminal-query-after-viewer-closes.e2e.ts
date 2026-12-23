@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { runPromise, test, WEB } from "./t3.ts";
+import { waitForShell } from "./terminal-shell.ts";
 
 const PROBE = String.raw`import { existsSync, writeFileSync } from "node:fs";
 const file = (name) => new URL(name, import.meta.url);
@@ -70,7 +71,7 @@ test(
     });
 
     await t3.open(thread);
-    const toggle = screen.getByRole("button", "Toggle terminal drawer");
+    const toggle = screen.getByRole("button", "Toggle terminal");
     const first = screen.getByLabel("Terminal input");
     await browser.evaluate(() => {
       const frame = document.createElement("iframe");
@@ -83,7 +84,7 @@ test(
     });
     const second = browser.frameLocator("#second-viewer");
     const secondInput = second.getByLabel("Terminal input");
-    const secondToggle = second.getByRole("button", "Toggle terminal drawer");
+    const secondToggle = second.getByRole("button", "Toggle terminal");
     await secondToggle.waitFor();
     const showSecond = (show: boolean) =>
       browser.evaluate((visible) => {
@@ -94,17 +95,7 @@ test(
       }, show);
     await showSecond(false);
     await toggle.tap();
-    await expect
-      .poll(
-        async () => {
-          await first.focus();
-          await browser.keyboard.type(`echo ready > '${project}/shell-ready'`);
-          await browser.keyboard.press("Enter");
-          return read("shell-ready");
-        },
-        { timeout: 20_000 },
-      )
-      .toBe("ready\n");
+    await waitForShell(browser, first, project, 20_000);
     await browser.keyboard.type(`'${process.execPath}' '${project}/cursor-probe.mjs'`);
     await browser.keyboard.press("Enter");
     await expect.poll(() => read("first-ready")).toBe("ready");

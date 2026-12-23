@@ -86,7 +86,7 @@ function ResponseCard({
     // One copy boundary for the card and its comment, so a copied card carries the comment once.
     <span
       data-markdown-copy={copyMarkdown}
-      className={cn("block", !leading && "mt-[0.65rem]", !trailing && "mb-[0.65rem]")}
+      className={cn("block", !leading && "mt-[0.75rem]", !trailing && "mb-[0.75rem]")}
     >
       <Link
         {...linkProps}
@@ -96,10 +96,10 @@ function ResponseCard({
         data-thread-find-ignore
         aria-label={label}
         // The message's markdown styles colour and underline links; a card is neither.
-        className="block min-w-0 rounded-lg bg-black/10 px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50"
+        className="block min-w-0 rounded-lg bg-background px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
       >
         {title ? (
-          <span className="block truncate text-xs font-medium text-foreground/80" dir="auto">
+          <span className="block truncate text-xs font-medium text-foreground" dir="auto">
             {title}
           </span>
         ) : null}
@@ -263,7 +263,7 @@ export function AssistantCitationChip({
     <Link
       {...sourceLinkProps}
       className="inline-flex min-w-0 items-center gap-[0.2em] self-baseline text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current rounded-sm"
-      aria-label={gt`View cited assistant text: ${{ label }}`}
+      aria-label={gt`View quoted response: ${{ label }}`}
     >
       <QuoteIcon aria-hidden="true" />
       <ContextChipLabel className="max-w-[16em]" dir={textDirection(label)}>
@@ -273,7 +273,6 @@ export function AssistantCitationChip({
   );
   return (
     <ContextChip
-      kind="citation"
       contentEditable={false}
       data-assistant-citation-chip="true"
       data-markdown-copy={serializeAssistantCitation(citation)}

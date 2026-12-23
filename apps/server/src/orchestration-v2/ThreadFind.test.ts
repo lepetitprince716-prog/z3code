@@ -1,15 +1,22 @@
 import { assert, it, describe } from "@effect/vitest";
 import {
+  CheckpointId,
+  CheckpointRef,
+  CheckpointScopeId,
   EventId,
   MessageId,
+  NodeId,
   PlanId,
   RunId,
   TurnItemId,
+  type OrchestrationV2SearchThreadInput,
   type OrchestrationV2TurnItem,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadHistoryPage,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
+  RuntimeRequestId,
   ThreadId,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
@@ -340,6 +347,185 @@ describe("V2 thread find", () => {
         (yield* projection.searchThread({ threadId, query: "check", index: 99 })).activeIndex,
         3,
       );
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("covers the steps a client shows and the files listed under each answer", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      const step = <T extends object>(id: string, ordinal: number, fields: T) => {
+        const {
+          messageId: _messageId,
+          text: _text,
+          streaming: _streaming,
+          ...base
+        } = {
+          ...item(id, ordinal, ""),
+          messageId: null,
+          text: null,
+          streaming: null,
+        };
+        return { ...base, ...fields } as OrchestrationV2TurnItem;
+      };
+      const command = (id: string, ordinal: number, input: string, fields: object = {}) =>
+        step(id, ordinal, {
+          type: "command_execution",
+          input,
+          output: "needle",
+          exitCode: 0,
+          ...fields,
+        });
+      const read = (id: string, ordinal: number, toolName: string) =>
+        step(id, ordinal, {
+          type: "dynamic_tool",
+          toolName,
+          input: { file_path: `/work/${projectId}/src/needle.ts`, pattern: "needle" },
+          output: "needle",
+        });
+      const refusedStep = NodeId.make("node:refused-step");
+      yield* putItems([
+        item("ask", 1, "needle", "user_message"),
+        command("setup", 2, "Preparing workspace"),
+        command("shell", 3, "bash -lc 'cat needle.txt needle.md'"),
+        command("failed", 4, "test -f needle", { exitCode: 1 }),
+        command("refused", 5, "rm needle", { nodeId: refusedStep, status: "cancelled" }),
+        command("left-running", 6, "tail -f needle", { status: "running" }),
+        read("read", 7, "Read"),
+        read("search", 8, "Grep"),
+        step("edit", 9, {
+          type: "file_change",
+          fileName: "needle.ts",
+          changes: [
+            { path: `/work/${projectId}/src/needle.ts`, operation: "update" },
+            { path: `/work/${projectId}/src/needle.css`, operation: "update" },
+          ],
+        }),
+        item("answer", 10, "Done."),
+      ]);
+      const requestNode = NodeId.make("node:request");
+      const scopeId = CheckpointScopeId.make("scope:find");
+      yield* commit([
+        {
+          id: EventId.make("node:request"),
+          type: "node.updated",
+          threadId,
+          runId,
+          nodeId: requestNode,
+          driver: ProviderDriverKind.make("codex"),
+          occurredAt: at(1),
+          payload: {
+            id: requestNode,
+            threadId,
+            runId,
+            rootNodeId: NodeId.make("node:root"),
+            parentNodeId: refusedStep,
+            kind: "approval_request",
+            status: "completed",
+            countsForRun: false,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            runtimeRequestId: null,
+            checkpointScopeId: null,
+            startedAt: at(1),
+            completedAt: at(1),
+          },
+        },
+        {
+          id: EventId.make("request:refused"),
+          type: "runtime-request.updated",
+          threadId,
+          nodeId: requestNode,
+          occurredAt: at(1),
+          payload: {
+            id: RuntimeRequestId.make("request:refused"),
+            nodeId: requestNode,
+            providerTurnId: null,
+            nativeRequestRef: null,
+            kind: "command",
+            status: "resolved",
+            decision: "decline",
+            responseCapability: { type: "message" },
+            createdAt: at(1),
+            resolvedAt: at(1),
+          },
+        },
+        {
+          id: EventId.make("scope:find"),
+          type: "checkpoint-scope.created",
+          threadId,
+          occurredAt: at(1),
+          payload: {
+            id: scopeId,
+            threadId,
+            runId: null,
+            nodeId: NodeId.make("node:root"),
+            parentScopeId: null,
+            providerThreadId: null,
+            kind: "root_run",
+            cwd: `/work/${projectId}`,
+            ordinalWithinParent: 0,
+            advancesAppRunCount: true,
+            createdAt: at(1),
+          },
+        },
+        {
+          id: EventId.make("checkpoint:find"),
+          type: "checkpoint.captured",
+          threadId,
+          occurredAt: at(2),
+          payload: {
+            id: CheckpointId.make("checkpoint:find"),
+            threadId,
+            scopeId,
+            runId,
+            nodeId: NodeId.make("node:root"),
+            parentCheckpointId: null,
+            ordinalWithinScope: 1,
+            appRunOrdinal: 1,
+            ref: CheckpointRef.make("refs/checkpoint"),
+            status: "ready",
+            files: [
+              { path: "src/needle.ts", kind: "modified", additions: 1, deletions: 0 },
+              { path: "needle/notes.md", kind: "added", additions: 1, deletions: 0 },
+            ],
+            capturedAt: at(2),
+          },
+        },
+      ]);
+      const entries = (
+        toolCallVisibility: OrchestrationV2SearchThreadInput["toolCallVisibility"],
+        query = "needle",
+      ) =>
+        projection
+          .searchThread({
+            threadId,
+            query,
+            ...(toolCallVisibility === undefined ? {} : { toolCallVisibility }),
+          })
+          .pipe(
+            Effect.map((result) => {
+              const counted = result.navigation?.map((entry) => `${entry.entryId} ${entry.count}`);
+              const total = result.navigation?.reduce((sum, entry) => sum + entry.count, 0);
+              assert.equal(result.totalMatches, total);
+              return counted;
+            }),
+          );
+      assert.deepEqual(yield* entries("showAll"), [
+        "ask 1",
+        "shell 2",
+        "failed 1",
+        "read 1",
+        "edit 1",
+        "answer 2",
+      ]);
+      assert.deepEqual(yield* entries("hideSuccessful"), ["ask 1", "failed 1", "answer 2"]);
+      assert.deepEqual(yield* entries("hideAll"), ["ask 1", "answer 2"]);
+      // A client that does not ask for steps marks none, so none are counted for it.
+      assert.deepEqual(yield* entries(undefined), ["ask 1"]);
+      assert.deepEqual(yield* entries("showAll", "bash"), []);
+      assert.deepEqual(yield* entries("showAll", "needle.ts src"), ["answer 1"]);
+      assert.deepEqual(yield* entries("showAll", "src/needle.ts"), ["read 1", "edit 1"]);
     }).pipe(Effect.provide(layerTest)),
   );
 

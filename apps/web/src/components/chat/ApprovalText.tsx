@@ -16,10 +16,13 @@ export function ApprovalText({
   text,
   label,
   className,
+  onClipped,
 }: {
   text: string;
   label?: string;
   className?: string;
+  /** For a caller with its own way to read on: takes the place of the note that says to scroll. */
+  onClipped?: (clipped: boolean) => void;
 }) {
   const gt = useGT();
   const [clipped, setClipped] = useState(false);
@@ -33,11 +36,11 @@ export function ApprovalText({
         label={label}
         className={className}
         detail={cut ? "cut" : "complete"}
-        onClipped={setClipped}
+        onClipped={onClipped ?? setClipped}
       />
       {cut ? (
         <>
-          <span className="block font-sans text-xs text-warning-foreground">
+          <span className="block pt-1 font-sans text-xs text-warning-foreground">
             {gt`${plural(
               { count: hiddenLength },
               {
@@ -54,13 +57,13 @@ export function ApprovalText({
             onClipped={setEndClipped}
           />
           {clipped || endClipped ? (
-            <span className="block font-sans text-xs text-warning-foreground">
+            <span className="block pt-1 font-sans text-xs text-warning-foreground">
               <T>Scroll each part to read all of it.</T>
             </span>
           ) : null}
         </>
       ) : clipped ? (
-        <span className="block font-sans text-xs text-warning-foreground">
+        <span className="block pt-1 font-sans text-xs text-warning-foreground">
           <T>Scroll to read all of it.</T>
         </span>
       ) : null}
@@ -96,7 +99,7 @@ function ApprovalTextBox({
       ref={watch}
       aria-label={label}
       className={cn(
-        "block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        "block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] rounded-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         className,
       )}
       data-approval-detail={detail}

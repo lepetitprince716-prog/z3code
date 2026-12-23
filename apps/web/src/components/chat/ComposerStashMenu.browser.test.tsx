@@ -2,9 +2,12 @@ import { useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { emulatePhone } from "../../../test/phone";
 import { act, render } from "../../../test/render";
 import { Dialog, DialogPopup } from "../ui/dialog";
+import { heldComposerSendBannerItem } from "./ComposerHeldSendBanner";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import { DraftId } from "../../composerDraftStore";
 
 function Composer({
   dialog = false,
@@ -133,4 +136,33 @@ it("ignores Shift and Alt on Mod+Backspace while still deleting on plain Mod+Bac
 
   await press("{Meta>}{Backspace}{/Meta}");
   await expect.element(stash()).not.toBeInTheDocument();
+});
+
+it("names no key on touch, neither in an empty stash nor while a message waits to be sent", async () => {
+  const hints = async () => {
+    const held = heldComposerSendBannerItem({
+      draftTarget: DraftId.make("held"),
+      onCancel: () => {},
+    });
+    await using screen = await render(
+      <>
+        <ComposerStashMenu
+          composerFormRef={{ current: null }}
+          entries={[]}
+          stashShortcutLabel="Ctrl+S"
+          onRestore={() => {}}
+          onDelete={() => {}}
+          onClose={() => {}}
+        />
+        {held.description}
+        {held.actions}
+      </>,
+    );
+    await expect.element(screen.getByText(/^Nothing stashed yet/)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    return screen.container.innerText.match(/Ctrl\+S|Esc/g);
+  };
+  expect(await hints()).toEqual(["Ctrl+S", "Esc"]);
+  using _phone = emulatePhone();
+  expect(await hints()).toBeNull();
 });

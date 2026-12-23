@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,15 +16,16 @@ import { resolveEnvModeLabel } from "../BranchToolbar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
 import { useSearchableSetting } from "./settingsSearch";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { SettingsSelect } from "./SettingsSelect";
+import { useSettingReset } from "./useSettingReset";
+import { useOnlyWorkstation, useSettingsScope } from "./SettingsScopeContext";
 import {
-  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SETTINGS_PICKER_TRIGGER,
   SettingResetButton,
   SettingsRow,
   SettingsSection,
@@ -40,6 +41,7 @@ import {
 export function ProjectDefaultsSettings({ category }: { category: ProjectSettingsCategory }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const onlyWorkstation = useOnlyWorkstation();
   const m = useMessages();
   const { scope, target, targets, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
@@ -94,7 +96,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     fallbackSelection?.model,
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
-  const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
+  const reset = useSettingReset();
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedThin = useScopedSettingsMixed(["thinMode"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
@@ -130,17 +132,15 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       id="default-model"
       title={gt`Model`}
       description={
-        isProjectScope
-          ? gt`Model for new threads in this project.`
-          : !unavailable && modelSource !== "project" && automaticModel
-            ? gt`Default model for new threads, selected automatically. Projects can override it.`
-            : gt`Default model for new threads. Projects can override it.`
+        modelSource !== "project" && automaticModel ? gt`Selected automatically.` : undefined
       }
       status={
         mixedModel
-          ? automaticModel
-            ? gt`Automatic defaults differ. Select one environment or choose a shared model to edit effort.`
-            : gt`Defaults differ. Select one environment or choose a shared model to edit effort.`
+          ? onlyWorkstation
+            ? gt`Defaults differ. Choose a shared model to edit effort.`
+            : automaticModel
+              ? gt`Automatic defaults differ. Select one workstation or choose a shared model to edit effort.`
+              : gt`Defaults differ. Select one workstation or choose a shared model to edit effort.`
           : (presentation.providerNote ?? effortDisabledReason)
       }
       resetAction={
@@ -161,7 +161,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={modelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              {...SETTINGS_PICKER_TRIGGER}
               {...(mixedModel
                 ? {
                     triggerLabel: automaticModel
@@ -188,7 +188,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 model={selection.model}
                 modelOptions={selection.options ?? []}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                {...SETTINGS_PICKER_TRIGGER}
                 onModelOptionsChange={(options) =>
                   setModel(createModelSelection(selection.instanceId, selection.model, options))
                 }
@@ -196,7 +196,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             ) : null}
           </div>
         ) : (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {mixedModel
               ? gt({ context: "values differ across targets" })`Mixed`
               : gt`No providers available`}
@@ -212,7 +212,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       mixed={mixedThin}
       id={searchableSetting("thin-mode").id}
       title={gt`Thin mode`}
-      description={gt`Start threads in the current checkout. Checkpoints, Git status and @ searches skip untracked files.`}
+      description={gt`For very large repositories: threads start in the current checkout, and checkpoints, Git status and @ searches skip untracked files.`}
       control={
         <Switch
           aria-label={gt`Thin mode`}
@@ -231,7 +231,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       title={gt`Workspace`}
       description={
         isProjectScope
-          ? gt`Where new threads in this project start.`
+          ? undefined
           : gt`Where new threads start. Projects and their z3code.json can override it.`
       }
       resetAction={
@@ -243,8 +243,9 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         ) : null
       }
       control={
-        <Select
-          disabled={settings.thinMode && !mixedThin}
+        <SettingsSelect
+          label={gt`Default workspace`}
+          disabled={unavailable || (settings.thinMode && !mixedThin)}
           value={
             mixedWorkspace || mixedThin
               ? null
@@ -252,27 +253,12 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 ? "local"
                 : (effective?.defaultThreadEnvMode ?? null)
           }
-          onValueChange={(value) => {
-            if (value === "local" || value === "worktree")
-              updateSettings({ defaultThreadEnvMode: value });
-          }}
-        >
-          <SelectTrigger size="sm" aria-label={gt`Default workspace`}>
-            <SelectValue>
-              {(value: string | null) =>
-                value === "local" || value === "worktree"
-                  ? resolveEnvModeLabel(value, m)
-                  : unavailable
-                    ? gt({ context: "setting value cannot be read" })`Unavailable`
-                    : gt({ context: "values differ across targets" })`Mixed`
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            <SelectItem value="local">{resolveEnvModeLabel("local", m)}</SelectItem>
-            <SelectItem value="worktree">{resolveEnvModeLabel("worktree", m)}</SelectItem>
-          </SelectPopup>
-        </Select>
+          options={(["local", "worktree"] as const).map((value) => ({
+            value,
+            label: resolveEnvModeLabel(value, m),
+          }))}
+          onChange={(defaultThreadEnvMode) => updateSettings({ defaultThreadEnvMode })}
+        />
       }
     />
   );
@@ -283,7 +269,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       settingKeys={["fallbackModelSelection"]}
       mixed={mixedFallback}
       {...searchableSetting("fallback-model")}
-      description={gt`Used for new threads when the default model's provider is out of usage.`}
+      description={gt`When the default model's provider is out of usage.`}
       resetAction={
         mixedFallback || settings.fallbackModelSelection !== null ? (
           <SettingResetButton
@@ -302,7 +288,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               lockedProvider={null}
               instanceEntries={entries}
               modelOptionsByInstance={fallbackModelOptions}
-              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              {...SETTINGS_PICKER_TRIGGER}
               triggerAriaLabel={gt`Fallback model`}
               {...(mixedFallback
                 ? { triggerLabel: gt({ context: "values differ across targets" })`Mixed` }
@@ -336,7 +322,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 model={fallbackSelection.model}
                 modelOptions={fallbackSelection.options ?? []}
                 allowPromptInjectedEffort={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                {...SETTINGS_PICKER_TRIGGER}
                 onModelOptionsChange={(options) =>
                   updateSettings({
                     fallbackModelSelection: createModelSelection(
@@ -350,7 +336,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             ) : null}
           </div>
         ) : (
-          <span className="text-sm text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             <T>No providers available</T>
           </span>
         )
@@ -376,60 +362,19 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             settingKeys={["defaultRuntimeMode"]}
             mixed={mixedPermissions}
             {...searchableSetting("default-permissions")}
-            description={
-              isProjectScope
-                ? gt`Permissions for new threads in this project.`
-                : gt`Default permissions for new threads. Projects can override them.`
-            }
-            resetAction={
-              settings.defaultRuntimeMode !== DEFAULT_SERVER_SETTINGS.defaultRuntimeMode ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset default permissions to default`}
-                  onClick={() =>
-                    updateSettings({
-                      defaultRuntimeMode: DEFAULT_SERVER_SETTINGS.defaultRuntimeMode,
-                    })
-                  }
-                />
-              ) : null
-            }
+            resetAction={reset("defaultRuntimeMode", gt`Reset default permissions to default`)}
             control={
-              <Select
+              <SettingsSelect
+                label={gt`Default permissions`}
                 value={mixedPermissions ? null : settings.defaultRuntimeMode}
-                onValueChange={(value) => {
-                  if (value) updateSettings({ defaultRuntimeMode: value });
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Default permissions`}>
-                  {!mixedPermissions && (
-                    <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  )}
-                  <SelectValue>
-                    {mixedPermissions
-                      ? gt({ context: "values differ across targets" })`Mixed`
-                      : m(runtimeModeConfig[settings.defaultRuntimeMode].label)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {runtimeModeOptions.map((mode) => {
-                    const option = runtimeModeConfig[mode];
-                    const Icon = option.icon;
-                    return (
-                      <SelectItem key={mode} value={mode} className="min-w-64">
-                        <div className="grid gap-0.5">
-                          <span className="inline-flex items-center gap-1.5 font-medium">
-                            <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                            {m(option.label)}
-                          </span>
-                          <span className="text-xs leading-4 text-muted-foreground">
-                            {m(option.description)}
-                          </span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectPopup>
-              </Select>
+                options={runtimeModeOptions.map((value) => ({
+                  value,
+                  icon: runtimeModeConfig[value].icon,
+                  label: m(runtimeModeConfig[value].label),
+                  description: m(runtimeModeConfig[value].description),
+                }))}
+                onChange={(defaultRuntimeMode) => updateSettings({ defaultRuntimeMode })}
+              />
             }
           />
           {workspaceRow}

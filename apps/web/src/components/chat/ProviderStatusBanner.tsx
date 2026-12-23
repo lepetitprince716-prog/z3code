@@ -1,4 +1,8 @@
 import {
+  providerCompatibilityText,
+  providerStatusText,
+} from "@t3tools/client-runtime/contract-labels";
+import {
   type EnvironmentId,
   type ProviderInstanceId,
   type ServerProvider,
@@ -13,8 +17,10 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { CodeMarks } from "../ui/code-marks";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useProviderUnavailableText } from "./ProviderUnavailableNotice";
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -97,21 +103,16 @@ export function hasProviderSetup(status: ServerProvider): boolean {
 }
 
 /** Components pass `useMessages()` so the message follows a language switch. */
-export function getProviderStatusMessage(
-  status: ServerProvider,
-  resolve: MessageResolver = m,
-): string {
-  if (
-    status.auth.status !== "unauthenticated" &&
-    status.compatibilityAdvisory?.status === "broken" &&
-    status.compatibilityAdvisory.message
-  ) {
-    return status.compatibilityAdvisory.message;
-  }
-  if (status.message) return status.message;
+function getProviderStatusMessage(status: ServerProvider, resolve: MessageResolver = m): string {
+  const incompatibility =
+    status.auth.status !== "unauthenticated" && status.compatibilityAdvisory?.status === "broken"
+      ? providerCompatibilityText(status.compatibilityAdvisory, resolve)
+      : null;
+  if (incompatibility !== null) return incompatibility;
+  if (status.message) return providerStatusText(status.message, resolve);
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (status.auth.status === "unauthenticated") {
-    return resolve(msg("Sign in via the CLI to authenticate again."));
+    return resolve(msg("Sign in again from a terminal."));
   }
   return status.status === "ready"
     ? resolve(msg("No models are available for this provider."))
@@ -133,6 +134,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const describeUnavailable = useProviderUnavailableText();
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
   // Welcome refuses Set up without this, so the banner offers it only with it.
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -158,16 +160,20 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   }
 
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
-  const isUnauthenticated = status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
-  const title = isUnauthenticated
-    ? gt`${{ provider: providerName }} is unauthenticated`
-    : incompatible
-      ? incompatible.status === "broken"
-        ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
-        : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
-      : gt`${{ provider: providerName }} provider status`;
-  const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
+  const title =
+    status.auth.status === "unauthenticated"
+      ? describeUnavailable(status)
+      : incompatible
+        ? incompatible.status === "broken"
+          ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
+          : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
+        : status.status === "error" || !status.installed
+          ? describeUnavailable(status)
+          : gt`${{ provider: providerName }} provider status`;
+  const message =
+    providerCompatibilityText(incompatible ?? undefined, messages) ??
+    getProviderStatusMessage(status, messages);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
 
@@ -176,7 +182,6 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
       <Alert
         variant={isWarning ? "warning" : "error"}
         role={incompatible && incompatible.status !== "broken" ? "status" : "alert"}
-        surface="glass"
         controlAlignment="first-line"
       >
         <InfoIcon />
@@ -185,10 +190,10 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
           <div className="flex flex-col gap-2">
             <SharedTooltipTrigger
               render={<div className="line-clamp-3" />}
-              label={message}
+              label={<CodeMarks text={message} />}
               className="whitespace-pre-wrap"
             >
-              {message}
+              <CodeMarks text={message} />
             </SharedTooltipTrigger>
             <div className="flex flex-wrap items-center justify-end gap-3">
               {onOpenProviderSetup && hasProviderSetup(status) ? (
@@ -204,7 +209,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                 variant="outline"
               >
                 <RefreshIcon />
-                {isRefreshing ? gt`Refreshing...` : gt`Refresh`}
+                {isRefreshing ? gt`Refreshing…` : gt`Refresh`}
               </Button>
             </div>
           </div>

@@ -10,6 +10,7 @@ import {
 import {
   wasBootstrapThreadDeleted,
   wasBootstrapThreadNotCreated,
+  thrownErrorMessage,
 } from "@t3tools/client-runtime/errors";
 import { Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-react";
@@ -38,7 +39,7 @@ import {
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import { createModelSelection } from "@t3tools/shared/model";
 import type { ProviderInstanceEntry } from "../../providerInstances";
-import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
+import { getComposerProviderState } from "./composerProviderState";
 import {
   formatOutgoingPrompt,
   getAntigravitySendBlockReason,
@@ -119,8 +120,8 @@ export async function startFanoutThread(input: {
     const failureToastId = toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg`Could not start ${{ model: input.model }}`),
-        description: error instanceof Error ? error.message : m(msg("Failed to send message.")),
+        title: m(msg`Couldn't start ${{ model: input.model }}`),
+        description: thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
         ...(retainedThreadId
           ? {
               timeout: 0,
@@ -135,6 +136,7 @@ export async function startFanoutThread(input: {
                             "The previous request may already be running. Check its thread first. Allow another send that could create a duplicate thread?",
                           ),
                         ),
+                        { confirmLabel: m(msg("Allow retry")) },
                       )
                       .then(
                         (confirmed) => {
@@ -202,7 +204,7 @@ export async function rewindToMessage(input: {
       throw new Error(m(msg("Wait for attachments to finish preparing before rewinding.")));
     }
     const connection = readPreparedConnection(environmentId);
-    if (!connection) throw new Error(m(msg("The environment is not connected.")));
+    if (!connection) throw new Error(m(msg("The workstation is not connected.")));
     const files = await prepareRevertedMessageAttachments({
       message,
       environmentId,
@@ -312,7 +314,7 @@ export async function rewindToMessage(input: {
     return { error: null, prompt: nextPrompt };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : m(msg("Failed to revert thread state.")),
+      error: thrownErrorMessage(error, m) ?? m(msg("Couldn't revert thread state.")),
     };
   }
 }
@@ -399,7 +401,6 @@ export function resolveMultipleModelTargets(input: {
       model: selection.model,
       models: provider.models,
       modelOptions: selection.options,
-      promptInjectionState: getComposerPromptInjectionState(messageText),
     });
     return {
       ...(provider.driverKind === "codex" &&

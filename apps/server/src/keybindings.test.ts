@@ -214,7 +214,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       Effect.gen(function* () {
         const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
         yield* writeKeybindingsConfig(keybindingsConfigPath, [
-          { key: "mod+shift+y", command: "terminal.toggle" },
+          { key: "mod+alt+y", command: "terminal.toggle" },
           { key: "mod+shift+r", command: "script.run-tests.run" },
           { key: "mod+shift+b", command: "script.custom-panel.run" },
           {
@@ -232,7 +232,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
 
         const persistedToggle = byCommand.get("terminal.toggle");
         assert.isNotNull(persistedToggle);
-        assert.equal(persistedToggle?.key, "mod+shift+y");
+        assert.equal(persistedToggle?.key, "mod+alt+y");
         assert.isFalse(
           persisted.some((entry) => entry.command === "terminal.toggle" && entry.key === "mod+j"),
         );
@@ -250,6 +250,34 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           ["threadPanel.toggle", "script.custom-panel.run", "script.custom-composer.run"],
         );
       }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("lets a new default win over the older defaults it shares a key with", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const older = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(
+        (rule) => rule.command !== "approval.accept",
+      );
+      const commandsOnModEnter = (rules: ReadonlyArray<KeybindingRule>) =>
+        rules.filter((rule) => rule.key === "mod+enter").map((rule) => rule.command);
+      const keybindings = yield* Keybindings.Keybindings;
+
+      yield* writeKeybindingsConfig(keybindingsConfigPath, older);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.deepEqual(
+        commandsOnModEnter(yield* readKeybindingsConfig(keybindingsConfigPath)),
+        commandsOnModEnter(SharedKeybindings.DEFAULT_KEYBINDINGS),
+      );
+
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        ...older,
+        { key: "mod+enter", command: "script.run-tests.run" },
+      ]);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const custom = commandsOnModEnter(yield* readKeybindingsConfig(keybindingsConfigPath));
+      assert.equal(custom[0], "approval.accept");
+      assert.equal(custom.at(-1), "script.run-tests.run");
+    }).pipe(Effect.provide(layerKeybindings())),
   );
 
   it.effect("keeps bindings for unknown commands on startup without reporting them", () =>

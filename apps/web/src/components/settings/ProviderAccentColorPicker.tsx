@@ -126,7 +126,7 @@ function ProviderCustomColorPicker(props: {
           <Button
             type="button"
             size="icon-sm"
-            variant="ghost-muted"
+            variant="outline"
             style={normalized ? { backgroundColor: normalized } : undefined}
             aria-label={
               normalized
@@ -152,7 +152,7 @@ function ProviderCustomColorPicker(props: {
           showAddButton={!normalized}
         />
         {normalized ? (
-          <div className="border-t border-border/60 p-1">
+          <div className="border-t border-border p-1">
             <PopoverClose
               render={
                 <Button

@@ -9,7 +9,7 @@ import {
 } from "@t3tools/shared/markdownLinks";
 import { parseFileUrlHref, splitFilePathPosition } from "@t3tools/shared/fileLinks";
 
-import { formatWorkspaceRelativePath } from "./filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
 import { isTerminalLinkActivation } from "./terminal-links";
 
 export interface MarkdownFileLinkMeta {

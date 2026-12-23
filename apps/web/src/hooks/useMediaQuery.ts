@@ -10,6 +10,13 @@ const BREAKPOINTS = {
   xl: 1280,
 } as const;
 
+/**
+ * Phones get the one-column layout, upright and on their side: wide enough there for two columns,
+ * but too low for them. Matches the `phone` variant in index.css.
+ */
+export const PHONE_LAYOUT_QUERY =
+  "(width < 768px), ((pointer: coarse) and (width < 960px) and (height < 480px))";
+
 type Breakpoint = keyof typeof BREAKPOINTS;
 
 type BreakpointQuery = Breakpoint | `max-${Breakpoint}` | `${Breakpoint}:max-${Breakpoint}`;
@@ -54,6 +61,11 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
+/** The current answer for code outside React. False where there is no page, as in a unit test. */
+export function matchesMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})) {
+  return typeof window !== "undefined" && window.matchMedia(parseQuery(query)).matches;
+}
+
 export type MediaQueryInput = {
   min?: Breakpoint | number;
   max?: Breakpoint | number;
@@ -70,10 +82,5 @@ export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string
     return () => mql.removeEventListener("change", callback);
   };
 
-  const getSnapshot = () => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia(mediaQuery).matches;
-  };
-
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, () => matchesMediaQuery(mediaQuery), getServerSnapshot);
 }

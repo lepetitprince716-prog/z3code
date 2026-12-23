@@ -88,7 +88,7 @@ export function resolveSettingsScope(
   if (search.machine && !environment) {
     return unavailable(
       "environment-missing",
-      resolve(msg("This environment is no longer available.")),
+      resolve(msg("This workstation is no longer available.")),
     );
   }
 
@@ -106,9 +106,9 @@ export function resolveSettingsScope(
         "checkout-missing",
         search.checkout
           ? resolve(
-              msg("This checkout is no longer available in the selected project and environment."),
+              msg("This checkout is no longer available in the selected project and workstation."),
             )
-          : resolve(msg("This project has no checkout on this environment.")),
+          : resolve(msg("This project has no checkout on this workstation.")),
       );
     }
     if (search.checkout) {
@@ -119,7 +119,7 @@ export function resolveSettingsScope(
       if (!checkoutEnvironment) {
         return unavailable(
           "environment-missing",
-          resolve(msg("This checkout's environment is no longer available.")),
+          resolve(msg("This checkout's workstation is no longer available.")),
         );
       }
       const sharesEnvironment = group.memberProjects.some(
@@ -157,7 +157,7 @@ export function resolveSettingsScope(
   }
   return {
     kind: "all",
-    label: resolve(msg("All environments")),
+    label: resolve(msg("All workstations")),
     members: [],
     environmentIds: environments.map((candidate) => candidate.environmentId),
   };

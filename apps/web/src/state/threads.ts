@@ -1,4 +1,8 @@
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  createWaitingItemsAtom,
+  createWaitingRowsAtom,
+} from "@t3tools/client-runtime/state/waiting-items";
 import { useAtomValue } from "@effect/atom-react";
 import {
   createEnvironmentThreadDetailAtoms,
@@ -49,6 +53,18 @@ export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });
+
+/** Every thread that waits on the user. Its length is the count shown everywhere. */
+export const waitingItemsAtom = createWaitingItemsAtom({
+  threadShellsAtom: environmentThreadShells.quietThreadShellsAtom,
+  delegatedUnderParentAtom: environmentThreadShells.delegatedUnderParentAtom,
+});
+export const openWaitingRows = () =>
+  createWaitingRowsAtom({
+    waitingItemsAtom,
+    pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
+    runtimeRequestsAtom: environmentThreadDetails.runtimeRequestsAtom,
+  });
 
 const EMPTY_THREAD_STATE_ATOM = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(
   Atom.withLabel("web-environment-thread:empty"),

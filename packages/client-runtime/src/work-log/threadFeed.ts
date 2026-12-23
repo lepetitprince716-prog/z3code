@@ -19,7 +19,7 @@ import {
   turnItemHasDetail,
   turnItemNeedsDetailFetch,
 } from "./itemDetail.ts";
-import { commandDisplayText, commandProgramName } from "./commandLabel.ts";
+import { commandDisplayText, commandProgramName } from "@t3tools/shared/commandLabel";
 import {
   commandlessCommandLabel,
   contextCompactionLabel,
@@ -74,13 +74,15 @@ import {
   formatReadToolLabel,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
-import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
+import { claudeResumeCompactionAgeMinutes } from "@t3tools/shared/claudeCompaction";
+import { formatDuration as formatIdleDuration } from "@t3tools/shared/usageLimitsCopy";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { truncate } from "@t3tools/shared/String";
 import { compactDynamicToolOutput, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { mFallback, msg, plural, part, type M, type Msg } from "gt-i18n";
-import { runStopReasonLabel } from "../contractLabels.ts";
+import { serverTextLabel } from "../contractLabels.ts";
+import { serverFailureText } from "../errors/translatable.ts";
 import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -378,7 +380,7 @@ export function threadFeedCompactionLabels(
 ) {
   const labelsByRunId = new Map<RunId, { title: string; compacting: string }>();
   const labelsByEntryId = new Map<string, { title: string; compacting: string }>();
-  const pendingResumeAgeByRunId = new Map<RunId, string>();
+  const pendingResumeAgeByRunId = new Map<RunId, number>();
   for (const entry of feed) {
     const reason = entry.type === "message" ? idleCompactionOf(entry.message) : undefined;
     if (entry.type === "message" && entry.message.runId !== null && reason !== undefined) {
@@ -394,7 +396,9 @@ export function threadFeedCompactionLabels(
           (age === undefined
             ? undefined
             : {
-                title: resolve(msg`Context compacted after ${{ age }} idle`),
+                title: resolve(
+                  msg`Context compacted after ${{ age: formatIdleDuration(age * 60_000, resolve) }} idle`,
+                ),
                 compacting: resolve(msg("Compacting…")),
               });
         if (labels) labelsByEntryId.set(entry.id, labels);
@@ -402,7 +406,7 @@ export function threadFeedCompactionLabels(
       }
       for (const activity of entry.activities) {
         const age = activity.workEntry.questionAnswer
-          ? claudeResumeCompactionAge(activity.workEntry.questionAnswer)
+          ? claudeResumeCompactionAgeMinutes(activity.workEntry.questionAnswer)
           : null;
         if (age !== null) pendingResumeAgeByRunId.set(entry.runId, age);
       }
@@ -414,7 +418,7 @@ export function threadFeedCompactionLabels(
 function isResumeCompactionAnswerGroup(entry: ThreadFeedActivityGroup): boolean {
   return entry.activities.every((activity) => {
     const answer = activity.workEntry.questionAnswer;
-    return answer !== undefined && claudeResumeCompactionAge(answer) !== null;
+    return answer !== undefined && claudeResumeCompactionAgeMinutes(answer) !== null;
   });
 }
 
@@ -620,7 +624,7 @@ function itemSummary(
   toolPresentation: T3McpToolPresentation | null,
   resolve: M,
 ): string {
-  if (item.type === "notification") return item.summary;
+  if (item.type === "notification") return serverTextLabel(item.summary, resolve);
   if (item.type === "system_notice") return systemNoticeText(item, resolve);
   if (item.type === "compaction") return contextCompactionLabel(item, resolve);
   const title =
@@ -629,7 +633,8 @@ function itemSummary(
       : undefined) ?? item.title?.trim();
   if (item.type === "subagent")
     return formatSubagentDisplayTitle(title || resolve(msg("Subagent")));
-  if (title) return toolPresentation?.displayName ?? capitalizePhrase(title);
+  if (title)
+    return toolPresentation?.displayName ?? capitalizePhrase(serverTextLabel(title, resolve));
   switch (item.type) {
     case "reasoning":
       return resolve(msg("Thinking"));
@@ -656,7 +661,7 @@ function itemSummary(
     case "approval_request":
       return resolve(msg("Approval requested"));
     case "user_input_request":
-      return resolve(msg("Input requested"));
+      return resolve(msg("Question asked"));
     case "checkpoint":
       return item.status === "failed"
         ? resolve(msg("Checkpoint timed out. For large projects, turn on Thin mode in Settings."))
@@ -664,7 +669,7 @@ function itemSummary(
     case "run_interrupt_request":
       return resolve(msg("Interrupt requested"));
     case "run_interrupt_result":
-      return resolve(msg("Run interrupted"));
+      return resolve(msg("Turn stopped"));
     case "error":
       return item.failure.class === "usage_limit"
         ? resolve(msg("Usage limit reached"))
@@ -710,7 +715,7 @@ function itemSummary(
     case "user_message":
       return resolve(msg("User message"));
     case "assistant_message":
-      return resolve(msg("Assistant message"));
+      return resolve(msg("Agent message"));
   }
 }
 
@@ -747,11 +752,11 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     }
     case "run_interrupt_request":
     case "run_interrupt_result":
-      return item.message ? runStopReasonLabel(item.message, resolve) : null;
+      return item.message ? serverTextLabel(item.message, resolve) : null;
     case "system_notice":
       return systemNoticeText(item, resolve) || null;
     case "error":
-      return item.failure.message;
+      return serverFailureText(item.failure.message, resolve);
     case "compaction":
     case "handoff":
       return item.summary ?? null;
@@ -792,7 +797,7 @@ function toWorkLogEntry(
   detail: string | null,
   resolve: M,
 ): WorkLogPresentationEntry {
-  const title = item.title?.trim() || null;
+  const title = serverTextLabel(item.title?.trim() ?? "", resolve) || null;
   const common = {
     ...extractToolActivityPresentation(item),
     id: item.id,

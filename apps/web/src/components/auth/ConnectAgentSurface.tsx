@@ -5,32 +5,31 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
 } from "@t3tools/contracts";
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isLoopbackHost } from "@t3tools/shared/loopbackHost";
+import { readPairingCode } from "@t3tools/shared/remote";
 import { EyeIcon, type LucideIcon } from "lucide-react";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { m } from "../../i18n/messages";
 
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
-import { cn } from "~/lib/utils";
 import {
   agentRedirectUrl,
   resolveApprovalDecision,
   resolveMcpAccess,
 } from "./ConnectAgentSurface.logic";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { RadioGroup } from "../ui/radio-group";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
-import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
+import { StandalonePage, StandalonePageActions, StandalonePageHeader } from "../ui/standalone-page";
 
 export const accessConfig: Record<
   AuthMcpClientAccess,
@@ -45,7 +44,7 @@ export const accessConfig: Record<
 };
 
 const ARM_DELAY_MS = 700;
-const UNSAFE_REDIRECT = msg("The environment returned an address this page will not open.");
+const UNSAFE_REDIRECT = msg("The workstation returned an address this page will not open.");
 
 function followRedirect(url: string): boolean {
   const safe = agentRedirectUrl(url);
@@ -62,24 +61,13 @@ type Loaded =
   | { readonly status: "invalid"; readonly message: string }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = msg("Could not reach this environment. Try again.");
+const UNREACHABLE = msg("Couldn't reach this workstation. Try again.");
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
-export type McpApprovalAnswer<A> =
+type McpApprovalAnswer<A> =
   | { readonly kind: "ok"; readonly value: A }
   | { readonly kind: "redirect"; readonly url: string }
   | { readonly kind: "error"; readonly message: string };
-
-/** Where the consent page reads the sign-in request and sends the decision. */
-export interface McpApprovalTransport {
-  readonly load: (
-    authorization: AuthMcpAuthorizationRequest,
-  ) => Promise<McpApprovalAnswer<AuthMcpApprovalDetails>>;
-  readonly decide: (
-    authorization: AuthMcpAuthorizationRequest,
-    decision: AuthMcpApprovalDecision,
-  ) => Promise<McpApprovalAnswer<unknown>>;
-}
 
 function runApproval<A>(
   call: (
@@ -97,22 +85,25 @@ function runApproval<A>(
       Effect.catch((error) =>
         Effect.succeed<McpApprovalAnswer<A>>({
           kind: "error",
-          message: isApprovalError(error) ? error.message : m(UNREACHABLE),
+          message:
+            (isApprovalError(error) ? errorDisplayMessage(error, m) : null) ?? m(UNREACHABLE),
         }),
       ),
     ),
   ).catch((): McpApprovalAnswer<A> => ({ kind: "error", message: m(UNREACHABLE) }));
 }
 
-/** This environment's own page, approving with a code or this browser's session. */
-const primaryTransport: McpApprovalTransport = {
-  load: (authorization) =>
-    runApproval((client) => client.mcpOAuth.approval({ headers: {}, payload: authorization })),
-  decide: (authorization, decision) =>
-    runApproval((client) =>
-      client.mcpOAuth.decision({ headers: {}, payload: { authorization, decision } }),
-    ),
-};
+const loadApproval = (authorization: AuthMcpAuthorizationRequest) =>
+  runApproval<AuthMcpApprovalDetails>((client) =>
+    client.mcpOAuth.approval({ headers: {}, payload: authorization }),
+  );
+const sendDecision = (
+  authorization: AuthMcpAuthorizationRequest,
+  decision: AuthMcpApprovalDecision,
+) =>
+  runApproval<unknown>((client) =>
+    client.mcpOAuth.decision({ headers: {}, payload: { authorization, decision } }),
+  );
 
 const decodeAuthorizationRequest = Schema.decodeSync(AuthMcpAuthorizationRequest);
 
@@ -121,47 +112,23 @@ function readAuthorizationRequest(): AuthMcpAuthorizationRequest {
   return decodeAuthorizationRequest(Object.fromEntries(new URL(window.location.href).searchParams));
 }
 
+/** The consent screen for one agent sign-in, approved with a code or this browser's session. */
 export function ConnectAgentSurface() {
   const [authorization] = useState(readAuthorizationRequest);
-  return <McpConsent authorization={authorization} transport={primaryTransport} acceptsCode />;
-}
-
-/**
- * The consent screen for one agent sign-in. `acceptsCode` shows the sign-in code field;
- * `requireLevelChoice` starts with no level picked; `footer` sits under the actions.
- */
-function McpConsent({
-  authorization,
-  transport,
-  acceptsCode = false,
-  requireLevelChoice = false,
-  environmentLabel,
-  footer,
-}: {
-  readonly authorization: AuthMcpAuthorizationRequest;
-  readonly transport: McpApprovalTransport;
-  readonly acceptsCode?: boolean;
-  readonly requireLevelChoice?: boolean;
-  readonly environmentLabel?: string | undefined;
-  readonly footer?: ReactNode;
-}) {
   const gt = useGT();
   const messages = useMessages();
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [requestedAccess, setAccess] = useState<AuthMcpClientAccess | null>(null);
   const [pairingCode, setPairingCode] = useState("");
   const [armed, setArmed] = useState(false);
-  const access =
-    requireLevelChoice && requestedAccess === null
-      ? null
-      : resolveMcpAccess(requestedAccess, pairingCode.trim().length > 0);
+  const access = resolveMcpAccess(requestedAccess, pairingCode.trim().length > 0);
   const [errorMessage, setErrorMessage] = useState("");
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the MCP OAuth approval and redirects the window or stores details, ignoring stale answers
   useEffect(() => {
     let cancelled = false;
-    void transport.load(authorization).then((answer) => {
+    void loadApproval(authorization).then((answer) => {
       if (cancelled) return;
       if (answer.kind === "redirect") {
         if (!followRedirect(answer.url)) {
@@ -178,7 +145,7 @@ function McpConsent({
     return () => {
       cancelled = true;
     };
-  }, [authorization, transport]);
+  }, [authorization]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps Approve off briefly after the page shows or regains focus, so a click aimed at another window cannot land on it
   useEffect(() => {
@@ -202,13 +169,11 @@ function McpConsent({
     const decision: AuthMcpApprovalDecision | null =
       choice === "deny"
         ? { _tag: "deny" }
-        : access === null
-          ? null
-          : resolveApprovalDecision({ code: pairingCode, access, details });
+        : resolveApprovalDecision({ code: pairingCode, access, details });
     if (decision === null) return;
     setPending(choice);
     setErrorMessage("");
-    const answer = await transport.decide(authorization, decision);
+    const answer = await sendDecision(authorization, decision);
     if (answer.kind === "redirect" && followRedirect(answer.url)) return;
     setPending(null);
     setErrorMessage(
@@ -223,11 +188,16 @@ function McpConsent({
   if (loaded.status === "loading") {
     return (
       <StandalonePage>
-        <ConnectAgentHeading
+        <StandalonePageHeader
           title={gt`Checking the sign-in request`}
-          description={gt`One moment while this environment verifies the agent's request.`}
+          description={gt`This takes a moment.`}
         />
-        <Spinner className="mt-6" size="lg" tone="muted" />
+        <StandalonePageActions>
+          <Button disabled>
+            <Spinner size="sm" />
+            <T>Checking…</T>
+          </Button>
+        </StandalonePageActions>
       </StandalonePage>
     );
   }
@@ -235,14 +205,13 @@ function McpConsent({
   if (loaded.status === "invalid") {
     return (
       <StandalonePage>
-        <ConnectAgentHeading
+        <StandalonePageHeader
           title={gt`This sign-in cannot continue`}
-          description={loaded.message}
+          description={gt`Close this page and start the sign-in again from your agent.`}
         />
-        <p className="mt-4 text-sm text-muted-foreground">
-          <T>Close this page and start the sign-in again from your agent.</T>
+        <p className="mt-3 text-xs [overflow-wrap:anywhere] text-secondary-label">
+          {loaded.message}
         </p>
-        {footer}
       </StandalonePage>
     );
   }
@@ -251,203 +220,119 @@ function McpConsent({
   const canApprove =
     armed &&
     pending === null &&
-    access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
   return (
     <StandalonePage>
-      <ConnectAgentHeading
+      <StandalonePageHeader
         title={gt`Connect ${{ app: details.clientName }}`}
         description={
-          environmentLabel ? (
-            <T>
-              This agent wants to use the threads in every project on{" "}
-              <span className="font-medium text-foreground">
-                <Var>{environmentLabel}</Var>
-              </span>{" "}
-              (<Var>{details.environmentHost}</Var>).
-            </T>
-          ) : (
-            <T>
-              This agent wants to use the threads in every project on{" "}
-              <span className="font-medium text-foreground">
-                <Var>{environmentLabel ?? details.environmentHost}</Var>
-              </span>
-              .
-            </T>
-          )
+          <T>
+            An app that calls itself <Var>{details.clientName}</Var> wants to use the conversations
+            in every project on{" "}
+            <span className="text-foreground">
+              <Var>{details.environmentHost}</Var>
+            </span>
+            . Approve only a sign-in you just started.
+          </T>
         }
       />
-      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">
-          <T context="the app requesting access">App</T>
-        </dt>
-        <dd className="min-w-0 break-words">
-          <T>
-            <Var>{details.clientName}</Var>{" "}
-            <span className="text-muted-foreground">· name set by the app</span>
-          </T>
-        </dd>
-        <dt className="text-muted-foreground">
-          <T>Access goes to</T>
-        </dt>
-        <dd className="min-w-0 break-words font-medium">
-          {redirectsToThisComputer(details.redirectHost) ? (
-            <T>
-              <Var>{details.redirectHost}</Var>
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                on the computer that opened this page
-              </span>
-            </T>
-          ) : (
-            <T>
-              <Var>{details.redirectHost}</Var>
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                · whoever runs it gets this access
-              </span>
-            </T>
-          )}
-        </dd>
-      </dl>
-      <p className="mt-2 text-xs text-muted-foreground">
-        <T>Only approve a sign-in you just started.</T>
-      </p>
-
       <form
-        className="mt-6 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (canApprove) void decide("approve", details);
         }}
       >
-        {acceptsCode ? (
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="connect-agent-pairing-code">
-              <T>Sign-in code</T>
-            </label>
-            <Input
-              id="connect-agent-pairing-code"
-              autoCapitalize="none"
-              autoComplete="one-time-code"
-              autoCorrect="off"
-              disabled={pending !== null}
-              nativeInput
-              onChange={(event) => setPairingCode(event.currentTarget.value)}
-              placeholder={gt`Paste a code`}
-              spellCheck={false}
-              value={pairingCode}
-            />
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Get one from Settings → Sharing & access, or <code>z3code pair</code> on this
-                machine.
-              </T>
-            </p>
-          </div>
-        ) : null}
+        <div className="mt-6 grid gap-1">
+          <p className="text-sm font-medium">
+            <T>Access goes to</T>
+          </p>
+          <p className="text-sm [overflow-wrap:anywhere] text-muted-foreground">
+            {redirectsToThisComputer(details.redirectHost)
+              ? gt`${{ host: details.redirectHost }}, on the computer that opened this page`
+              : gt`${{ host: details.redirectHost }}. Whoever runs it gets this access.`}
+          </p>
+        </div>
 
-        <div className="space-y-2">
-          <span id="connect-agent-access-label" className="text-sm font-medium">
+        <div className="mt-6 grid gap-2">
+          <label className="text-sm font-medium" htmlFor="connect-agent-pairing-code">
+            <T>Pairing code</T>
+          </label>
+          <Input
+            id="connect-agent-pairing-code"
+            autoCapitalize="none"
+            autoComplete="one-time-code"
+            autoCorrect="off"
+            disabled={pending !== null}
+            nativeInput
+            onChange={(event) => setPairingCode(readPairingCode(event.currentTarget.value))}
+            aria-describedby="connect-agent-pairing-hint"
+            spellCheck={false}
+            value={pairingCode}
+          />
+          <p id="connect-agent-pairing-hint" className="text-xs text-muted-foreground">
+            <T>
+              Get one from Settings → Sharing & access, or run{" "}
+              <code className="font-mono">z3code pair</code> on the workstation.
+            </T>
+          </p>
+        </div>
+
+        <div className="mt-6 grid gap-3">
+          <p id="connect-agent-access-label" className="text-sm font-medium">
             <T>What it may do</T>
-          </span>
+          </p>
           <RadioGroup
             aria-labelledby="connect-agent-access-label"
             value={access}
             onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
           >
             {AuthMcpClientAccess.literals.map((option) => (
-              <AccessOption key={option} access={option} selected={option === access} />
+              <AccessOption key={option} access={option} />
             ))}
           </RadioGroup>
-          <p className="text-xs text-muted-foreground">
-            <T>
-              Beyond read only, it can start, message and stop threads, and none of them can run
-              with more than the mode you pick.
-            </T>
-          </p>
         </div>
 
         {errorMessage ? (
-          <Alert variant="error">
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
+          <p role="alert" className="mt-6 text-sm text-error-foreground">
+            {errorMessage}
+          </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
+        <StandalonePageActions>
           <Button disabled={!canApprove} type="submit">
             {pending === "approve"
               ? gt`Approving…`
-              : access === null
-                ? gt`Choose what it may do`
-                : gt`Approve ${{ level: messages(accessConfig[access].label) }}`}
+              : gt`Approve ${{ level: messages(accessConfig[access].label) }}`}
           </Button>
           <Button
             disabled={pending !== null}
             onClick={() => void decide("deny", details)}
             type="button"
-            variant="outline"
+            variant="ghost"
           >
             {pending === "deny" ? gt`Denying…` : gt`Deny`}
           </Button>
-        </div>
+        </StandalonePageActions>
       </form>
-      {footer}
     </StandalonePage>
   );
 }
 
-function ConnectAgentHeading({
-  title,
-  description,
-}: {
-  readonly title: string;
-  readonly description: ReactNode;
-}) {
-  const gt = useGT();
-  return (
-    <StandalonePageHeader context={gt`Agent sign-in`} title={title} description={description} />
-  );
-}
-
-/** One access level in a radio group; `description` replaces the level's own, null hides it. */
-function AccessOption({
-  access,
-  selected,
-  description,
-}: {
-  readonly access: AuthMcpClientAccess;
-  readonly selected: boolean;
-  readonly description?: string | null;
-}) {
+function AccessOption({ access }: { readonly access: AuthMcpClientAccess }) {
   const messages = useMessages();
-  const { label, icon: Icon } = accessConfig[access];
-  const detail =
-    description === undefined ? messages(accessConfig[access].description) : description;
+  const id = useId();
+  const { label, description } = accessConfig[access];
   return (
-    <RadioPrimitive.Root
-      value={access}
-      className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
-        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-        selected
-          ? "border-primary bg-background ring-2 ring-inset ring-primary/25 dark:border-transparent dark:bg-primary/10 dark:ring-1 dark:ring-primary/30"
-          : "border-border bg-background hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
-      )}
-    >
-      <Icon
-        aria-hidden
-        className={cn(
-          "mt-0.5 size-4 shrink-0",
-          selected ? "text-primary" : "text-muted-foreground",
-        )}
-      />
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-foreground">{messages(label)}</span>
-        {detail === null ? null : (
-          <span className="block text-xs text-muted-foreground">{detail}</span>
-        )}
+    <div className="flex items-start gap-3">
+      <span className="flex h-5 items-center">
+        <Radio id={id} value={access} aria-describedby={`${id}-detail`} />
       </span>
-    </RadioPrimitive.Root>
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+        <span className="block text-sm text-foreground">{messages(label)}</span>
+        <span id={`${id}-detail`} className="block text-xs text-muted-foreground">
+          {messages(description)}
+        </span>
+      </label>
+    </div>
   );
 }

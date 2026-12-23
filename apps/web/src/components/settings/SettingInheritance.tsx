@@ -44,7 +44,7 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
   balanced: msg("Balanced"),
   performance: msg("Performance"),
   "battery-saver": msg("Battery saver"),
-  custom: msg({ context: "background activity power profile" })`Advanced`,
+  custom: msg({ context: "background activity power profile" })`Custom`,
 };
 
 function formatValue(
@@ -329,7 +329,7 @@ export function SettingInheritance({
         />
       </SharedTooltipTrigger>
       <PopoverPopup align="start" width="md" padding="none">
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {groups.map((members) => {
             const first = members[0];
             if (!first) return null;
@@ -341,7 +341,7 @@ export function SettingInheritance({
                     key={layer.key}
                     className={cn(
                       "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1",
-                      layer.effective && "bg-foreground/[0.06]",
+                      layer.effective && "bg-muted",
                     )}
                   >
                     <span
@@ -350,7 +350,7 @@ export function SettingInheritance({
                         layer.effective ? "font-medium text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      {layer.key === "environment" ? gt`Environment` : layer.label}
+                      {layer.key === "environment" ? gt`Workstation` : layer.label}
                     </span>
                     <span
                       className={cn(
@@ -359,7 +359,7 @@ export function SettingInheritance({
                           ? "text-foreground"
                           : layer.set
                             ? "text-muted-foreground"
-                            : "text-muted-foreground/60",
+                            : "text-secondary-label",
                       )}
                     >
                       <span className="max-w-32 truncate">{layer.value}</span>
@@ -403,7 +403,7 @@ export function SettingInheritance({
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {winningLayer?.key === "environment"
-                              ? gt`Environment`
+                              ? gt`Workstation`
                               : winningLayer?.label}
                           </span>
                           <ChevronRightIcon
@@ -437,7 +437,7 @@ export function SettingInheritance({
                     {chain}
                     {hasMultipleEnvironments ? (
                       <p className="px-2 pt-1.5 text-xs text-muted-foreground">
-                        <T>Same on all machines</T>
+                        <T>Same on all workstations</T>
                       </p>
                     ) : null}
                   </>
@@ -510,7 +510,7 @@ export function SettingInheritance({
                     </ul>
                   );
                   return (
-                    <div className="mt-2 border-t border-border/60 pt-2">
+                    <div className="mt-2 border-t border-border pt-2">
                       {foldOverrides ? (
                         <Collapsible>
                           {header}

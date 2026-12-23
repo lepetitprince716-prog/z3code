@@ -24,7 +24,7 @@ function scriptedHistory(snapshots: ReadonlyArray<CitedThreadSnapshot | null>) {
         readThread: async () => snapshots[Math.min(reads++, snapshots.length - 1)] ?? null,
         loadThrough: async () => {
           const result = results[loads++] ?? "loaded";
-          return result === "error" ? { _tag: "error", message: "offline" } : { _tag: result };
+          return { _tag: result };
         },
       }),
   };
@@ -102,7 +102,7 @@ describe("loadCitedHistory", () => {
     const history = scriptedHistory([{ ...notLoaded, deferredTurnFolds: 3 }]);
     await expect(history.run()).resolves.toMatchObject({
       _tag: "failed",
-      title: "Could not load the cited response",
+      title: "Couldn't load the cited response",
     });
     expect(history.loads).toBe(20);
   });

@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { SettingsFoldedText } from "./SettingsFold";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -50,12 +51,12 @@ function LidSleepRow({ environmentId }: { environmentId: EnvironmentId }) {
     <SettingsRow
       {...setting("lid-sleep")}
       serverScoped
-      description={gt`Prevents system sleep on this Mac, even on battery and after z3code quits. Turn it off before putting the Mac in a bag.`}
+      description={gt`Keeps this Mac awake, on battery and after z3code quits too. Turn it off before you put it in a bag.`}
       status={
         changing ? (
           <T>Approve the change in macOS…</T>
         ) : state?.enabled == null && !query.isPending ? (
-          <T>Could not read the Mac’s sleep setting.</T>
+          <T>Couldn&apos;t read the Mac&apos;s sleep setting.</T>
         ) : state?.canChange === false ? (
           <T>Open z3code on this Mac to change it.</T>
         ) : (
@@ -84,16 +85,11 @@ function LidSleepRow({ environmentId }: { environmentId: EnvironmentId }) {
         </div>
       }
     >
-      <details className="text-muted-foreground mt-1 pb-1 text-xs">
-        <summary className="cursor-pointer">
-          <T>Terminal commands</T>
-        </summary>
-        <div className="mt-1 select-text">
-          <T>On</T> · <code>sudo /usr/bin/pmset -a disablesleep 1</code>
-          <br />
-          <T>Off</T> · <code>sudo /usr/bin/pmset -a disablesleep 0</code>
-        </div>
-      </details>
+      <SettingsFoldedText summary={gt`Terminal commands`}>
+        <T>On</T> · <code>sudo /usr/bin/pmset -a disablesleep 1</code>
+        <br />
+        <T>Off</T> · <code>sudo /usr/bin/pmset -a disablesleep 0</code>
+      </SettingsFoldedText>
     </SettingsRow>
   );
 }

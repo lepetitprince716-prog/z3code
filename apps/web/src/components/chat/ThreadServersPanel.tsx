@@ -66,14 +66,14 @@ function ThreadServersList(props: ThreadServersPanelProps) {
       stackedThreadToast({
         type: "error",
         title,
-        description: thrownErrorMessage(error, m) ?? String(error),
+        description: thrownErrorMessage(error, m) ?? undefined,
       }),
     );
   };
 
   const open = (server: DiscoveredLocalServer) => {
     openInSystemBrowser(server.url).catch((error: unknown) =>
-      reportFailure(gt`Unable to open in browser`, error),
+      reportFailure(gt`Couldn't open in browser`, error),
     );
   };
 
@@ -86,14 +86,14 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     });
     setStoppingKey(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Could not stop server`, squashAtomCommandFailure(result));
+      reportFailure(gt`Couldn't stop server`, squashAtomCommandFailure(result));
     }
   };
 
   return (
     <ThreadDetailsSection
       headingId="thread-details-servers-heading"
-      title={gt({ context: "thread details section: running dev servers" })`Servers`}
+      title={gt({ context: "thread details section: running dev servers" })`Local servers`}
     >
       <ul className="m-0 list-none p-0">
         {servers.slice(0, visibleCount).map((server, index) => {
@@ -120,11 +120,9 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                 >
                   <GlobeIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
                   {/* The end padding keeps text clear of the stop button. */}
-                  <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", stoppable && "pe-6")}>
-                    <span className="truncate text-sm font-medium leading-4 text-foreground/85">
-                      localhost:{server.port}
-                    </span>
-                    <span className="truncate text-2xs font-normal leading-4 text-muted-foreground">
+                  <span className={cn("flex min-w-0 flex-1 flex-col ", stoppable && "pe-6")}>
+                    <span className="truncate">localhost:{server.port}</span>
+                    <span className="truncate text-xs text-secondary-label">
                       {[
                         server.terminal === null
                           ? gt({ context: "who started a dev server" })`Agent`
@@ -187,7 +185,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
           }
           part="row"
           tone="muted"
-          className="w-full active:scale-100"
+          className="w-full"
         >
           {hiddenCount > 0 ? (
             <ChevronDownIcon aria-hidden className="size-4 shrink-0" />

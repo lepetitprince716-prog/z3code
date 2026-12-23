@@ -43,6 +43,8 @@ export interface ConfirmDialogOptions {
   readonly variant?: ConfirmDialogVariant;
   /** Which button takes focus on open. Defaults to Cancel; destructive confirms always keep Cancel. */
   readonly initialFocus?: "confirm" | "cancel";
+  /** Names the action on the confirming button, such as Delete. Defaults to Confirm. */
+  readonly confirmLabel?: string;
 }
 
 export interface LocalApi {
@@ -57,6 +59,8 @@ export interface LocalApi {
       items: readonly ContextMenuItem<T>[],
       position?: { x: number; y: number },
       source?: ContextMenuSource,
+      /** What the menu acts on, named where the menu covers it, as on a phone. */
+      title?: string,
     ) => Promise<T | null>;
     close: () => Promise<void>;
   };

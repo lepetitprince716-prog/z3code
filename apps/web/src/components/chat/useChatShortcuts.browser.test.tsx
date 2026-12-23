@@ -1,13 +1,15 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { isPreviewFocused } from "~/lib/previewFocus";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
+import { AlertDialog, AlertDialogPopup, AlertDialogTitle } from "../ui/alert-dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useChatShortcuts } from "./useChatShortcuts";
 
@@ -46,7 +48,7 @@ function Launcher(props: { keys: string; received: string[] }) {
     <div
       ref={focusOnMount}
       tabIndex={0}
-      aria-label="Open a surface"
+      aria-label="Open a panel"
       data-surface-launcher-keys={props.keys}
     />
   );
@@ -297,4 +299,154 @@ it("runs right panel commands from inside a side chat pane, but not thread comma
   await userEvent.keyboard("q");
 
   expect(ran).toEqual(["toggle", "close", "toggle"]);
+});
+
+const approvalKeys = compileResolvedKeybindingsConfig([
+  { key: "ctrl+enter", command: "approval.accept" },
+  { key: "ctrl+backspace", command: "approval.decline" },
+]);
+
+// A chat that waits for an approval. A side chat stands in a pane, in a sheet when `sheet`.
+function Waiting(props: { name: string; answered: string[]; side?: boolean; sheet?: boolean }) {
+  const [composerElement, setComposerElement] = useState<HTMLElement | null>(null);
+  useChatShortcuts({
+    enabled: !props.side,
+    embedded: props.side ?? false,
+    composerElement,
+    keybindings: approvalKeys,
+    scriptKeybindings: [],
+    getShortcutContext: () => ({
+      ...shortcutContext,
+      composerFocus: composerElement?.contains(document.activeElement) ?? false,
+    }),
+    threadFindActive: false,
+    composerRef: { current: null },
+    branchToolbarRef: { current: null },
+    closeThreadFind: () => {},
+    commands: {
+      "approval.accept": () => void props.answered.push(`${props.name} accept`),
+      "approval.decline": () => void props.answered.push(`${props.name} decline`),
+    },
+    fallback: () => undefined,
+  });
+  const composer = (
+    <div ref={setComposerElement}>
+      <textarea aria-label={`Message ${props.name}`} />
+    </div>
+  );
+  if (!props.side) return composer;
+  const pane = <div data-side-chat-pane={props.name}>{composer}</div>;
+  return props.sheet ? (
+    <div role="dialog" data-slot="sheet-popup" data-open="">
+      {pane}
+    </div>
+  ) : (
+    pane
+  );
+}
+
+it("answers the request of the chat that has the keyboard, also when a sheet holds a side chat", async () => {
+  const answered: string[] = [];
+  const chats = (sheet: boolean) => (
+    <>
+      <Waiting name="main" answered={answered} />
+      <Waiting key={String(sheet)} name="side" answered={answered} side sheet={sheet} />
+    </>
+  );
+  await using screen = await render(chats(false), options);
+  await userEvent.click(screen.getByLabelText("Message side"));
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await userEvent.click(screen.getByLabelText("Message main"));
+  await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  expect(answered).toEqual(["side accept", "main decline"]);
+
+  await screen.rerender(chats(true));
+  await userEvent.click(screen.getByLabelText("Message side"));
+  await userEvent.keyboard("{Control>}{Backspace}{/Control}");
+  expect(answered.slice(2)).toEqual(["side decline"]);
+});
+
+it("does not answer a request behind a dialog or a menu, but does beside a popover", async () => {
+  const answered: string[] = [];
+  const chat = (layer?: ReactNode) => (
+    <>
+      <Waiting name="main" answered={answered} />
+      {layer}
+    </>
+  );
+  await using screen = await render(chat(), options);
+  await screen.rerender(
+    chat(
+      <AlertDialog open>
+        <AlertDialogPopup>
+          <AlertDialogTitle>Delete it?</AlertDialogTitle>
+        </AlertDialogPopup>
+      </AlertDialog>,
+    ),
+  );
+  await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+  await screen.rerender(
+    chat(
+      <Menu open>
+        <MenuTrigger>More</MenuTrigger>
+        <MenuPopup>
+          <MenuItem>Copy</MenuItem>
+        </MenuPopup>
+      </Menu>,
+    ),
+  );
+  await expect.element(page.getByRole("menu")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+  await screen.rerender(chat(<div data-composer-drawer-layer="true">Stash</div>));
+  await expect.element(page.getByText("Stash")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+  await screen.rerender(
+    chat(
+      <Popover open>
+        <PopoverTrigger>Model</PopoverTrigger>
+        <PopoverPopup data-chat-composer-floating-layer="true">Models</PopoverPopup>
+      </Popover>,
+    ),
+  );
+  await expect.element(page.getByText("Models")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  expect(answered).toEqual([]);
+
+  await screen.rerender(
+    chat(
+      <Popover open>
+        <PopoverTrigger>Why</PopoverTrigger>
+        <PopoverPopup>Because</PopoverPopup>
+      </Popover>,
+    ),
+  );
+  await expect.element(page.getByText("Because")).toBeVisible();
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  expect(answered).toEqual(["main accept"]);
+});
+
+it("does not answer a request behind the stash of its own chat, but does beside another chat's", async () => {
+  const answered: string[] = [];
+  const chats = (stashOf?: string) => (
+    <>
+      <Waiting name="main" answered={answered} />
+      <Waiting name="side" answered={answered} side />
+      <div data-composer-drawer-layer="true" data-side-chat={stashOf}>
+        Stash
+      </div>
+    </>
+  );
+  await using screen = await render(chats(), options);
+  for (const stashOf of [undefined, "side"]) {
+    await screen.rerender(chats(stashOf));
+    for (const name of ["main", "side"]) {
+      await userEvent.click(screen.getByLabelText(`Message ${name}`));
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    }
+  }
+  expect(answered).toEqual(["side accept", "main accept"]);
 });

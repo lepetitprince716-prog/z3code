@@ -5,7 +5,7 @@ import {
   type ModelTotals,
   type SpeedCost,
 } from "@t3tools/shared/usageMerge";
-import { formatDateTimeShort, formatHourShort } from "@t3tools/shared/usageFormat";
+import { formatDateTimeShort, formatHourShort, formatUsd } from "@t3tools/shared/usageFormat";
 
 import { msg } from "gt-react";
 
@@ -29,17 +29,9 @@ export function breakdownHourLabel(
     : label(hourStart);
 }
 
-export function sortModelsByTokens(models: readonly ModelTotals[]) {
-  return models.toSorted(
-    (left, right) => right.totalTokens - left.totalTokens || right.costUsd - left.costUsd,
-  );
-}
-
-/** Unknown cost yields null cost share; unpriced models still have token shares. */
-export function modelShare(model: ModelTotals, metric: "cost" | "tokens"): number | null {
-  if (metric === "tokens") return model.tokenShare;
-  return isModelCostUnknown(model) ? null : model.costShare;
-}
+/** Whole dollars without their cents, for the round values of a scale. */
+export const formatUsdTick = (value: number, locale?: string) =>
+  formatUsd(value, locale).replace(/\D00$/, "");
 
 /** Returns null without input; cache writes count as misses because input was fully processed. */
 export function cacheHitRate({ tokens }: Pick<ModelTotals, "tokens">): number | null {
@@ -59,11 +51,11 @@ const ink = (percent: number) =>
   `color-mix(in oklab, var(--foreground) ${percent}%, var(--background))`;
 
 const TYPE_COLORS = {
-  input: ink(60),
-  cacheRead: ink(30),
-  cacheWrite: ink(72),
+  input: ink(70),
+  cacheRead: ink(50),
+  cacheWrite: ink(82),
   output: ink(100),
-  other: ink(44),
+  other: ink(60),
 };
 
 export function costTypeSegments(cost: CategoryCost): readonly ShareSegment[] {
@@ -101,8 +93,8 @@ export function tokenTypeSegments(
 
 export function speedCostSegments(cost: SpeedCost): readonly ShareSegment[] {
   return [
-    { label: msg("Standard"), value: cost.standard, color: ink(34) },
-    { label: msg("Fast"), value: cost.fast, color: ink(66) },
+    { label: msg("Standard"), value: cost.standard, color: ink(50) },
+    { label: msg("Fast"), value: cost.fast, color: ink(74) },
     { label: msg("Ultrafast"), value: cost.ultrafast, color: ink(100) },
   ];
 }

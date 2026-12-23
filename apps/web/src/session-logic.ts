@@ -8,12 +8,16 @@ import {
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   type RunId,
   type ToolActivitySurface,
   type ToolActivityIcon,
   type ToolActivitySource,
+  type ProviderApprovalDecision,
 } from "@t3tools/contracts";
+import { serverTextLabel } from "@t3tools/client-runtime/contract-labels";
+import { serverFailureText } from "@t3tools/client-runtime/errors";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
@@ -83,6 +87,8 @@ export interface WorkLogEntry {
   readonly agentRole?: string;
   readonly toolData?: unknown;
   readonly requestKind?: string;
+  /** How the user settled this approval; unset while it is open or when it lapsed. */
+  readonly approvalAnswer?: "approved" | "declined" | "unanswered";
   readonly itemType?: OrchestrationV2TurnItem["type"];
   readonly toolLifecycleStatus?: WorkLogToolLifecycleStatus;
   readonly structuredPayload?: OrchestrationV2TurnItem;
@@ -320,8 +326,8 @@ function providerErrorPresentation(
       label:
         item.failure.class === "usage_limit"
           ? resolve(msg("Usage limit reached"))
-          : item.title?.trim() || resolve(msg("Provider error")),
-      detail: item.failure.message,
+          : serverTextLabel(item.title?.trim() ?? "", resolve) || resolve(msg("Provider error")),
+      detail: serverFailureText(item.failure.message, resolve),
     };
   }
   const progress =
@@ -366,23 +372,80 @@ function providerErrorPresentation(
   const retryDelay =
     item.status === "running" && item.retry.retryDelayMs !== null && item.retry.retryDelayMs > 0
       ? item.retry.retryDelayMs < 1_000
-        ? ` ${resolve(msg`Retrying in ${{ delay: item.retry.retryDelayMs }}ms.`)}`
+        ? ` ${resolve(msg("Retrying in under 1s."))}`
         : ` ${resolve(
             msg`Retrying in ${{ delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, "") }}s.`,
           )}`
       : "";
   return {
     label,
-    detail: `${item.failure.message}${retryDelay}`,
+    detail: `${serverFailureText(item.failure.message, resolve)}${retryDelay}`,
+  };
+}
+
+/** Adapters title a search with its English label, so one that says no more than that is translated. */
+function fileSearchTitle(
+  title: string | null,
+  pattern: string | null | undefined,
+  resolve: MessageResolver,
+): string | null {
+  if (!title || !pattern) return title;
+  for (const input of [{ pattern }, { globPattern: pattern }]) {
+    const english = formatSearchToolLabel(input);
+    if (!english) continue;
+    if (title === english) return formatSearchToolLabel(input, resolve) ?? title;
+    if (title.startsWith(`${english} in `)) {
+      const target = title.slice(english.length + " in ".length);
+      return formatSearchToolLabel({ ...input, path: target }, resolve) ?? title;
+    }
+  }
+  return title;
+}
+
+function isTurnedDown(decision: ProviderApprovalDecision | undefined): boolean {
+  return decision === "decline" || decision === "cancel";
+}
+
+function answeredApproval(
+  item: Extract<OrchestrationV2TurnItem, { readonly type: "approval_request" }>,
+  requests: TimelineEntriesInput["runtimeRequests"],
+  resolve: MessageResolver,
+): Pick<WorkLogEntry, "approvalAnswer" | "label"> | null {
+  const asked = requests?.find((candidate) => candidate.id === item.requestId);
+  if (asked === undefined) return null;
+  const { decision } = asked;
+  const request = item.prompt?.trim().replace(/\s+/g, " ") || item.title?.trim();
+  if (decision === undefined) {
+    if (asked.status !== "expired" && asked.status !== "cancelled") return null;
+    return {
+      approvalAnswer: "unanswered",
+      label: request
+        ? resolve(msg`Not carried out · ${{ request }}`)
+        : resolve(
+            msg({ context: "an approval request that ended without an answer" })`Not carried out`,
+          ),
+    };
+  }
+  const declined = isTurnedDown(decision);
+  return {
+    approvalAnswer: declined ? "declined" : "approved",
+    label: declined
+      ? request
+        ? resolve(msg`Declined · ${{ request }}`)
+        : resolve(msg({ context: "an approval request the user turned down" })`Declined`)
+      : request
+        ? resolve(msg`Approved · ${{ request }}`)
+        : resolve(msg({ context: "an approval request the user allowed" })`Approved`),
   };
 }
 
 function projectedWorkEntry(
   row: OrchestrationV2ProjectedTurnItem,
+  requests: TimelineEntriesInput["runtimeRequests"],
   resolve: MessageResolver,
 ): WorkLogEntry {
   const { item } = row;
-  const title = item.title?.trim() || null;
+  const title = serverTextLabel(item.title?.trim() ?? "", resolve) || null;
   const common = {
     id: item.id,
     createdAt: projectedItemCreatedAt(row),
@@ -449,7 +512,10 @@ function projectedWorkEntry(
     case "file_search":
       return {
         ...common,
-        label: title ?? formatSearchToolLabel(item, resolve) ?? resolve(msg("Searched files")),
+        label:
+          fileSearchTitle(title, item.pattern, resolve) ??
+          formatSearchToolLabel(item, resolve) ??
+          resolve(msg("Searched files")),
         ...(item.pattern ? { detail: item.pattern } : {}),
         toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File search`),
         toolData: item,
@@ -524,15 +590,16 @@ function projectedWorkEntry(
         ...common,
         label: current
           ? resolve(
-              msg`Tasks ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
+              msg`To-do ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
             )
-          : resolve(msg`Tasks ${{ done }}/${{ total: item.steps.length }}`),
+          : resolve(msg`To-do ${{ done }}/${{ total: item.steps.length }}`),
       };
     }
     case "approval_request":
       return {
         ...common,
         label: title ?? resolve(msg("Approval requested")),
+        ...answeredApproval(item, requests, resolve),
         detail: item.prompt ?? item.requestKind,
         toolData: item,
       };
@@ -543,7 +610,7 @@ function projectedWorkEntry(
           title ??
           (item.questionAnswer
             ? resolve(msg("Answered questions"))
-            : resolve(msg("Input requested"))),
+            : resolve(msg("Question asked"))),
         ...(item.questionAnswer ? { questionAnswer: item.questionAnswer } : {}),
         toolData: item,
       };
@@ -565,6 +632,7 @@ export interface TimelineEntriesInput {
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
+  readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
   readonly resolve?: MessageResolver;
 }
 
@@ -575,6 +643,7 @@ export interface TimelineEntriesProjection {
 
 export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
+  derivedWork?: ReadonlyMap<OrchestrationV2ProjectedTurnItem, WorkLogEntry>,
 ): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
@@ -583,6 +652,35 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   );
   const nodeById = new Map((input.nodes ?? []).map((node) => [node.id, node] as const));
   const planById = new Map((input.plans ?? []).map((plan) => [plan.id, plan] as const));
+  // A step still waiting for permission has not started; its request stands above the composer.
+  // One that was turned down never will; its request says so in its place.
+  // A request that names no step hangs under the turn itself, whose node carries the user's message.
+  const heldSteps = new Map(
+    (input.runtimeRequests ?? []).flatMap((request) => {
+      const held = request.status === "pending" || isTurnedDown(request.decision);
+      const node = held ? nodeById.get(request.nodeId) : undefined;
+      return node === undefined ||
+        node.parentNodeId === null ||
+        node.parentNodeId === node.rootNodeId
+        ? []
+        : [[node.parentNodeId, request.status] as const];
+    }),
+  );
+  // Agents that ask about one step at a time announce the next ones before the answer.
+  const waitsBehindAnotherStep = (item: OrchestrationV2TurnItem): boolean => {
+    const node = item.nodeId === null ? undefined : nodeById.get(item.nodeId);
+    if (node?.kind !== "tool_call" || item.status !== "running") return false;
+    return [...heldSteps].some(([heldNodeId, requestStatus]) => {
+      const held = nodeById.get(heldNodeId);
+      return (
+        requestStatus === "pending" &&
+        held?.parentNodeId === node.parentNodeId &&
+        held.startedAt !== null &&
+        node.startedAt !== null &&
+        DateTime.isLessThan(held.startedAt, node.startedAt)
+      );
+    });
+  };
 
   const resolveAttempt = (item: OrchestrationV2TurnItem): TimelineAttempt | undefined => {
     if (item.nodeId === null || item.runId === null) return undefined;
@@ -608,6 +706,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint" && item.status !== "failed") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    if (item.nodeId !== null && item.type !== "subagent" && heldSteps.has(item.nodeId)) continue;
+    if (waitsBehindAnotherStep(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
@@ -627,7 +727,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           id: item.id,
           createdAt,
           runId: item.runId,
-          label: item.summary,
+          label: serverTextLabel(item.summary, input.resolve ?? m),
           tone: "info",
           itemType: item.type,
           structuredPayload: item,
@@ -734,7 +834,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       id: item.id,
       kind: "work",
       createdAt,
-      entry: projectedWorkEntry(row, input.resolve ?? m),
+      entry:
+        derivedWork?.get(row) ?? projectedWorkEntry(row, input.runtimeRequests, input.resolve ?? m),
       ...attemptMetadata,
     });
   }
@@ -951,6 +1052,7 @@ function reuseTimelineEntries(
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
     !shallow(input.nodes, before.nodes) ||
+    !shallow(input.runtimeRequests, before.runtimeRequests) ||
     !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve
   ) {
@@ -1050,13 +1152,30 @@ function reuseTimelineEntries(
   return entries;
 }
 
+/** Every step also changes the nodes, which rebuilds the entries; the steps before it are the same. */
+function derivedWorkByRow(entries: ReadonlyArray<TimelineEntry>) {
+  const byRow = new Map<OrchestrationV2ProjectedTurnItem, WorkLogEntry>();
+  for (const entry of entries) {
+    if (entry.kind !== "work" || entry.entry.projectedItem === undefined) continue;
+    // An approval's label comes from its request, which is answered without a change to the item.
+    if (entry.entry.itemType === "approval_request") continue;
+    byRow.set(entry.entry.projectedItem, entry.entry);
+  }
+  return byRow;
+}
+
 export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
   input: TimelineEntriesInput,
   previous: TimelineEntriesProjection | null = null,
 ): TimelineEntriesProjection {
   const reused = previous === null ? null : reuseTimelineEntries(input, previous);
   if (reused !== null) return { input, entries: reused };
-  const entries = deriveTimelineEntriesFromVisibleTurnItems(input);
+  const entries = deriveTimelineEntriesFromVisibleTurnItems(
+    input,
+    previous === null || previous.input.resolve !== input.resolve
+      ? undefined
+      : derivedWorkByRow(previous.entries),
+  );
   if (previous === null || !shallow(input.attachmentUrlById, previous.input.attachmentUrlById)) {
     return { input, entries };
   }

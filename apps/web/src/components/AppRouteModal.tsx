@@ -12,6 +12,8 @@ import {
 } from "react";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
+import { PHONE_LAYOUT_QUERY } from "../hooks/useMediaQuery";
+import { cn } from "../lib/utils";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
@@ -20,6 +22,11 @@ import { DialogBackdrop } from "./ui/dialog";
 import { closeOpenPopups } from "./ui/open-popups";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
+const SIZE_CLASS_NAME = {
+  settings: "sm:max-w-5xl",
+  wide: "sm:max-w-7xl",
+} as const;
+
 /**
  * Large modal for the Settings and Usage routes. Esc, the close button, or a press on the
  * backdrop returns to the page that opened it. Keyboard guards that skip dialogs exempt
@@ -27,10 +34,12 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
  */
 export function AppRouteModal({
   label,
+  size = "wide",
   actionsRef,
   children,
 }: {
   label: string;
+  size?: keyof typeof SIZE_CLASS_NAME;
   actionsRef?: RefObject<DialogPrimitive.Root.Actions | null>;
   children: ReactNode;
 }) {
@@ -71,6 +80,12 @@ export function AppRouteModal({
     [router],
   );
 
+  // On a phone the list slides over the page, as it does for Back, so the page does not fade first.
+  const close = () => {
+    if (window.matchMedia(PHONE_LAYOUT_QUERY).matches) void closeAppModal();
+    else setOpen(false);
+  };
+
   return (
     <DialogPrimitive.Root
       open={open}
@@ -97,7 +112,7 @@ export function AppRouteModal({
         // drop what was typed. Blur first so they commit.
         blurFocusedWithin(popupRef.current);
         closeReasonRef.current = eventDetails.reason;
-        setOpen(false);
+        close();
       }}
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) void closeAppModal();
@@ -124,7 +139,7 @@ export function AppRouteModal({
             if (event.target !== event.currentTarget) backdropPressRef.current = false;
           }}
           onClick={(event) => {
-            if (backdropPressRef.current && event.target === event.currentTarget) setOpen(false);
+            if (backdropPressRef.current && event.target === event.currentTarget) close();
             backdropPressRef.current = false;
           }}
         >
@@ -151,7 +166,10 @@ export function AppRouteModal({
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
-            className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
+            className={cn(
+              "dialog-glass relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-160 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-h-240 sm:rounded-2xl sm:border",
+              SIZE_CLASS_NAME[size],
+            )}
           >
             {/* The emptied strip still moves the window, as the titlebar it replaces does. */}
             <div
@@ -178,14 +196,11 @@ export function AppRouteModalClose() {
       render={
         <DialogPrimitive.Close
           aria-label={gt`Close`}
+          className="print:hidden"
           render={<Button size="icon-sm" variant="ghost" />}
         />
       }
-      label={
-        <>
-          <T>Close (Esc)</T>
-        </>
-      }
+      label={<T>Close (Esc)</T>}
       side="bottom"
     >
       <XIcon />

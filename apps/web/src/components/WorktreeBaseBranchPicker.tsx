@@ -1,3 +1,4 @@
+import { useAtomMount } from "@effect/atom-react";
 import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts";
 import type { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages, plural, part } from "gt-react";
@@ -7,7 +8,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { usePaginatedBranches } from "../state/queries";
 import { useEnvironmentQuerySelector } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
-import { vcsEnvironment } from "../state/vcs";
+import { vcsEnvironment, vcsPickerRevalidation } from "../state/vcs";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import {
   resolveBranchTriggerLabel,
@@ -47,7 +48,7 @@ export function WorktreeBaseBranchPicker({
   const refreshLocalStatusForPicker = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
     reportFailure: false,
   });
-  // Status events carry the refs revision, so a fetch while the menu is open reloads its refs.
+  // Status events carry the refs revision, so a fetch the server sees reloads the open menu's refs.
   const statusReady = useEnvironmentQuerySelector(
     open && cwd !== null ? vcsEnvironment.status({ environmentId, input: { cwd } }) : null,
     hasStatusSnapshot,
@@ -59,6 +60,7 @@ export function WorktreeBaseBranchPicker({
   useEffect(() => {
     if (statusReady) reconcileRefs();
   }, [statusReady]);
+  useAtomMount(vcsPickerRevalidation(open && cwd !== null ? { environmentId, cwd } : null));
   const branches = usePaginatedBranches(
     {
       environmentId,
@@ -91,15 +93,15 @@ export function WorktreeBaseBranchPicker({
   const statusText =
     branches.error ??
     (branches.isLoadingFirstPage
-      ? gt`Loading refs...`
+      ? gt`Loading branches…`
       : branches.isFetchingNextPage
-        ? gt`Loading more refs...`
+        ? gt`Loading more branches…`
         : hasNextPage
           ? gt`${plural(
               { total },
               {
-                one: part`Showing ${{ shown }} of ${{ total }} refs`,
-                other: part`Showing ${{ shown }} of ${{ total }} refs`,
+                one: part`Showing ${{ shown }} of ${{ total }} branches`,
+                other: part`Showing ${{ shown }} of ${{ total }} branches`,
               },
             )}`
           : null);

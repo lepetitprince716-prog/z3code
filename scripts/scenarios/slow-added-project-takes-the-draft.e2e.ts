@@ -96,7 +96,6 @@ test(
 
     const created = browser.locator("html[data-created-project]");
     await created.waitFor();
-    t3.trackProject((await created.getAttribute("data-created-project"))!);
     await browser.locator("[data-command-palette]").waitFor({ state: "hidden" });
     await browser.evaluate(() => {
       document.dispatchEvent(new Event("release-project-update"));

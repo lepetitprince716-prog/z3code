@@ -2,11 +2,17 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   workspaceRelativeFilePath,
   newProjectFolderName,
+  repositoryFilePath,
   resolvePastedPath,
   resolveWorkspaceFilePath,
 } from "./path.ts";
 
 describe("path helpers", () => {
+  it("joins a repository's file paths relative to the thread folder", () => {
+    expect(repositoryFilePath("api/client", "src/a.ts")).toBe("api/client/src/a.ts");
+    expect(repositoryFilePath("", "src/a.ts")).toBe("src/a.ts");
+  });
+
   // regression: #17923 literal colons in names are kept, not parsed as positions
   it.each([
     ["report:123", "/workspace", "/workspace/report:123"],

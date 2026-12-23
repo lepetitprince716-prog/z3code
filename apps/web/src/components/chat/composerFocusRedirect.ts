@@ -8,7 +8,7 @@ export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   '[contenteditable="plaintext-only"]',
   '[role="textbox"]',
 ].join(",");
-const TYPE_TO_FOCUS_INTERACTIVE_SELECTOR = [
+export const INTERACTIVE_SELECTOR = [
   "button",
   "a[href]",
   "summary",
@@ -76,7 +76,7 @@ function isSurfaceLauncherKey(event: KeyboardEvent): boolean {
 function isPendingUserInputOptionKey(event: KeyboardEvent): boolean {
   if (!/^[1-9]$/.test(event.key)) return false;
   const rawCount = document
-    .querySelector(`[${PENDING_USER_INPUT_OPTIONS_ATTRIBUTE}]`)
+    .querySelector(`[${PENDING_USER_INPUT_OPTIONS_ATTRIBUTE}]:not([data-side-chat-pane] *)`)
     ?.getAttribute(PENDING_USER_INPUT_OPTIONS_ATTRIBUTE);
   if (!rawCount) return false;
   const optionCount = Number.parseInt(rawCount, 10);
@@ -98,7 +98,7 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
 export function shouldRedirectInputToComposer(event: Event): boolean {
   if (event.defaultPrevented) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
-  if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
+  if (eventPathContainsSelector(event, INTERACTIVE_SELECTOR)) return false;
   if (document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)) return false;
   if (document.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   return true;

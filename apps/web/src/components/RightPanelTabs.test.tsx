@@ -19,10 +19,9 @@ function shortcutEvent(
 
 describe("surface shortcuts", () => {
   const actions = [
-    { shortcut: "B", available: true, label: "Browser" },
-    { shortcut: "D", available: false, label: "Diff" },
-    { shortcut: "T", available: true, label: "Terminal" },
-    { shortcut: "M", available: true, label: "Device" },
+    { shortcut: "B", label: "Browser" },
+    { shortcut: "T", label: "Terminal" },
+    { shortcut: "M", label: "Device" },
   ] as const;
 
   it("falls back to the physical key when the layout types a non-Latin letter or mark", () => {
@@ -42,7 +41,7 @@ describe("surface shortcuts", () => {
     expect(
       surfaceShortcutActionForKey(actions, shortcutEvent("\u0644\u0627", { code: "KeyB" })),
     ).toBe(actions[0]);
-    // Ukrainian layout: the D key types "\u0432", but the Diff surface is unavailable.
+    // Ukrainian layout: the D key types "\u0432", which no listed panel uses.
     expect(
       surfaceShortcutActionForKey(actions, shortcutEvent("\u0432", { code: "KeyD" })),
     ).toBeNull();

@@ -120,11 +120,11 @@ function useRunScopedPlan() {
         type: "error",
         title:
           savedEnvironmentCount > 0
-            ? m(msg("Setting saved on some environments"))
+            ? m(msg("Setting saved on some workstations"))
             : m(msg("Setting not saved")),
         description: [
           ...failedEnvironments.map(({ label, message }) =>
-            m(msg`Could not save on ${{ label }}: ${{ message }}`),
+            m(msg`Couldn't save on ${{ label }}: ${{ message }}`),
           ),
           ...(savedEnvironmentCount > 0
             ? [

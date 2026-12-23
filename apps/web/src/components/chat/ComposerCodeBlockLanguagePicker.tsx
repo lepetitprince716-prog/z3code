@@ -80,7 +80,7 @@ export function ComposerCodeBlockLanguagePicker(props: {
         >
           <LanguageIcon language={current} theme={props.theme} />
           <span className="max-w-40 truncate">{codeLanguageLabel(props.language, messages)}</span>
-          <ChevronDownIcon className="opacity-60" />
+          <ChevronDownIcon className="text-icon-muted" />
         </ComboboxTrigger>
         <ComboboxPopup align="start" className="w-56" {...composerFloatingLayerProps}>
           <ComboboxSearchInput

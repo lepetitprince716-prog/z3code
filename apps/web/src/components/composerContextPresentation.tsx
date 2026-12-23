@@ -42,7 +42,6 @@ import {
   createContextPresentationRegistry,
   type ContextPresentationCapability,
 } from "./contextPresentationRegistry";
-import type { ContextChipKind } from "./ContextChip";
 import {
   ContextChipPopover,
   ContextChipShell,
@@ -182,14 +181,12 @@ function ContextChip(props: {
   kindLabel: string;
   details: ReactNode;
   detailsMode: ContextPresentationCapability["details"];
-  kind: ContextChipKind;
 }) {
   const m = useMessages();
   const kindLabel = m(props.kindLabel);
   if (props.detailsMode === "popover") {
     return (
       <ContextChipPopover
-        kind={props.kind}
         icon={props.icon}
         label={props.label}
         accessibleLabel={kindLabel + ", " + props.label}
@@ -200,7 +197,6 @@ function ContextChip(props: {
   }
   return (
     <ContextChipShell
-      kind={props.kind}
       icon={props.icon}
       label={props.label}
       aria-label={props.detailsMode === "tooltip" ? `${kindLabel}, ${props.label}` : undefined}
@@ -389,7 +385,6 @@ function PreviewAnnotationContextChip(props: {
         />
       }
       detailsMode={props.detailsMode}
-      kind="preview-annotation"
     />
   );
 }
@@ -406,15 +401,15 @@ function ComposerPreviewAnnotationDetails({
   const summary = previewAnnotationTooltip(annotation, m);
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div className="overflow-hidden rounded-lg border border-border bg-background">
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
           alt={gt`Annotated preview crop`}
-          className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
+          className="max-h-64 w-full border-border border-b bg-muted object-contain"
         />
       ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div className="border-border border-b bg-muted px-3 py-2 text-secondary-label text-xs">
           <T>Screenshot unavailable</T>
         </div>
       )}

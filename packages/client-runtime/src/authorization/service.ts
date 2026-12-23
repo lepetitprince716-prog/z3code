@@ -217,7 +217,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
       Effect.gen(function* () {
         const stored = yield* credentials.get(connection.connectionId);
         if (Option.isNone(stored) || stored.value._tag !== "DpopConnectionCredential") {
-          return yield* credentialMissingError(connection.connectionId);
+          return yield* credentialMissingError();
         }
         const current = stored.value;
         const now = yield* Clock.currentTimeMillis;
@@ -234,7 +234,9 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
           })
           .pipe(
             Effect.mapError(
-              proofError(msg("Could not create the environment authorization proof.")),
+              proofError(
+                msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
+              ),
             ),
           );
         const access = yield* exchangeRemoteDpopAccessToken({
@@ -287,7 +289,11 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
               .createProof(proof)
               .pipe(
                 Effect.mapError(
-                  proofError(msg("Could not create the websocket authorization proof.")),
+                  proofError(
+                    msg(
+                      "Couldn't sign in to the workstation. Try again, or pair this device again.",
+                    ),
+                  ),
                 ),
               ),
         }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient), Effect.result);

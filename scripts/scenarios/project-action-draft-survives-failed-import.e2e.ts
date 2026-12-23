@@ -65,7 +65,7 @@ test(
     });
 
     await t3.open(thread);
-    const actions = screen.getByRole("button", "Choose project action", { exact: true });
+    const actions = screen.getByRole("button", "Choose project script", { exact: true });
     await actions.tap();
     await screen.getByRole("menuitem", /Shared build/).tap();
     await browser.evaluate(async () => {
@@ -84,7 +84,7 @@ test(
       return null;
     });
 
-    await screen.getByText("Server settings write-file failed at settings.json.").waitFor();
+    await screen.getByText(/^Couldn't save the settings in settings\.json\./).waitFor();
     await app.screenshot("action-draft-after-import-fails");
     const name = await browser.evaluate(
       () => document.querySelector<HTMLInputElement>("#script-name")?.value ?? null,

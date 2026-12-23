@@ -1,5 +1,5 @@
 import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 
 import { m } from "../i18n/messages";
@@ -8,7 +8,6 @@ import { useEnvironmentThemeDefinitions } from "../hooks/useEnvironmentTheme";
 import { useTheme } from "../hooks/useTheme";
 import { getThemeDefinition } from "../themePalette";
 import {
-  ADDON_ICON_CLASS,
   ITEM_ICON_CLASS,
   type CommandPaletteActionItem,
   type CommandPaletteSubmenuItem,
@@ -75,7 +74,6 @@ export function useCommandPaletteThemeItems() {
     searchTerms: ["change theme", "appearance", "colors", "palette"],
     title: gt`Change theme`,
     icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
-    addonIcon: <PaletteIcon className={ADDON_ICON_CLASS} />,
     shortcutCommand: "theme.select",
     groups: [
       {
@@ -93,23 +91,16 @@ export function useCommandPaletteThemeItems() {
               : undefined,
           searchTerms: [label, "theme", "appearance"],
           icon: <PaletteIcon className={ITEM_ICON_CLASS} />,
-          titleTrailingContent: (
-            <span className="flex shrink-0 items-center gap-2">
-              {(themeHalves?.[resolvedTheme] ?? getThemeDefinition(theme)?.id ?? null) === id ? (
-                <span className="text-xs text-muted-foreground/70">
-                  <T context="the theme or mode in use now">Current</T>
-                </span>
-              ) : null}
-              <span className="flex items-center gap-1" aria-hidden>
-                {previews.map((preview) => (
-                  <ThemePreviewCircle
-                    key={preview.mode}
-                    colors={preview.colors}
-                    mode={preview.mode}
-                    className="size-3 border-0"
-                  />
-                ))}
-              </span>
+          checked: (themeHalves?.[resolvedTheme] ?? getThemeDefinition(theme)?.id ?? null) === id,
+          trailing: (
+            <span className="flex shrink-0 items-center gap-1" aria-hidden>
+              {previews.map((preview) => (
+                <ThemePreviewCircle
+                  key={preview.mode}
+                  colors={preview.colors}
+                  className="size-3.5"
+                />
+              ))}
             </span>
           ),
           run: async () => {
@@ -130,7 +121,6 @@ export function useCommandPaletteThemeItems() {
     searchTerms: ["change appearance", "light", "dark", "system", "mode", "toggle"],
     title: gt`Change appearance`,
     icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
-    addonIcon: <MonitorIcon className={ADDON_ICON_CLASS} />,
     shortcutCommand: "appearance.cycle",
     groups: [
       {
@@ -142,12 +132,7 @@ export function useCommandPaletteThemeItems() {
           title: messages(label),
           searchTerms: [messages(label), label, "appearance", "mode"],
           icon: <Icon className={ITEM_ICON_CLASS} />,
-          titleTrailingContent:
-            appearanceMode === mode ? (
-              <span className="text-xs text-muted-foreground/70">
-                <T context="the theme or mode in use now">Current</T>
-              </span>
-            ) : undefined,
+          checked: appearanceMode === mode,
           run: async () => {
             if (!setAppearanceMode(mode)) notifyThemeSaveFailure();
           },

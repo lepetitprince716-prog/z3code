@@ -12,12 +12,39 @@ function CommitOnBlurField({ onCommit }: { onCommit: (next: string) => void }) {
   return <input aria-label="Instructions" {...useCommitOnBlur("", onCommit)} />;
 }
 
+/** As in the app, the window is there for as long as the address is a settings page. */
+function SettingsRoute({ onCommit }: { onCommit: (next: string) => void }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  return pathname.startsWith("/settings") ? (
+    <AppRouteModal label="Settings">
+      <CommitOnBlurField onCommit={onCommit} />
+    </AppRouteModal>
+  ) : null;
+}
+
 describe("AppRouteModal", () => {
-  it("commits a focused field when Esc closes it", async () => {
+  it("gives a changed field back on the first Esc and closes on the second", async () => {
     const onCommit = vi.fn();
+    await using _screen = await render(<SettingsRoute onCommit={onCommit} />, {
+      router: "/settings/general",
+    });
+    const settings = page.getByRole("dialog", { name: "Settings" });
+
+    await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("textbox", { name: "Instructions" })).toHaveValue("");
+    await expect.element(settings).toHaveAttribute("data-open");
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(settings).not.toBeInTheDocument();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("lets a focused field save itself when Esc closes the window around it", async () => {
+    const onBlur = vi.fn();
     await using _screen = await render(
       <AppRouteModal label="Settings">
-        <CommitOnBlurField onCommit={onCommit} />
+        <input aria-label="Instructions" onBlur={onBlur} />
       </AppRouteModal>,
       { router: "/settings/general" },
     );
@@ -25,21 +52,13 @@ describe("AppRouteModal", () => {
     await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
     await userEvent.keyboard("{Escape}");
 
-    expect(onCommit).toHaveBeenCalledWith("Keep titles short");
+    expect(onBlur).toHaveBeenCalledOnce();
   });
 
   // regression: #42075. Navigation: Back (mod+[) leaves the Settings route without closing the dialog.
   it("commits a focused field when the route goes back", async () => {
     const onCommit = vi.fn();
-    function SettingsRoute() {
-      const pathname = useLocation({ select: (location) => location.pathname });
-      return pathname.startsWith("/settings") ? (
-        <AppRouteModal label="Settings">
-          <CommitOnBlurField onCommit={onCommit} />
-        </AppRouteModal>
-      ) : null;
-    }
-    await using screen = await render(<SettingsRoute />, { router: "/" });
+    await using screen = await render(<SettingsRoute onCommit={onCommit} />, { router: "/" });
     // The app redirects /settings, and the router skips onBeforeNavigate after a redirect.
     screen.router!.routeTree.update({
       beforeLoad: ({ location }: { location: { pathname: string } }) => {

@@ -1,270 +1,306 @@
-import {
-  type EnvironmentId,
-  ServerProvider,
-  ServerProviderUsageWindow,
-  UsageProviderKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
-  type LimitPace,
+  collectLimitAccounts,
+  collectLimitPools,
+  type LimitAccount,
+  type LimitPool,
+  type LimitPoolWindow,
+  type LimitPresentations,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { Fragment, useLayoutEffect, useState } from "react";
+import {
+  collectLimitNotices,
+  formatDuration,
+  formatResetsIn,
+  limitWindowLabel,
+} from "@t3tools/shared/usageLimitsCopy";
+import { useGT, useMessages } from "gt-react";
+import type { ReactNode } from "react";
 
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
-import { observeResize } from "../../lib/observeResize";
+import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { UsageLimitsPooled } from "./UsageLimitsPooled";
-import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
-import { PROVIDER_PRESENTATION } from "./usageProviders";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
+import { providerClients } from "../settings/providerDriverMeta";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
-const PACE: Record<LimitPace, { readonly label: string; readonly icon: typeof GaugeIcon }> = {
-  ahead: {
-    label: msg("Ahead of pace: spending faster than the window elapses"),
-    icon: TrendingUpIcon,
-  },
-  on: { label: msg("On pace with the window"), icon: GaugeIcon },
-  under: {
-    label: msg("Under pace: headroom left for the rest of the window"),
-    icon: TrendingDownIcon,
-  },
-};
+const NEARLY_SPENT = 10;
+const ROWS_CLASS = "grid grid-cols-[minmax(0,auto)_minmax(3rem,1fr)_auto_auto] gap-x-3";
+const ROW_CLASS = "col-span-full grid h-7 grid-cols-subgrid items-center text-xs";
 
-export function barColor(driver: ServerProvider["driver"]): string {
-  const presentation = Object.values(PROVIDER_PRESENTATION).find(
-    (entry) => entry.driverKind === driver,
-  );
-  return presentation?.color ?? "var(--foreground)";
-}
-
-export function PaceIcon({ pace }: { readonly pace: LimitPace }) {
-  const Icon = PACE[pace].icon;
-  const m = useMessages();
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={m(PACE[pace].label)}
-          className="inline-flex text-muted-foreground"
-        />
-      }
-      label={m(PACE[pace].label)}
-    >
-      <Icon className="size-3.5" aria-hidden />
-    </SharedTooltipTrigger>
-  );
-}
-
-// The tick sits in a transparent gap cut from the bar, clamped so it stays inside at 0% and 100%.
-// The gap is a clip-path slot rather than a mask: a mask composites its layer and re-antialiases
-// the bar's rounded ends, and the polygon reaches 1px past the box so only the slot edges clip.
-function paceMarkStyles(timeLeft: number | null) {
-  if (timeLeft === null) return null;
-  const at = `clamp(3px, ${timeLeft}%, calc(100% - 3px))`;
-  const [left, right] = [`calc(${at} - 3px)`, `calc(${at} + 3px)`];
-  const [near, far] = ["-1px", "calc(100% + 1px)"];
-  return {
-    tick: { left: at },
-    gap: {
-      clipPath: `polygon(${near} ${near}, ${left} ${near}, ${left} ${far}, ${right} ${far}, ${right} ${near}, ${far} ${near}, ${far} ${far}, ${near} ${far})`,
-    },
-    // For a track painted on an element that also draws focus rings, which a clip would cut.
-    gappedTrack: {
-      backgroundColor: "transparent",
-      backgroundImage: `linear-gradient(to right, var(--color-muted) ${left}, transparent ${left}, transparent ${right}, var(--color-muted) ${right})`,
-    },
-  };
-}
-
-/**
- * Pace mark styles for the bar given the returned ref. Below 6px there is no room for the gap
- * and tick, so the bar draws neither, as the mobile bars do.
- */
-export function usePaceMark(timeLeft: number | null) {
-  const [bar, setBar] = useState<HTMLElement | null>(null);
-  const [roomy, setRoomy] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the bar DOM width before paint and remeasures through a ResizeObserver
-  useLayoutEffect(() => {
-    if (!bar) return;
-    const measure = () => setRoomy(bar.getBoundingClientRect().width >= 6);
-    measure();
-    return observeResize(bar, measure);
-  }, [bar]);
-  return [setBar, roomy ? paceMarkStyles(timeLeft) : null] as const;
-}
-
-function WindowBar({
-  color,
-  window,
-  now,
+function LimitCells({
+  label,
+  remaining,
+  when,
+  nested = false,
 }: {
-  readonly color: string;
-  readonly window: ServerProviderUsageWindow;
-  readonly now: number;
+  readonly label: string;
+  readonly remaining: number;
+  /** What happens next, such as when the limit resets. */
+  readonly when: string | null;
+  readonly nested?: boolean;
 }) {
-  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const gt = useGT();
-  const m = useMessages();
-  const remaining = remainingPercent(window);
-  const timeLeft = paceRemainingPercent(window, now);
-  const [barRef, paceMark] = usePaceMark(timeLeft);
-  const resetsIn = formatResetsIn(window, now, m);
-  const resetsAt = window.resetsAt
-    ? formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)
-    : null;
-  const label = window.label;
-  const summary =
-    timeLeft === null
-      ? resetsIn
-        ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ remaining }}% left`
-      : resetsIn
-        ? gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left, ${{ resetsIn }}`
-        : gt`${{ label }}: ${{ remaining }}% left, ${{ timeLeft }}% of the window left`;
-
+  const nearlySpent = remaining <= NEARLY_SPENT;
   return (
-    <SharedTooltipTrigger
-      render={
-        <div
-          ref={barRef}
-          role="img"
-          aria-label={summary}
-          tabIndex={0}
-          className="relative h-6 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        />
-      }
-      label={
-        <>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-foreground">
-              {timeLeft !== null
-                ? gt`${{ remaining }}% left · ${{ timeLeft }}% of the window left`
-                : gt`${{ remaining }}% left`}
-            </span>
-            {timeLeft !== null ? (
-              <span className="text-muted-foreground">
-                <T>The line is where even spending would be.</T>
-              </span>
-            ) : null}
-            {resetsAt ? (
-              <span className="text-muted-foreground">
-                {resetsIn
-                  ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
-                  : gt`Resets ${{ resetsAt }}`}
-              </span>
-            ) : null}
-          </div>
-        </>
-      }
-    >
-      {/* Clip both layers so the gap exposes even a translucent composer surface. */}
-      <div className="absolute inset-0" style={paceMark?.gap}>
-        <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
-        {remaining > 0 ? (
-          <div
-            className="absolute inset-y-1.5 left-0 rounded-full"
-            style={{ width: `${remaining}%`, backgroundColor: color }}
-          />
-        ) : null}
-      </div>
-      {paceMark ? (
+    <>
+      <span
+        className={cn(
+          "max-w-44 truncate text-left",
+          nested ? "ps-3 text-secondary-label" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </span>
+      <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-accent">
         <span
-          aria-hidden
-          className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-          style={paceMark.tick}
+          className={cn("block h-full rounded-full", nearlySpent ? "bg-error" : "bg-foreground")}
+          style={{ width: `${remaining}%` }}
         />
-      ) : null}
-    </SharedTooltipTrigger>
+      </span>
+      <span
+        className={cn(
+          "text-end font-medium whitespace-nowrap tabular-nums",
+          nearlySpent ? "text-error-foreground" : "text-foreground",
+        )}
+      >
+        {gt`${{ remaining }}% left`}
+      </span>
+      <span className="text-end whitespace-nowrap text-secondary-label tabular-nums">{when}</span>
+    </>
   );
 }
 
+/** One account's limits, for the composer. */
 export function LimitWindows({
-  driver,
-  accentColor,
   windows,
   now,
-  compact = false,
 }: {
-  readonly driver: ServerProvider["driver"];
-  readonly accentColor?: string | undefined;
   readonly windows: ReadonlyArray<ServerProviderUsageWindow>;
   readonly now: number;
-  readonly compact?: boolean;
 }) {
-  const color = normalizeProviderAccentColor(accentColor) ?? barColor(driver);
-  const gt = useGT();
   const m = useMessages();
   return (
-    <div
-      className={
-        compact
-          ? "grid grid-cols-[minmax(0,9rem)_minmax(3rem,1fr)_auto] gap-x-3 gap-y-0.5"
-          : "grid grid-cols-[11rem_minmax(0,1fr)_7rem] gap-x-4 gap-y-1"
-      }
-    >
-      {windows.map((window) => {
-        const pace = paceOf(window, now);
-        const resetsIn = formatResetsIn(window, now, m);
-        return (
-          <Fragment key={window.id}>
-            <span className="flex min-w-0 items-center gap-2 text-xs">
-              <span className="truncate text-muted-foreground">{window.label}</span>
-              <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-                {gt`${{ remaining: remainingPercent(window) }}% left`}
-              </span>
-            </span>
-            <WindowBar color={color} window={window} now={now} />
-            <span className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-              {pace ? <PaceIcon pace={pace} /> : null}
-              <span className="ms-auto shrink-0">{resetsIn ?? ""}</span>
-            </span>
-          </Fragment>
-        );
-      })}
+    <div className={ROWS_CLASS}>
+      {windows.map((window) => (
+        <div key={window.id} className={ROW_CLASS}>
+          <LimitCells
+            label={limitWindowLabel(window, m)}
+            remaining={remainingPercent(window)}
+            when={formatResetsIn(window, now, m)}
+          />
+        </div>
+      ))}
     </div>
   );
 }
 
-export function UsageLimitsSection({
-  selectedEnvironmentIds,
-  hiddenProviders,
+const accountLabel = (account: LimitAccount) =>
+  account.displayName ?? providerClients.get(account.driver)?.label ?? String(account.driver);
+
+function DetailRow({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="contents">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-foreground tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+/** Whose limit it is, where that account is signed in, and how its use compares with the clock. */
+function LimitDetails({
+  account,
+  window,
   now,
 }: {
-  readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
-  readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
+  readonly account: LimitAccount;
+  readonly window: ServerProviderUsageWindow;
   readonly now: number;
 }) {
+  const gt = useGT();
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const timeLeft = paceRemainingPercent(window, now);
+  const pace = paceOf(window, now);
+  return (
+    <dl className="grid w-72 max-w-full grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+      <DetailRow label={gt({ context: "the account a usage limit belongs to" })`Account`}>
+        {accountLabel(account)}
+        {account.email ? (
+          <RedactedSensitiveText
+            value={account.email}
+            ariaLabel={gt`Toggle account email visibility`}
+            revealTooltip={gt`Click to reveal email`}
+            hideTooltip={gt`Click to hide email`}
+            className="block max-w-full truncate"
+          />
+        ) : null}
+      </DetailRow>
+      {account.plan ? (
+        <DetailRow label={gt({ context: "subscription plan" })`Plan`}>{account.plan}</DetailRow>
+      ) : null}
+      <DetailRow label={gt`Signed in on`}>
+        {account.environments.map((environment) => environment.label).join(", ")}
+      </DetailRow>
+      {window.resetsAt ? (
+        <DetailRow label={gt({ context: "when the usage window resets" })`Resets`}>
+          {formatUpcomingTimestamp(window.resetsAt, timestampFormat, now, undefined, m)}
+        </DetailRow>
+      ) : null}
+      {timeLeft === null ? null : (
+        <DetailRow label={gt({ context: "how fast a usage limit is spent" })`Pace`}>
+          {pace === "ahead"
+            ? gt`Ahead of pace, ${{ timeLeft }}% of the time is left`
+            : pace === "under"
+              ? gt`Under pace, ${{ timeLeft }}% of the time is left`
+              : gt`On pace, ${{ timeLeft }}% of the time is left`}
+        </DetailRow>
+      )}
+    </dl>
+  );
+}
+
+function AccountLimit({
+  account,
+  window,
+  label,
+  nested = false,
+  now,
+}: {
+  readonly account: LimitAccount;
+  readonly window: ServerProviderUsageWindow;
+  readonly label: string;
+  readonly nested?: boolean;
+  readonly now: number;
+}) {
+  const m = useMessages();
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        render={<button type="button" />}
+        className={cn(
+          ROW_CLASS,
+          "rounded-lg px-2 outline-none transition-colors duration-120 hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-accent pointer-coarse:h-10 max-sm:h-10",
+        )}
+      >
+        <LimitCells
+          label={label}
+          nested={nested}
+          remaining={remainingPercent(window)}
+          when={formatResetsIn(window, now, m)}
+        />
+      </PopoverTrigger>
+      <PopoverPopup side="top" padding="compact">
+        <LimitDetails account={account} window={window} now={now} />
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+/** One account fills the row; several share it, each with a row of its own below. */
+function PoolRows({ pool, now }: { readonly pool: LimitPoolWindow; readonly now: number }) {
+  const gt = useGT();
+  const m = useMessages();
+  const [first, ...others] = pool.members;
+  if (first === undefined) return null;
+  const label = limitWindowLabel(first.window, m);
+  if (others.length === 0) {
+    return <AccountLimit account={first.account} window={first.window} label={label} now={now} />;
+  }
+  const refill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
+  return (
+    <>
+      <div className={cn(ROW_CLASS, "px-2")}>
+        <LimitCells
+          label={label}
+          remaining={pool.remainingPercent}
+          when={
+            refill === undefined
+              ? null
+              : gt`+${{ percent: refill.restoresPercent }}% in ${{ duration: formatDuration(refill.at - now, m) }}`
+          }
+        />
+      </div>
+      {pool.members.map((member) => (
+        <AccountLimit
+          key={member.account.key}
+          account={member.account}
+          window={member.window}
+          label={accountLabel(member.account)}
+          nested
+          now={now}
+        />
+      ))}
+    </>
+  );
+}
+
+function ProviderLimits({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
+  const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
+  return (
+    <section aria-label={label} className="flex min-w-0 flex-col gap-1">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <ProviderInstanceIcon driverKind={pool.driver} displayName={label} iconClassName="size-4" />
+        {label}
+      </h2>
+      <div className={cn(ROWS_CLASS, "-mx-2")}>
+        {pool.windows.map((window) => (
+          <PoolRows key={`${window.kind}:${window.id}`} pool={window} now={now} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const readFailed = (provider: ServerProvider) =>
+  provider.usageLimits?.unavailable?.reason === "probeFailed";
+
+/** How much is left of each subscription. Draws nothing when no agent reports a limit. */
+export function UsageLimits({
+  selectedEnvironmentIds,
+}: {
+  readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
+}) {
+  const m = useMessages();
+  const now = Date.parse(`${useNowMinute()}:00Z`);
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const hiddenDrivers = new Set<ServerProvider["driver"]>(
-    [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
+  const chosen = [...presentations].filter(
+    ([id]) => selectedEnvironmentIds === null || selectedEnvironmentIds.has(id),
   );
-  const isVisible = (driver: ServerProvider["driver"]) => !hiddenDrivers.has(driver);
-  const selected = new Map(
-    [...presentations].flatMap(([id, presentation]) => {
-      if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
-      const config = presentation.serverConfig;
-      if (hiddenDrivers.size === 0 || config === null) return [[id, presentation] as const];
-      return [
-        [
-          id,
-          {
-            ...presentation,
-            serverConfig: {
-              ...config,
-              providers: config.providers.filter((provider) => isVisible(provider.driver)),
-            },
-          },
-        ] as const,
-      ];
-    }),
+  // Limits remembered for a workstation that is offline are old and no longer name their account,
+  // so they would repeat an account that a connected one reports.
+  const connected = chosen.filter(([, { connection }]) => connection.phase === "connected");
+  const selected: LimitPresentations = new Map(connected.length > 0 ? connected : chosen);
+  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const failures = collectLimitNotices(
+    new Map(
+      [...selected].map(([id, { entry, serverConfig }]) => [
+        id,
+        { entry, serverConfig: { providers: (serverConfig?.providers ?? []).filter(readFailed) } },
+      ]),
+    ),
+    m,
   );
-  return <UsageLimitsPooled presentations={selected} now={now} />;
+  if (pools.length === 0 && failures.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-x-12 gap-y-6 md:grid-cols-2">
+        {pools.map((pool) => (
+          <ProviderLimits key={pool.driver} pool={pool} now={now} />
+        ))}
+      </div>
+      {failures.map((failure) => (
+        <p key={failure} className="text-xs text-secondary-label">
+          {failure}
+        </p>
+      ))}
+    </div>
+  );
 }

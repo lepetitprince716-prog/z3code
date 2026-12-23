@@ -17,6 +17,7 @@ import {
   NativeAppIconReference,
   TurnItemId,
   EnvironmentThemeId,
+  WorkstationOrigin,
 } from "@t3tools/contracts";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -127,10 +128,15 @@ const isPreviewDependencyPath = (filePath: string, path: Path.Path) =>
   !filePath.split(/[\\/]/).some((segment) => segment.startsWith(".")) &&
   PREVIEW_ASSET_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 
+/** Kinds that can be an HTML page name the page that asked for the link, which may frame it. */
+const framedClaims = { pageOrigin: Schema.optional(WorkstationOrigin) };
+const decodePageOrigin = Schema.decodeUnknownOption(WorkstationOrigin);
+
 const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("workspace-file"),
+    ...framedClaims,
     workspaceRoot: Schema.String,
     baseRelativePath: Schema.String,
     /** The opened page, which the files it requests are tracked under; absent on older URLs. */
@@ -147,6 +153,7 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("media-file-exact"),
+    ...framedClaims,
     filePath: Schema.String,
     download: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
@@ -156,6 +163,7 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("attachment"),
+    ...framedClaims,
     attachmentId: Schema.String,
     download: Schema.optionalKey(Schema.Boolean),
     fileName: Schema.optionalKey(Schema.String),
@@ -211,6 +219,7 @@ export type ResolvedAsset =
       readonly mimeType?: string;
       readonly file?: OpenMediaFile;
       readonly renderIntent?: "file-preview";
+      readonly pageOrigin?: string | undefined;
     }
   | {
       readonly kind: "bytes";
@@ -625,6 +634,8 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   readonly resource: AssetResource;
   readonly workspaceRoot?: string;
   readonly projectFaviconPath?: string;
+  /** The page the asking session is bound to, from the session itself and never from a request. */
+  readonly pageOrigin?: string | undefined;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -942,6 +953,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       Math.ceil(expiresAt / HTML_ATTACHMENT_TOKEN_BUCKET_MS) * HTML_ATTACHMENT_TOKEN_BUCKET_MS;
     claims = { ...claims, expiresAt };
   }
+  if (
+    claims.kind === "workspace-file" ||
+    claims.kind === "media-file-exact" ||
+    claims.kind === "attachment"
+  ) {
+    claims = { ...claims, pageOrigin: Option.getOrUndefined(decodePageOrigin(input.pageOrigin)) };
+  }
   const encodedPayload = base64UrlEncode(encodeAssetClaims(claims));
   const signer = yield* AssetSigner.AssetSigner;
   const signature = yield* signer
@@ -1003,6 +1021,7 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       ...(claims.download ? { download: true } : {}),
       ...(claims.fileName !== undefined ? { fileName: claims.fileName } : {}),
       ...(claims.mimeType !== undefined ? { mimeType: claims.mimeType } : {}),
+      pageOrigin: claims.pageOrigin,
     } satisfies ResolvedAsset;
   }
 
@@ -1097,6 +1116,7 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
           path: canonicalFile,
           mimeType,
           file,
+          pageOrigin: claims.pageOrigin,
           ...(claims.download ? { download: true, fileName: path.basename(canonicalFile) } : {}),
         } satisfies ResolvedAsset)
       : null;
@@ -1133,6 +1153,11 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     previewEntry: decodedPath === claims.entryFileName,
   });
   return workspaceFile
-    ? ({ kind: "file", path: workspaceFile, renderIntent: "file-preview" } satisfies ResolvedAsset)
+    ? ({
+        kind: "file",
+        path: workspaceFile,
+        renderIntent: "file-preview",
+        pageOrigin: claims.pageOrigin,
+      } satisfies ResolvedAsset)
     : null;
 });

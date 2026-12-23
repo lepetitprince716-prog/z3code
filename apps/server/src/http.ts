@@ -74,9 +74,7 @@ import { requestUrl } from "./requestUrl.ts";
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-const HTML_CONTENT_SECURITY_POLICY = attachmentContentSecurityPolicy(
-  scriptHashes(FILE_PREVIEW_SCROLL_SCRIPT),
-);
+const HTML_SCRIPT_HASHES = scriptHashes(FILE_PREVIEW_SCROLL_SCRIPT);
 
 const XML_DOCUMENT_MIME_TYPE_PATTERN = /(?:\/xml(?:$|-)|\+xml$)/i;
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
@@ -119,6 +117,7 @@ export function assetResponseHeaders(
     readonly download?: boolean;
     readonly fileName?: string;
     readonly mimeType?: string;
+    readonly pageOrigin?: string | undefined;
   },
 ): Record<string, string> {
   const base = { "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" };
@@ -138,7 +137,10 @@ export function assetResponseHeaders(
     return {
       ...base,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY,
+      "Content-Security-Policy": attachmentContentSecurityPolicy(
+        HTML_SCRIPT_HASHES,
+        options?.pageOrigin,
+      ),
     };
   }
   return {
@@ -259,6 +261,7 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
     readonly renderIntent?: "file-preview";
+    readonly pageOrigin?: string | undefined;
   },
   rangeHeader?: string,
   ifRangeHeader?: string,

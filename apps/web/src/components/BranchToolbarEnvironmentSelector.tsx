@@ -1,5 +1,5 @@
 import { ComposerSelectControl } from "./chat/ComposerControl";
-import { ComposerContextLabel } from "./ComposerContextLabel";
+import { COMPOSER_CONTEXT_FIXED_CLASS, ComposerContextLabel } from "./ComposerContextLabel";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -63,18 +63,10 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     label: env.label,
   }));
 
-  // Match the xs control's height and padding: the composer strip has no min-height,
-  // and its glass seam assumes that height even when this label is the only control.
   if (envLocked || onEnvironmentChange === undefined) {
     const lockedRow = (
-      <span
-        className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
-        data-composer-context-control
-      >
-        <EnvironmentMachineIcon
-          kind={activeEnvironment?.machine ?? "server"}
-          className="size-3 shrink-0"
-        />
+      <span className={COMPOSER_CONTEXT_FIXED_CLASS} data-composer-context-control>
+        <EnvironmentMachineIcon kind={activeEnvironment?.machine ?? "server"} />
         <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
       </span>
     );
@@ -99,7 +91,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       <SharedTooltipTrigger
         render={
           <ComposerSelectControl
-            size="xs"
+            size="strip"
             className="min-w-0 max-w-full"
             aria-label={gt`Run on`}
             data-composer-shortcut="composer.host"
@@ -113,10 +105,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           </>
         }
       >
-        <EnvironmentMachineIcon
-          kind={activeEnvironment?.machine ?? "server"}
-          className="size-3 shrink-0"
-        />
+        <EnvironmentMachineIcon kind={activeEnvironment?.machine ?? "server"} />
         <ComposerContextLabel>
           <SelectValue />
         </ComposerContextLabel>
@@ -154,8 +143,8 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                     onEnvironmentChange === undefined && env.environmentId !== environmentId
                   }
                 >
-                  <span className="flex w-full min-w-0 items-center gap-1.5">
-                    <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+                  <span className="flex w-full min-w-0 items-center gap-2">
+                    <EnvironmentMachineIcon kind={env.machine} className="shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{env.label}</span>
                     <ProjectPinButton
                       name={env.label}

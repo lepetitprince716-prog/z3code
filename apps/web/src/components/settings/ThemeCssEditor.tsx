@@ -78,7 +78,7 @@ export function ThemeCssEditor({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden rounded-lg border border-input bg-code text-foreground focus-within:border-ring focus-within:ring-3 focus-within:ring-inset focus-within:ring-ring/24">
+      <div className="overflow-hidden rounded-lg border border-input bg-code text-foreground transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring focus-within:ring-inset">
         <textarea
           aria-label={gt`Custom CSS`}
           aria-describedby={hintId}
@@ -97,7 +97,7 @@ export function ThemeCssEditor({
           onSelect={(event) => updatePosition(event.currentTarget)}
           onKeyDown={handleKeyDown}
         />
-        <div className="flex items-center justify-between border-t border-input px-3 py-1 font-mono text-xs">
+        <div className="flex items-center justify-between px-3 pb-2 font-mono text-secondary-label text-xs">
           <span>CSS</span>
           <span>
             <T>

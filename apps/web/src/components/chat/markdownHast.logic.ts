@@ -27,6 +27,13 @@ export function hastPlainTextDeep(node: unknown): string {
   return node.children.map(hastPlainTextDeep).join("");
 }
 
+const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
+
+/** Whether a table cell holds text to read, not a value: wider than about 16 Latin letters. */
+export function isTableProse(text: string): boolean {
+  return text.length + (text.match(WIDE_CHARACTER)?.length ?? 0) > 16;
+}
+
 export function hastHasText(node: unknown): boolean {
   if (!node || typeof node !== "object") return false;
   if (

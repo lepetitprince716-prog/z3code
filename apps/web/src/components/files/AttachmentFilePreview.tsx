@@ -10,10 +10,10 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { filePreviewKind, FILE_TEXT_PREVIEW_MAX_BYTES } from "@t3tools/shared/filePreview";
 import {
-  ChevronRightIcon,
   DownloadIcon,
   FolderOpenIcon,
   MessageSquarePlusIcon,
+  RefreshCw,
   Trash2Icon,
   WrapTextIcon,
   XIcon,
@@ -37,10 +37,9 @@ import { toastManager } from "~/components/ui/toast";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useFileContextMenu } from "~/fileContextMenu";
-import { cn } from "~/lib/utils";
 
 import type { AttachPreviewFile } from "../media/mediaContent";
-import { localFileUrl } from "./archiveImageUrl";
+import { LOCAL_PAGE_MAX_BYTES, localFileUrl } from "./archiveImageUrl";
 import { PreviewImage } from "./PreviewImage";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
@@ -106,16 +105,6 @@ export function AttachmentFilePreview(props: {
   const isLocalFile = !!props.file || isClientHost;
   const kind = filePreviewKind(props);
   const delimiter = filePreviewDelimiter(props);
-  const renderedMode =
-    kind === "mermaid"
-      ? "mermaid"
-      : kind === "markdown"
-        ? "markdown"
-        : kind === "html"
-          ? "html"
-          : delimiter
-            ? "table"
-            : null;
   const attachmentId =
     props.asset && "attachmentId" in props.asset ? props.asset.attachmentId : undefined;
   const gt = useGT();
@@ -145,7 +134,7 @@ export function AttachmentFilePreview(props: {
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -177,7 +166,6 @@ export function AttachmentFilePreview(props: {
   const [localUrl, setLocalUrl] = useState<{ file: Blob; url: string } | null>(null);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [renderedPreferred, setRendered] = useState(true);
-  const rendered = renderedPreferred;
   const [revision, setRevision] = useState(0);
   const [content, setContent] = useState<{ text: string; truncated: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +180,7 @@ export function AttachmentFilePreview(props: {
     setError(null);
     let revoke: (() => void) | undefined;
     let disposed = false;
-    void localFileUrl(file, props.name).then(
+    void localFileUrl(file, { name: props.name, mimeType: props.mimeType }).then(
       (local) => {
         if (disposed) return local.revoke();
         revoke = local.revoke;
@@ -208,7 +196,7 @@ export function AttachmentFilePreview(props: {
       setLocalUrl(null);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must read the local file again.
-  }, [props.file, props.name, revision]);
+  }, [props.file, props.name, props.mimeType, revision]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
   useEffect(() => {
     if (props.file) return;
@@ -219,7 +207,7 @@ export function AttachmentFilePreview(props: {
     void refresh()
       .then((url) => {
         if (cancelled) return;
-        if (!url) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!url) throw new Error(m(msg("Reconnect to the workstation and try again.")));
         authorizedAt.current = Date.now();
         setRemoteUrl(url);
       })
@@ -233,6 +221,19 @@ export function AttachmentFilePreview(props: {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry must reauthorize the remote file.
   }, [props.file, refresh, revision]);
   const url = props.file ? (localUrl?.file === props.file ? localUrl.url : null) : remoteUrl;
+  const renderedMode =
+    kind === "mermaid"
+      ? "mermaid"
+      : kind === "markdown"
+        ? "markdown"
+        : kind === "html"
+          ? props.file && props.file.size > LOCAL_PAGE_MAX_BYTES
+            ? null
+            : "html"
+          : delimiter
+            ? "table"
+            : null;
+  const rendered = renderedPreferred && renderedMode !== null;
   const streamsText =
     kind === "text" &&
     (props.sizeBytes > FILE_TEXT_PREVIEW_MAX_BYTES ||
@@ -251,7 +252,7 @@ export function AttachmentFilePreview(props: {
       if (!file && Date.now() - authorizedAt.current > STALE_URL_MS) {
         const target = await refresh();
         if (controller.signal.aborted) return;
-        if (!target) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!target) throw new Error(m(msg("Reconnect to the workstation and try again.")));
         authorizedAt.current = Date.now();
         if (target !== url) {
           setRemoteUrl(target);
@@ -271,7 +272,7 @@ export function AttachmentFilePreview(props: {
       if (!controller.signal.aborted) setContent(result);
     })().catch((cause: unknown) => {
       if (!controller.signal.aborted)
-        setContentError(thrownErrorMessage(cause, m) ?? m(msg("Could not load this file.")));
+        setContentError(thrownErrorMessage(cause, m) ?? m(msg("Couldn't load this file.")));
     });
     return () => controller.abort();
   }, [url, needsText, streamsText, revision, props.sizeBytes, props.file, refresh]);
@@ -290,7 +291,7 @@ export function AttachmentFilePreview(props: {
   const readFile = async () => {
     if (props.file) return props.file;
     const target = await prepareDownload();
-    if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
+    if (!target) throw new Error(gt`Reconnect to the workstation and try again.`);
     const response = await fetch(target);
     if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
     return response.blob();
@@ -313,7 +314,7 @@ export function AttachmentFilePreview(props: {
         const cause = Cause.squash(result.cause);
         toastManager.add({
           type: "error",
-          title: gt`Could not save file`,
+          title: gt`Couldn't save file`,
           description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
         });
       }
@@ -380,7 +381,7 @@ export function AttachmentFilePreview(props: {
   ) : kind === "html" ? (
     <BrowserDocumentFrame src={url} title={props.name} />
   ) : kind === "audio" && browserCanPlayAudio(props) ? (
-    <AudioPreview src={url} name={props.name} onError={() => setError(gt`Unable to load audio.`)} />
+    <AudioPreview src={url} name={props.name} onError={() => setError(gt`Couldn't load audio.`)} />
   ) : kind === "video" ? (
     <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
       <video
@@ -389,7 +390,7 @@ export function AttachmentFilePreview(props: {
         src={url}
         aria-label={props.name}
         className="max-h-full max-w-full"
-        onError={() => setError(gt`Unable to load video.`)}
+        onError={() => setError(gt`Couldn't load video.`)}
       />
     </div>
   ) : kind === "image" ? (
@@ -405,7 +406,7 @@ export function AttachmentFilePreview(props: {
       <p className="text-sm font-medium">
         <T>No preview for this file</T>
       </p>
-      <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+      <p className="max-w-sm text-sm text-muted-foreground">
         {extension ? (
           <T>
             Save it to open in an app that supports <Var>{extension}</Var> files.
@@ -423,24 +424,25 @@ export function AttachmentFilePreview(props: {
     </div>
   );
 
-  const breadcrumb = (
-    <div className="flex min-w-0 flex-1 items-center text-xs">
-      <span className="shrink-0 px-0.5 text-muted-foreground">
-        {props.origin ?? gt`Attachment`}
-      </span>
-      <ChevronRightIcon className="mx-1 size-3.5 shrink-0 text-muted-foreground/60" />
-      <span aria-current="page" className="min-w-0 truncate px-0.5 font-medium text-foreground">
-        {props.name}
-      </span>
+  const heading = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+      <span className="min-w-0 truncate text-foreground">{props.name}</span>
       {props.sizeBytes > 0 ? (
-        <span className="ml-2 shrink-0 text-muted-foreground">
-          {formatAttachmentSize(props.sizeBytes, messages, locale)}
-        </span>
+        <span className="shrink-0">{formatAttachmentSize(props.sizeBytes, messages, locale)}</span>
       ) : null}
+      <span className="shrink-0">{props.origin ?? gt`Attachment`}</span>
     </div>
   );
   const actions = (
     <>
+      {kind === "html" && rendered && url ? (
+        <FileSurfaceAction
+          label={gt`Reload file`}
+          onPress={() => setRevision((value) => value + 1)}
+        >
+          <RefreshCw className="size-3.5" />
+        </FileSurfaceAction>
+      ) : null}
       {showsRawText ? (
         <FileSurfaceAction
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
@@ -479,7 +481,7 @@ export function AttachmentFilePreview(props: {
             if (!copy) {
               toastManager.add({
                 type: "error",
-                title: gt`Could not copy file`,
+                title: gt`Couldn't copy file`,
                 description: gt`Wait for the file to finish loading before copying.`,
               });
               return;
@@ -489,7 +491,7 @@ export function AttachmentFilePreview(props: {
               .catch((cause: unknown) =>
                 toastManager.add({
                   type: "error",
-                  title: gt`Could not copy file`,
+                  title: gt`Couldn't copy file`,
                   description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
                 }),
               );
@@ -547,8 +549,8 @@ export function AttachmentFilePreview(props: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className={cn(FILE_SURFACE_SUBHEADER_CLASS)} data-surface-subheader>
-        {breadcrumb}
+      <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+        {heading}
         {actions}
       </div>
       {visibleContent?.truncated ? (

@@ -29,10 +29,17 @@ test(
 
     await browser.addInitScript(() => {
       const send = WebSocket.prototype.send;
+      let released = false;
+      document.addEventListener("release-branch-search", () => (released = true), { once: true });
       WebSocket.prototype.send = function (data) {
         if (typeof data === "string") {
           const request = JSON.parse(data);
-          if (request?.tag === "vcs.listRefs" && request.payload?.query === "feature-omega") {
+          // Opening the picker also refreshes its branches, which can ask again after the release.
+          if (
+            !released &&
+            request?.tag === "vcs.listRefs" &&
+            request.payload?.query === "feature-omega"
+          ) {
             document.documentElement.dataset.branchSearch = "pending";
             document.addEventListener("release-branch-search", () => send.call(this, data), {
               once: true,
@@ -49,13 +56,13 @@ test(
     await newTask.waitFor({ timeout: 60_000 });
     await newTask.click();
     await screen.getByRole("combobox", "Base branch").tap();
-    const search = browser.locator('input[placeholder="Search refs..."]');
+    const search = browser.locator('input[placeholder="Search branches…"]');
     await screen.getByRole("option", "feature-000").waitFor();
     await search.fill("feature-omega");
     await browser.locator('html[data-branch-search="pending"]').waitFor({ state: "attached" });
     const matchingRef = screen.getByRole("option", "feature-omega");
-    const emptyMessage = screen.getByText("No refs found.", { exact: true });
-    const loadingMessage = screen.getByText("Loading refs...", { exact: true });
+    const emptyMessage = screen.getByText("No branches found.", { exact: true });
+    const loadingMessage = screen.getByText("Loading branches…", { exact: true });
     try {
       await app.screenshot("pending-base-branch-search");
       await expect(emptyMessage).toBeHidden();

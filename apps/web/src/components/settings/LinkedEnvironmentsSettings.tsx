@@ -1,12 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkBackBlockLabel,
-  linkBatchFailureLabel,
+  linkFailureText,
   linkWithMintedCode,
 } from "@t3tools/client-runtime/link-batch";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ANOTHER_ADDRESS, linkRequestFailureMessage } from "@t3tools/client-runtime/link-request";
 import {
   AuthAccessWriteScope,
+  AuthSettingsWriteScope,
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkSummary,
@@ -24,14 +26,12 @@ import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { useEnvironment } from "~/state/environments";
+import { useEnvironment, useEnvironments } from "~/state/environments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines, useLinkBackOffers } from "~/state/peerLinks";
-import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { serverEnvironment } from "~/state/server";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { Button } from "../ui/button";
@@ -50,13 +50,17 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineSelect } from "./LinkMachineSelect";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { InertControl, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFoldedText } from "./SettingsFold";
+import { SettingsListRow } from "./SettingsListRow";
+import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
-import { m as resolveMessage } from "../../i18n/messages";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { type MessageResolver, m as resolveMessage } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -64,7 +68,7 @@ import { useSearchableSetting } from "./settingsSearch";
 const UNLINK_COMMAND_LABEL = "unlink environment";
 const LINK_COMMAND_LABEL = "link environment";
 
-const failureToast = (title: string, description: string, fullDescription?: boolean) =>
+const failureToast = (title: string, description: string | null, fullDescription?: boolean) =>
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -79,7 +83,7 @@ const failureToast = (title: string, description: string, fullDescription?: bool
 const linkFailureToast = (title: string, failure: unknown) =>
   failureToast(
     title,
-    String(failure),
+    thrownErrorMessage(failure, resolveMessage),
     typeof failure === "object" &&
       failure !== null &&
       "_tag" in failure &&
@@ -101,11 +105,33 @@ export function WorkstationLinkSettings() {
         <WorkstationLinkSwitch
           key={environment.environmentId}
           environmentId={environment.environmentId}
-          label={environment.label}
+          label={settingsScopeEnvironmentLabel(environment, environments)}
           enabled={environment.serverConfig?.settings.linkedEnvironmentsEnabled === true}
         />
       ))}
     </SettingsSection>
+  );
+}
+
+/** Greys out a control that saves a workstation's settings when this client may not. */
+function WorkstationSettingControl({
+  environmentId,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const canSave = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const { environments } = useEnvironments();
+  const environment = environments.find((item) => item.environmentId === environmentId);
+  if (canSave || !environment) return children;
+  return (
+    <InertControl
+      reason={gt`This connection lacks permission to change settings on ${{ environment: settingsScopeEnvironmentLabel(environment, environments) }}.`}
+    >
+      {children}
+    </InertControl>
   );
 }
 
@@ -120,47 +146,38 @@ function WorkstationLinkSwitch({
 }) {
   const gt = useGT();
   const settings = useEnvironment(environmentId)?.serverConfig?.settings;
-  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useAtomCommand(serverEnvironment.updateSettings, "workstation link preference");
+  const update = useUpdateEnvironmentSettings(environmentId);
   return (
     <>
       <SettingsRow
         title={label}
         description={
           enabled
-            ? gt`Can send and receive tasks over links you create. Switching off lets running tasks finish.`
-            : gt`Only browser access. Enable links here and on the other workstation to delegate tasks.`
+            ? gt`Sends and receives tasks over the links you create.`
+            : gt`Turn on here and on the other workstation to send tasks between them.`
         }
         control={
-          <Switch
-            aria-label={gt`Allow links on ${{ workstation: label }}`}
-            checked={enabled}
-            disabled={!canSave}
-            onCheckedChange={(checked) =>
-              void update({
-                environmentId,
-                input: { patch: { linkedEnvironmentsEnabled: Boolean(checked) } },
-              })
-            }
-          />
+          <WorkstationSettingControl environmentId={environmentId}>
+            <Switch
+              aria-label={gt`Allow links on ${{ workstation: label }}`}
+              checked={enabled}
+              onCheckedChange={(checked) => update({ linkedEnvironmentsEnabled: checked })}
+            />
+          </WorkstationSettingControl>
         }
       />
       {enabled && settings ? (
         <SettingsRow
           title={gt`Dispatch without asking from ${{ workstation: label }}`}
-          description={gt`Send tasks to all linked workstations without a click. Only the link access level and the agent’s permission mode limit what it can do.`}
+          description={gt`The link's access and the agent's own permission mode still limit what it can do.`}
           control={
-            <Switch
-              aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
-              checked={settings.dispatchWithoutAsking}
-              disabled={!canSave}
-              onCheckedChange={(checked) =>
-                void update({
-                  environmentId,
-                  input: { patch: { dispatchWithoutAsking: Boolean(checked) } },
-                })
-              }
-            />
+            <WorkstationSettingControl environmentId={environmentId}>
+              <Switch
+                aria-label={gt`Dispatch without asking from ${{ workstation: label }}`}
+                checked={settings.dispatchWithoutAsking}
+                onCheckedChange={(checked) => update({ dispatchWithoutAsking: checked })}
+              />
+            </WorkstationSettingControl>
           }
         />
       ) : null}
@@ -201,6 +218,14 @@ export function LinkedEnvironmentsSettings({
   // A batch needs at least two other machines this app has saved.
   const { environments } = useEnvironments();
   const otherMachines = environments.length - 1;
+  const linkedMachines = (links.data?.links ?? []).map(
+    (link) =>
+      environments.find((item) => item.environmentId === link.environmentId) ?? {
+        environmentId: link.environmentId,
+        label: link.label,
+        displayUrl: link.urls[0] ?? null,
+      },
+  );
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
@@ -217,24 +242,27 @@ export function LinkedEnvironmentsSettings({
       }
     >
       {links.error ? (
-        <SettingsRow title={gt`Could not load linked environments`} description={links.error} />
+        <SettingsEmpty title={gt`Couldn't load the links`} role="alert">
+          <SettingsFoldedText summary={gt`Details`}>{links.error}</SettingsFoldedText>
+        </SettingsEmpty>
       ) : !links.data ? (
-        <SettingsRow title={gt`Loading linked environments…`} role="status" />
+        <SettingsEmpty title={gt`Loading links…`} role="status" />
       ) : links.data.links.length === 0 ? (
-        <SettingsRow
-          title={gt`No linked environments`}
-          description={gt`Create a one-way link so agents here can send tasks to another workstation.`}
+        <SettingsEmpty
+          title={<T>No task links yet</T>}
+          description={gt`Over a link, agents here can start and follow threads on another workstation.`}
         />
       ) : (
-        links.data.links.map((link) => (
+        links.data.links.map((link, index) => (
           <LinkedEnvironmentRow
             key={link.environmentId}
             environmentId={environmentId}
             link={{
               ...link,
-              label:
-                environments.find((item) => item.environmentId === link.environmentId)?.label ??
-                link.label,
+              label: settingsScopeEnvironmentLabel(linkedMachines[index]!, [
+                ...environments,
+                ...linkedMachines,
+              ]),
             }}
           />
         ))
@@ -255,76 +283,76 @@ function LinkedEnvironmentRow({
   const nowMinute = useNowMinute();
   const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
   const settings = useEnvironment(environmentId)?.serverConfig?.settings;
-  const canSave = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useAtomCommand(
-    serverEnvironment.updateSettings,
-    "workstation dispatch preference",
-  );
+  const update = useUpdateEnvironmentSettings(environmentId);
   const automatic = settings?.dispatchWithoutAskingTo ?? [];
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
-  const status = peerLinkStatusText(health, gt);
+  const status = peerLinkStatusText(health, gt, m);
+  const [open, setOpen] = useState(false);
   return (
-    <div className={ITEM_ROW_CLASSNAME}>
-      <div className={ITEM_ROW_INNER_CLASSNAME}>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <ConnectionStatusDot
-              tooltipText={status}
-              dotClassName={
-                health.kind === "reachable"
-                  ? health.expiresInDays === null
-                    ? "bg-success"
-                    : "bg-warning"
-                  : health.kind === "expired" || health.kind === "failing"
-                    ? "bg-destructive"
-                    : "bg-muted-foreground/30"
-              }
-              pingClassName={null}
-            />
-            <h3 className="text-sm font-medium text-foreground">{link.label}</h3>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {m(accessConfig[link.access].label)} · {status}
-            {link.urls.some((url) => url.startsWith("http://")) ? gt` · Unencrypted HTTP` : null}
-          </p>
-          <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
-          {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
-            <label className="mt-2 flex items-center gap-2 text-xs">
-              <Checkbox
-                checked={automatic.includes(link.environmentId)}
-                disabled={!canSave}
-                onCheckedChange={(checked) =>
-                  void update({
-                    environmentId,
-                    input: {
-                      patch: {
+    <SettingsListRow
+      icon={
+        <ConnectionStatusDot
+          tooltipText={status}
+          dotClassName={
+            health.kind === "reachable"
+              ? health.expiresInDays === null
+                ? "bg-success"
+                : "bg-warning"
+              : health.kind === "expired" || health.kind === "failing"
+                ? "bg-destructive"
+                : "bg-secondary-label"
+          }
+        />
+      }
+      title={link.label}
+      subtitle={`${m(accessConfig[link.access].label)} · ${status}`}
+      expanded={open}
+      onOpen={() => setOpen((current) => !current)}
+      detail={
+        open ? (
+          <div className="grid gap-3 text-xs">
+            <ul className="wrap-anywhere text-muted-foreground select-text">
+              {link.urls.map((url) => (
+                <li key={url}>
+                  {url}
+                  {url.startsWith("http://") ? gt` · Unencrypted HTTP` : null}
+                </li>
+              ))}
+            </ul>
+            {link.access !== "read-only" && !settings?.dispatchWithoutAsking ? (
+              <WorkstationSettingControl environmentId={environmentId}>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={automatic.includes(link.environmentId)}
+                    onCheckedChange={(checked) =>
+                      update({
                         dispatchWithoutAskingTo: checked
                           ? [...automatic, link.environmentId]
                           : automatic.filter((id) => id !== link.environmentId),
-                      },
-                    },
-                  })
-                }
-              />
-              {gt`Dispatch to ${{ workstation: link.label }} without asking`}
-            </label>
-          ) : null}
-        </div>
-        {canUnlink ? (
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-            <Button
-              size="xs"
-              variant="destructive-outline"
-              disabled={busy}
-              onClick={() => void forget()}
-            >
-              {busy ? gt`Forgetting…` : gt`Forget`}
-            </Button>
+                      })
+                    }
+                  />
+                  {gt`Dispatch to ${{ workstation: link.label }} without asking`}
+                </label>
+              </WorkstationSettingControl>
+            ) : null}
+            {canUnlink ? (
+              <div>
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  disabled={busy}
+                  onClick={() => void forget()}
+                >
+                  {busy ? gt`Forgetting…` : gt`Forget`}
+                </Button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
-    </div>
+        ) : null
+      }
+    />
   );
 }
 
@@ -339,8 +367,8 @@ function LinkEnvironmentAction({ environmentId }: { readonly environmentId: Envi
       trigger={
         <DialogTrigger
           render={
-            <Button size="xs" variant="default">
-              <PlusIcon className="size-3" />
+            <Button size="sm" variant="outline">
+              <PlusIcon />
               {gt({ context: "verb, links an environment" })`Link`}
             </Button>
           }
@@ -382,7 +410,11 @@ export function LinkEnvironmentDialog({
   const m = useMessages();
   const setOpen = onOpenChange;
   // Named in the title: from the map, nothing else on screen says which machine is linking.
-  const source = useEnvironment(environmentId);
+  const { environments } = useEnvironments();
+  const sourceEnvironment = environments.find((item) => item.environmentId === environmentId);
+  const source = sourceEnvironment
+    ? { label: settingsScopeEnvironmentLabel(sourceEnvironment, environments) }
+    : null;
   const machines = useLinkableMachines(environmentId, open);
   // Null until the user picks; with no other machines known, only an address is left.
   const [choice, setChoice] = useState<string | null>(prefill?.choice ?? null);
@@ -447,7 +479,7 @@ export function LinkEnvironmentDialog({
     if (Result.isSuccess(minted)) return minted.success;
     setMintFailed((failed) => new Set(failed).add(targetId));
     failureToast(
-      gt`Could not link the environment`,
+      gt`Couldn't link the workstation`,
       linkRequestFailureMessage(minted.failure, resolveMessage),
     );
     return null;
@@ -520,13 +552,13 @@ export function LinkEnvironmentDialog({
       });
       if (back?.kind === "failed") {
         failureToast(
-          gt`Could not link ${{ target: names.target }} back to ${{ source: names.source }}`,
-          back.detail ?? linkBatchFailureLabel(back.failure, m),
+          gt`Couldn't link ${{ target: names.target }} back to ${{ source: names.source }}`,
+          linkFailureText(back, m),
         );
       }
       handleOpenChange(false);
     } else if (!isAtomCommandInterrupted(result)) {
-      linkFailureToast(gt`Could not link the environment`, squashAtomCommandFailure(result));
+      linkFailureToast(gt`Couldn't link the workstation`, squashAtomCommandFailure(result));
     }
   };
   return (
@@ -542,9 +574,9 @@ export function LinkEnvironmentDialog({
         <DialogHeader>
           <DialogTitle>
             {source === null ? (
-              <T>Link an environment</T>
+              <T>Link a workstation</T>
             ) : machine === null ? (
-              gt`Link ${{ label: source.label }} to another machine`
+              gt`Link ${{ label: source.label }} to another workstation`
             ) : (
               gt`Link ${{ source: source.label }} to ${{ target: machine.label }}`
             )}
@@ -552,7 +584,8 @@ export function LinkEnvironmentDialog({
           <DialogDescription>
             <T>
               Agents here can then launch, message and wait on threads there. It appears under
-              Authorized clients in that environment's Sharing & access, where it can be revoked.
+              Authorized devices in that workstation&apos;s Sharing &amp; access, where it can be
+              revoked.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -604,8 +637,8 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      This app has no address for <Var>{machine.label}</Var> that another machine
-                      can reach. Enter its HTTP or HTTPS address.
+                      This app has no address for <Var>{machine.label}</Var> that another
+                      workstation can reach. Enter its HTTP or HTTPS address.
                     </T>
                   </span>
                 ) : null}
@@ -643,8 +676,8 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      Create a link on <Var>{machine.label}</Var>: Settings → Sharing & access →
-                      Authorized clients → Create link, then paste its code here.
+                      Create a link on <Var>{machine.label}</Var>: Settings → Sharing &amp; access →
+                      Create link, then paste its code here.
                     </T>
                   </span>
                 ) : null}
@@ -678,7 +711,7 @@ export function LinkEnvironmentDialog({
             ) : null}
           </form>
         </DialogPanel>
-        <DialogFooter variant="bare">
+        <DialogFooter>
           <DialogClose disabled={busy} render={<Button variant="outline" type="button" />}>
             <T>Cancel</T>
           </DialogClose>
@@ -692,13 +725,19 @@ export function LinkEnvironmentDialog({
 }
 
 /** What a link's health means for the user, in a sentence. */
-export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof useGT>): string {
+export function peerLinkStatusText(
+  health: PeerLinkHealth,
+  gt: ReturnType<typeof useGT>,
+  m: MessageResolver,
+): string {
   return health.kind === "expired"
     ? gt`Expired. Link it again with a new pairing code.`
     : health.kind === "unreachable"
-      ? (health.detail ?? gt`Not answering right now.`)
+      ? health.detail === null
+        ? gt`Not answering right now.`
+        : serverFailureText(health.detail, m)
       : health.kind === "failing"
-        ? health.detail
+        ? serverFailureText(health.detail, m)
         : health.expiresInDays !== null
           ? gt`${plural(
               { days: health.expiresInDays },
@@ -717,8 +756,8 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
   const [busy, setBusy] = useState(false);
   const forget = async () => {
     const confirmed = await (requestConfirmDialog(
-      gt`Forget ${{ label: link.label }}? Agents here stop working there, and their session on ${{ label: link.label }} ends too if it answers.`,
-      { variant: "destructive" },
+      gt`Forget ${{ label: link.label }}? Agents here stop working there, and their sign-in to ${{ label: link.label }} ends too if it answers.`,
+      { variant: "destructive", confirmLabel: gt`Forget` },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
     setBusy(true);
@@ -729,11 +768,14 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
         toastManager.add({
           type: "warning",
           title: gt`${{ label: link.label }} did not answer`,
-          description: gt`Revoke "z3code · …" in ${{ label: link.label }}'s Sharing & access to end the session there too.`,
+          description: gt`Revoke "z3code · …" in ${{ label: link.label }}'s Sharing & access to end its access there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(
+        gt`Couldn't forget the link`,
+        thrownErrorMessage(squashAtomCommandFailure(result), resolveMessage),
+      );
     }
   };
   return { busy, forget };

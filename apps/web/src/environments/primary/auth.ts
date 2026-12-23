@@ -63,9 +63,13 @@ export class PrimaryEnvironmentRequestError extends Schema.TaggedError<PrimaryEn
   }
 
   override get message(): string {
-    return m(
-      msg`Primary environment request failed during ${{ operation: this.operation }} (HTTP ${{ status: this.status }}).`,
-    );
+    return isTransportError(this.cause)
+      ? m(
+          msg(
+            "Couldn't reach this workstation. Check that z3code is running there, then try again.",
+          ),
+        )
+      : m(msg`This workstation could not answer (HTTP ${{ status: this.status }}). Try again.`);
   }
 }
 
@@ -79,7 +83,7 @@ export class PrimaryEnvironmentPairingCredentialRejectedError extends Schema.Tag
   },
 ) {
   override get message(): string {
-    return m(msg("Invalid pairing token. Check the token and try again."));
+    return m(msg("That pairing code did not work. It may be used or expired, so get a new one."));
   }
 }
 
@@ -91,7 +95,7 @@ export class PrimaryEnvironmentAuthSessionTimeoutError extends Schema.TaggedErro
   },
 ) {
   override get message(): string {
-    return m(msg("Timed out waiting for authenticated session after bootstrap."));
+    return m(msg("Timed out waiting to sign in. Open the pairing link again."));
   }
 }
 
@@ -102,9 +106,11 @@ export class PrimaryEnvironmentPairingCredentialRequiredError extends Schema.Tag
   },
 ) {
   override get message(): string {
-    return m(msg("Enter a pairing token to continue."));
+    return m(msg("Enter a pairing code to continue."));
   }
 }
+
+const isPairingCredentialRejected = Schema.is(PrimaryEnvironmentPairingCredentialRejectedError);
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
 
@@ -321,7 +327,7 @@ async function bootstrapServerAuth(urlCredential: string | null): Promise<Server
     return {
       status: "requires-auth",
       auth: currentSession.auth,
-      errorMessage: thrownErrorMessage(error, m) ?? m(msg("Authentication failed.")),
+      errorMessage: thrownErrorMessage(error, m) ?? m(msg("Sign-in failed.")),
     };
   }
 }
@@ -341,6 +347,11 @@ export async function submitServerAuthCredential(credential: string): Promise<vo
   bootstrapPromise = null;
   explicitPairingRequested = false;
   stripPairingTokenFromUrl();
+}
+
+/** Whether a pairing failed only for its code, on a device that has a session of its own. */
+export async function isSignedInDespite(pairingError: unknown): Promise<boolean> {
+  return isPairingCredentialRejected(pairingError) && (await fetchSessionState()).authenticated;
 }
 
 export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGateState> {

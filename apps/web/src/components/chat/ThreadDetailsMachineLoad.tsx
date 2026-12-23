@@ -110,27 +110,21 @@ function DiskTooltip({
             : gt`Running low on disk space`}
         </span>
       ) : null}
-      <div
-        className={
-          hasWarning
-            ? "mt-1.5 flex flex-col gap-0.5 border-t border-border/60 pt-1.5"
-            : "flex flex-col gap-0.5"
-        }
-      >
+      <div className={hasWarning ? "mt-1.5 flex flex-col gap-0.5 pt-1" : "flex flex-col gap-0.5"}>
         <span className="text-foreground">{summaryHeadline}</span>
         <span className="text-muted-foreground">{summaryDetail}</span>
       </div>
       {showDiskBreakdown ? (
-        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 tabular-nums">
+        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 pt-1 tabular-nums">
           {storage.disks.map((disk) => (
             <div key={disk.mount} className="col-span-3 grid grid-cols-subgrid items-baseline">
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-foreground">{disk.displayName}</span>
                 {disk.isT3Storage ? (
-                  <span className="shrink-0 text-3xs text-muted-foreground">z3code</span>
+                  <span className="shrink-0 text-2xs text-muted-foreground">z3code</span>
                 ) : null}
               </span>
-              <span className="whitespace-nowrap text-end text-foreground/80">
+              <span className="whitespace-nowrap text-end text-foreground">
                 {`${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`}
               </span>
               <span className="whitespace-nowrap text-end text-muted-foreground">
@@ -187,35 +181,32 @@ export function ThreadDetailsMachineLoad({
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
-      title={gt`Machine load`}
+      title={gt`Workstation load`}
       showHeading={false}
-      data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "machine load row label" })`CPU`}
-          fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
-          tone={cpuTone}
-          muted
-          value={
-            snapshot.cpuUtilization === null
-              ? gt`Unavailable`
-              : `${percentOf(snapshot.cpuUtilization)}%`
-          }
-          tooltip={
-            <span className="text-foreground">
-              {cpuTone === null
-                ? gt`${plural(
-                    { count: snapshot.cpuCount },
-                    {
-                      one: part`${{ count: snapshot.cpuCount }} CPU`,
-                      other: part`${{ count: snapshot.cpuCount }} CPUs`,
-                    },
-                  )}`
-                : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
-            </span>
-          }
-        />
+      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-sm">
+        {snapshot.cpuUtilization === null ? null : (
+          <UsageRow
+            label={gt({ context: "machine load row label" })`CPU`}
+            fill={percentOf(snapshot.cpuUtilization)}
+            tone={cpuTone}
+            muted
+            value={`${percentOf(snapshot.cpuUtilization)}%`}
+            tooltip={
+              <span className="text-foreground">
+                {cpuTone === null
+                  ? gt`${plural(
+                      { count: snapshot.cpuCount },
+                      {
+                        one: part`${{ count: snapshot.cpuCount }} CPU`,
+                        other: part`${{ count: snapshot.cpuCount }} CPUs`,
+                      },
+                    )}`
+                  : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
+              </span>
+            }
+          />
+        )}
         <UsageRow
           label={gt({ context: "machine load row label" })`Memory`}
           fill={

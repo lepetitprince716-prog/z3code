@@ -6,6 +6,7 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
+import { StartScreenPlaceholder } from "../components/StartScreenPlaceholder";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
@@ -69,10 +70,12 @@ function IndexDraftLanding() {
           }));
         }}
       />
-    ) : null;
+    ) : (
+      <StartScreenPlaceholder />
+    );
   }
   // A pending environment cannot prove the workspace is empty.
-  return bootstrapped ? <NoProjectsHero /> : null;
+  return bootstrapped ? <NoProjectsHero /> : <StartScreenPlaceholder />;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
@@ -87,7 +90,7 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
       <Empty className="flex-1">
         <EmptyHeader className="max-w-md">
           <EmptyTitle>
-            <T>Couldn’t start a new thread</T>
+            <T>Couldn&apos;t start a new thread</T>
           </EmptyTitle>
           <EmptyDescription>
             <T>The project is still available. Try opening the draft again.</T>

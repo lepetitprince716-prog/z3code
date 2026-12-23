@@ -11,6 +11,9 @@ import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const mocks = vi.hoisted(() => ({
+  scoped: false,
+  machines: [{ environmentId: "nucbox", label: "nucbox", displayUrl: "http://nucbox:3737" }],
+  update: vi.fn(),
   link: vi.fn(async (_request: unknown): Promise<unknown> => undefined),
 }));
 
@@ -30,14 +33,29 @@ vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: ((environmentId: string | null) =>
     environmentId === "nucbox" ? { environmentId, label: "nucbox" } : null) as never,
+  useEnvironments: (() => ({
+    environments: mocks.machines.map((machine) => ({
+      ...machine,
+      connection: { phase: "connected" },
+      serverConfig: { environment: { capabilities: { peerLinks: true } }, settings: {} },
+    })),
+  })) as never,
+}));
+vi.mock(import("../../hooks/useSettings"), async (original) => ({
+  ...(await original()),
+  useUpdateEnvironmentSettings: (() => mocks.update) as never,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   usePreparedConnection: (() => Option.none()) as never,
-  useEnvironmentScope: (() => false) as never,
+  useEnvironmentScope: (() => mocks.scoped) as never,
 }));
 
-import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
+import {
+  LinkEnvironmentDialog,
+  type LinkEnvironmentPrefill,
+  WorkstationLinkSettings,
+} from "./LinkedEnvironmentsSettings";
 
 const sourceId = EnvironmentId.make("mac");
 const vmId = EnvironmentId.make("vm");
@@ -124,5 +142,50 @@ describe("LinkEnvironmentDialog", () => {
     await vi.waitFor(() => expect(mocks.link).toHaveBeenCalledOnce());
     expect(linkInput()).toMatchObject({ url: "https://other.example" });
     expect(linkInput()).not.toHaveProperty("expectedEnvironmentId");
+  });
+});
+
+describe("WorkstationLinkSettings", () => {
+  it.each([true, false])(
+    "lets only a client that may save settings allow links (%s)",
+    async (scoped) => {
+      mocks.scoped = scoped;
+      mocks.update.mockReset();
+      await using screen = await render(
+        <AppAtomRegistryProvider>
+          <WorkstationLinkSettings />
+        </AppAtomRegistryProvider>,
+      );
+      mocks.scoped = false;
+      const toggle = screen.getByRole("switch", { includeHidden: true });
+      expect(toggle.element().closest("[inert]") === null).toBe(scoped);
+      if (!scoped) return;
+      await userEvent.click(toggle);
+      expect(mocks.update).toHaveBeenCalledWith({ linkedEnvironmentsEnabled: true });
+    },
+  );
+
+  it("tells workstations with the same name apart by their address", async () => {
+    const before = mocks.machines;
+    mocks.machines = [
+      { environmentId: "a", label: "Studio", displayUrl: "http://desk:3737" },
+      { environmentId: "b", label: "Studio", displayUrl: "http://attic:3737" },
+    ];
+    using _machines = { [Symbol.dispose]: () => void (mocks.machines = before) };
+    await using screen = await render(
+      <AppAtomRegistryProvider>
+        <WorkstationLinkSettings />
+        <LinkEnvironmentDialog
+          environmentId={EnvironmentId.make("a")}
+          open
+          onOpenChange={() => {}}
+        />
+      </AppAtomRegistryProvider>,
+    );
+    await expect
+      .element(page.getByText("Link Studio · desk:3737 to another workstation"))
+      .toBeVisible();
+    await expect.element(screen.getByText("Studio · desk:3737", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Studio · attic:3737", { exact: true })).toBeVisible();
   });
 });

@@ -146,18 +146,18 @@ const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number)
 function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   const count = strained.length;
   const groups = new Set(strained.map((entry) => titleGroup(entry.kinds[0]!)));
-  if (groups.size > 1) return gt`${{ count }} machines need attention`;
+  if (groups.size > 1) return gt`${{ count }} workstations need attention`;
   switch ([...groups][0]!) {
     case "memory":
-      return gt`${{ count }} machines are low on memory`;
+      return gt`${{ count }} workstations are low on memory`;
     case "disk":
-      return gt`${{ count }} machines are almost out of disk space`;
+      return gt`${{ count }} workstations are almost out of disk space`;
     default:
-      return gt`${{ count }} machines are overloaded`;
+      return gt`${{ count }} workstations are overloaded`;
   }
 }
 
-function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
+export function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string {
   switch (kind) {
     case "memory":
       return name === null ? gt`Low on memory` : gt`${{ name }} is low on memory`;
@@ -167,12 +167,16 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
         : gt`${{ name }} is almost out of disk space`;
     case "cpu":
     case "io":
-      return name === null ? gt`Machine overloaded` : gt`${{ name }} is overloaded`;
+      return name === null ? gt`Workstation overloaded` : gt`${{ name }} is overloaded`;
   }
 }
 
 /** Without a single machine's reading, the disk explanation leaves out the free space. */
-function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure | null): string {
+export function kindExplanation(
+  gt: GT,
+  kind: HostPressureKind,
+  pressure: HostPressure | null,
+): string {
   switch (kind) {
     case "memory":
       return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
@@ -307,7 +311,7 @@ function HostPressureAgentRow(props: {
           disabled={forceStop.stoppingThreadId === threadId}
           onClick={() => void forceStop.forceStopThread(threadId)}
         >
-          {forceStop.stoppingThreadId === threadId ? <T>Force stopping...</T> : <T>Force stop</T>}
+          {forceStop.stoppingThreadId === threadId ? <T>Force stopping…</T> : <T>Force stop</T>}
         </InlineButton>
       ) : null}
     </li>

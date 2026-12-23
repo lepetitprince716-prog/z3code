@@ -16,7 +16,7 @@ test(
     const openTabs = async () => {
       await screen.getByRole("button", /^Agent See/).tap();
       await screen.getByRole("link", /^note\.md/).tap();
-      await screen.getByRole("button", "Add panel surface").tap();
+      await screen.getByRole("button", "Add a panel").tap();
       await screen.getByRole("menuitem", /^Terminal/).tap();
       await screen.getByRole("button", "Close Terminal 1", { exact: true }).waitFor();
     };
@@ -27,7 +27,7 @@ test(
     const tabs = () =>
       browser.evaluate(() =>
         Array.from(
-          document.querySelectorAll("[data-right-panel-tab-list] [data-active-tab]"),
+          document.querySelectorAll("[data-right-panel-tabbar] [data-active-tab]"),
           (tab) => {
             const { left, top, width, height } = tab.getBoundingClientRect();
             return { x: left + width / 2, y: top + height / 2, label: tab.textContent };

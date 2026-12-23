@@ -1,12 +1,12 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
-import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+import { FolderPlusIcon } from "lucide-react";
 
 import { openCommandPalette } from "../commandPaletteBus";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { usePrimaryEnvironmentId } from "../state/environments";
+import { START_TITLE_CLASS } from "./chat/DraftHeroHeadline";
 import { Button } from "./ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 
 export function NoProjectsHero() {
@@ -22,37 +22,24 @@ export function NoProjectsHero() {
       role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
-        <Empty size="hero" className="flex-1">
-          <div className="w-full max-w-lg px-8 py-12">
-            <EmptyHeader className="max-w-none">
-              <EmptyTitle>
-                <T>What should we work on?</T>
-              </EmptyTitle>
-              <EmptyDescription>
-                {scratchTargetEnvironmentId === null
-                  ? gt`Add a project to start your first thread.`
-                  : gt`Add a project, or start without one.`}
-              </EmptyDescription>
-              <div className="mt-6 flex justify-center gap-2">
-                <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
-                  <PlusIcon className="size-4" />
-                  <T>Add project</T>
-                </Button>
-                {scratchTargetEnvironmentId === null ? null : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
-                  >
-                    <MessageSquareDashedIcon className="size-4" />
-                    <T>Start without a project</T>
-                  </Button>
-                )}
-              </div>
-            </EmptyHeader>
-          </div>
-        </Empty>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8">
+        <h1 className={START_TITLE_CLASS}>
+          <T>What should we work on?</T>
+        </h1>
+        <div className="flex flex-col items-center gap-2">
+          <Button onClick={() => openCommandPalette({ open: "add-project" })}>
+            <FolderPlusIcon />
+            <T>Add project</T>
+          </Button>
+          {scratchTargetEnvironmentId === null ? null : (
+            <Button
+              variant="ghost-muted"
+              onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
+            >
+              <T>Start without a project</T>
+            </Button>
+          )}
+        </div>
       </div>
     </SidebarInset>
   );

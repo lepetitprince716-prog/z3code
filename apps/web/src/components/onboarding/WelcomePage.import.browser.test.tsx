@@ -41,6 +41,7 @@ const state = vi.hoisted(() => ({
   waitForProject: vi.fn(),
   scanError: null as string | null,
   scanPending: false,
+  scanRefreshing: false,
   wizardRequested: false,
   wizardLoaded: Promise.withResolvers<void>(),
 }));
@@ -116,7 +117,7 @@ vi.mock(import("../../onboarding/useProjectScans"), async (original) => {
         return {
           environmentId,
           data: (state.scanPending ? null : { candidates, truncated: false }) as never,
-          isPending: state.scanPending,
+          isPending: state.scanPending || state.scanRefreshing,
           error: state.scanError,
           refresh: state.refreshScan,
         };
@@ -305,6 +306,7 @@ function setup() {
   state.waitForProject.mockReset().mockImplementation(waitForRecordedProject);
   state.scanError = null;
   state.scanPending = false;
+  state.scanRefreshing = false;
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
   return now;
 }
@@ -363,7 +365,8 @@ it("checks installed agents on request rather than when the page mounts", async 
   await using _screen = await mountWelcome({ findProjects: false });
   expect(state.refreshProviders).not.toHaveBeenCalled();
   expect(pageText()).toContain("Not checked");
-  expect(button("Check now").getAttribute("aria-label")).toBe("Check installed agents");
+  // The visible words are the name, so voice control can use them.
+  expect(button("Check now").getAttribute("aria-label")).toBeNull();
   await click("Check now");
   expect(state.refreshProviders).toHaveBeenCalledExactlyOnceWith({
     environmentId: primaryId,
@@ -395,7 +398,9 @@ it("waits for a ready agent to start, and Start without an agent still finishes 
   using _now = setup();
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
   await using _screen = await mountWelcome();
-  expect(button("Start").disabled).toBe(true);
+  // Checking for an agent takes the place of Start until one is ready.
+  expect(button("Check now").disabled).toBe(false);
+  expect(() => button("Start")).toThrow();
   // With no agent turned on there is no history to look through.
   expect(pageText()).not.toContain("Find my projects");
   expect(state.scan).not.toHaveBeenCalled();
@@ -403,4 +408,27 @@ it("waits for a ready agent to start, and Start without an agent still finishes 
   await click("Start without an agent");
   await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
   expect(state.createProject).not.toHaveBeenCalled();
+});
+
+it("says that no project was found and keeps its button in place while it looks again", async () => {
+  using _now = setup();
+  appAtomRegistry.set(candidatesAtom(), []);
+  await using screen = await mountWelcome();
+  await expect
+    .element(screen.getByText("No projects found in your Claude Code history."))
+    .toBeVisible();
+
+  const retry = button("Retry");
+  retry.focus();
+  await click("Retry");
+  expect(state.refreshScan).toHaveBeenCalledOnce();
+
+  state.scanRefreshing = true;
+  await screen.rerender(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage environmentId={primaryId} onDone={state.onDone} />
+    </RegistryContext.Provider>,
+  );
+  expect(document.activeElement).toBe(retry);
+  expect(retry.getAttribute("aria-disabled")).toBe("true");
 });

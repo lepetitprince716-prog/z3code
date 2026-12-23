@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { DownloadIcon, CopyIcon, CheckIcon, Code2Icon, EyeIcon, Table2Icon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -72,13 +72,13 @@ import {
   FileSurfaceFailure,
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
+import { PathText } from "../ui/path-text";
 import SourceFilePreview from "./ReadOnlySourcePreview";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { projectFileCacheKey } from "./fileContentRevision";
 import {
-  filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
   resolveFilePreviewPath,
   workspaceAssetResource,
@@ -155,7 +155,7 @@ function WorkspaceImagePreview(props: {
     return (
       <MediaActions source={actionsSource}>
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs leading-relaxed text-destructive">
-          <T>Unable to load workspace image.</T>
+          <T>Couldn&apos;t load workspace image.</T>
         </div>
       </MediaActions>
     );
@@ -235,9 +235,13 @@ export function WorkspaceBrowserPreview(props: {
   const assetUrl = useAssetUrlState(props.environmentId, resource, assetRevision);
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, resource);
   // Servers that report the file's revision let an unchanged page stay loaded; older ones only
-  // offer the workspace mutation, which changes after every command.
+  // offer the workspace mutation, which changes after every command. A manual refresh loads even an
+  // unchanged page again, since a link may have taken the frame elsewhere.
   const fileRevision = assetUrl._tag === "Success" ? assetUrl.fileRevision : undefined;
-  const latestRevision = fileRevision ?? assetRevision;
+  const latestRevision = withRefreshRevision(
+    fileRevision ?? props.workspaceMutationId,
+    props.refreshRevision ?? 0,
+  );
   // The HTML frame keeps the URL it loaded, so it moves only once a re-minted URL has arrived.
   const [frame, setFrame] = useState<HtmlPreviewFrame | null>(null);
   const [endingGrant, setEndingGrant] = useState<string | null>(null);
@@ -388,7 +392,7 @@ function WorkspaceAudioPreview(props: {
   if (assetUrl._tag === "Failure" || (url !== null && failedUrl === url)) {
     return (
       <FileSurfaceFailure
-        message={gt`Unable to load audio.`}
+        message={gt`Couldn't load audio.`}
         onRetry={() => {
           setFailedUrl(null);
           void refreshAssetUrl().catch(() => undefined);
@@ -883,7 +887,7 @@ function FilePreviewPanelContent({
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -928,13 +932,13 @@ function FilePreviewPanelContent({
       return (
         <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
           <Spinner className="size-4" />
-          <T>Checking file access...</T>
+          <T>Checking file access…</T>
         </div>
       );
     }
     return (
       <div className="p-4 text-sm text-muted-foreground">
-        {fileAccess.error ?? gt`This connection cannot read host files.`}
+        {fileAccess.error ?? gt`This connection cannot read files on this workstation.`}
       </div>
     );
   }
@@ -943,11 +947,11 @@ function FilePreviewPanelContent({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {!attachment && relativePath ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
-          <span className="min-w-0 flex-1 truncate text-xs" data-current-file-crumb="true">
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
             {relativePath}
           </span>
           <FileSurfaceAction
-            label={gt`Refresh workspace files`}
+            label={gt`Reload file`}
             onPress={() => {
               if (!isDocument && !isMedia) file.refresh();
               setFileRefreshRevision((value) => value + 1);
@@ -957,16 +961,18 @@ function FilePreviewPanelContent({
           </FileSurfaceAction>
           {absolutePath &&
           (environmentId === primaryEnvironmentId || remoteOpenState.mode !== "local-exec") ? (
-            <OpenInPicker
-              environmentId={environmentId}
-              keybindings={keybindings}
-              availableEditors={availableEditors}
-              enableShortcut={openInShortcutEnabled}
-              openInCwd={absolutePath}
-              openInCwdIsFile={file.isFile}
-              compact
-              fileManagerAction={fileManagerAction}
-            />
+            <div className="px-1 max-md:hidden">
+              <OpenInPicker
+                environmentId={environmentId}
+                keybindings={keybindings}
+                availableEditors={availableEditors}
+                enableShortcut={openInShortcutEnabled}
+                openInCwd={absolutePath}
+                openInCwdIsFile={file.isFile}
+                compact
+                fileManagerAction={fileManagerAction}
+              />
+            </div>
           ) : null}
           {showsRawText ? (
             <FileSurfaceAction
@@ -1031,7 +1037,7 @@ function FilePreviewPanelContent({
       !renderBrowserFile &&
       file.data?.truncated &&
       renderMermaid ? (
-        <div className="shrink-0 border-b border-warning/20 bg-warning-surface px-3 py-1.5 text-2xs text-warning-foreground">
+        <div className="shrink-0 bg-warning-surface px-4 py-2 text-xs text-warning-foreground">
           {gt`${plural(
             { count: file.data.byteLength },
             {
@@ -1042,7 +1048,12 @@ function FilePreviewPanelContent({
         </div>
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          // The file fills the panel, so its code sits on the panel's own surface.
+          className="relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none! [--code-background:var(--background)] after:pointer-events-none after:absolute after:inset-0 after:z-10 data-[workspace-keyboard-focus=moved]:focus:after:ring-2 data-[workspace-keyboard-focus=moved]:focus:after:ring-ring data-[workspace-keyboard-focus=moved]:focus:after:ring-inset"
+          data-workspace-focus-default
+          tabIndex={-1}
+        >
           {relativePath && attachment ? (
             <AttachmentFilePreview
               key={`${environmentId}:${attachment.id}`}
@@ -1126,29 +1137,14 @@ function FilePreviewPanelContent({
               role="alert"
               className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col overflow-auto"
             >
-              <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-xs leading-relaxed">
-                <p className="text-destructive">
-                  {file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
+              <div className="my-auto flex shrink-0 flex-col gap-3 px-6 py-6 text-center text-sm">
+                <p className="text-foreground">{file.error}</p>
+                <p className="font-mono text-xs text-muted-foreground select-all">
+                  <PathText path={attemptedPath ?? absolutePath ?? relativePath} />
                 </p>
-                {attemptedPath ? (
-                  <p className="text-muted-foreground">
-                    <T>
-                      Attempted path
-                      <code className="block break-all font-mono text-foreground select-all">
-                        <Var>{attemptedPath}</Var>
-                      </code>
-                    </T>
-                  </p>
-                ) : null}
                 {!isHostFile ? (
                   <p className="text-muted-foreground">
-                    <T>
-                      Workspace folder:{" "}
-                      <code className="break-all font-mono select-all">
-                        <Var>{file.readError?.cwd ?? cwd}</Var>
-                      </code>
-                      . Check the link's path.
-                    </T>
+                    <T>Check the link's path.</T>
                   </p>
                 ) : null}
               </div>
@@ -1235,7 +1231,7 @@ function LargeFileActions(props: {
     onError: (error) =>
       toastManager.add({
         type: "error",
-        title: gt`Could not copy file`,
+        title: gt`Couldn't copy file`,
         description: error.message,
       }),
   });
@@ -1248,7 +1244,7 @@ function LargeFileActions(props: {
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
-      title: gt`Could not read file`,
+      title: gt`Couldn't read file`,
       description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
     });
   };
@@ -1274,7 +1270,7 @@ function LargeFileActions(props: {
           setSaving(true);
           void (async () => {
             const url = await refreshAssetUrl();
-            if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+            if (!url) throw new Error(gt`Reconnect to the workstation and try again.`);
             const response = await fetch(url);
             if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
             const downloadUrl = URL.createObjectURL(await response.blob());
@@ -1322,7 +1318,7 @@ export function WorkspaceLargeTextPreview(props: {
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
-      title: gt`Could not read file`,
+      title: gt`Couldn't read file`,
       description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
     });
   };
@@ -1344,7 +1340,7 @@ export function WorkspaceLargeTextPreview(props: {
   if (assetUrl._tag === "Failure")
     return (
       <FileSurfaceFailure
-        message={gt`Unable to load file preview.`}
+        message={gt`Couldn't load file preview.`}
         onRetry={() => {
           setRevision((value) => value + 1);
           void refreshAssetUrl().catch(showError);

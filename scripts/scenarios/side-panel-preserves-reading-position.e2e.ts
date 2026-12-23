@@ -22,7 +22,7 @@ test(
     });
     await browser.setViewport({ width: 1440, height: 1000 });
     await t3.open(thread);
-    await screen.getByRole("button", "Toggle thread details panel").tap();
+    await screen.getByRole("button", "Toggle thread details").tap();
     await screen.getByRole("textbox").fill(text);
     await screen.getByRole("textbox").press("Enter");
     await screen.getByText("second fixture turn complete", { exact: false }).waitFor();

@@ -36,7 +36,7 @@ function BrowserRow({ environmentId }: { readonly environmentId: EnvironmentId }
       <T>Checking for ego lite…</T>
     ) : !availability.available ? (
       <T>
-        ego lite is not installed, so agents get no browser tools.{" "}
+        Agents can't use a browser until ego lite is installed.{" "}
         <a
           href={EGO_LITE_URL}
           target="_blank"
@@ -47,10 +47,10 @@ function BrowserRow({ environmentId }: { readonly environmentId: EnvironmentId }
         </a>
       </T>
     ) : availability.version === undefined ? (
-      <T>Agents can use the browser tools, driving ego lite.</T>
+      <T>Agents browse with ego lite.</T>
     ) : (
       <T>
-        Agents can use the browser tools, driving ego lite <Var>{availability.version}</Var>.
+        Agents browse with ego lite <Var>{availability.version}</Var>.
       </T>
     );
   return (

@@ -7,7 +7,6 @@ import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
   resolveBackgroundDraftWorkspaceOptions,
-  shouldDockDraftHeroForSubmission,
   buildExpiredTerminalContextToastCopy,
   deriveComposerSendState,
   boundAttachmentIds,
@@ -97,7 +96,6 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
-import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { environmentPresentations } from "../../state/presentation";
@@ -245,9 +243,6 @@ interface ComposerSendInput {
   readonly activeEnvironmentUnavailable: boolean;
   readonly isSendBusy: boolean;
   readonly sendQueuesBehindSetup: boolean;
-  readonly isDraftHeroState: boolean;
-  readonly panelAnimationsActive: boolean;
-  readonly panelAnimationDurationMs: number;
   readonly keepFullHistory: boolean;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
@@ -265,8 +260,6 @@ interface ComposerSendInput {
   readonly beginLocalDispatch: LocalDispatchState["beginLocalDispatch"];
   readonly resetLocalDispatch: LocalDispatchState["resetLocalDispatch"];
   readonly beginWorktreeSetup: ReturnType<typeof useWorktreeSetup>["begin"];
-  readonly captureDraftHeroComposerRect: () => void;
-  readonly setDockedDraftHeroThreadKey: Dispatch<SetStateAction<string | null>>;
   readonly setSetupQueueSendThreadKey: Dispatch<SetStateAction<string | null>>;
   readonly setOptimisticUserMessages: Dispatch<SetStateAction<ChatMessage[]>>;
   /** Takes ownership of, and later releases, an optimistic message's blob previews. */
@@ -334,9 +327,6 @@ export function useComposerSend(input: ComposerSendInput) {
     activeEnvironmentUnavailable,
     isSendBusy,
     sendQueuesBehindSetup,
-    isDraftHeroState,
-    panelAnimationsActive,
-    panelAnimationDurationMs,
     keepFullHistory,
     freshSessionAvailable,
     resumeCompactionTokens,
@@ -353,8 +343,6 @@ export function useComposerSend(input: ComposerSendInput) {
     beginLocalDispatch,
     resetLocalDispatch,
     beginWorktreeSetup,
-    captureDraftHeroComposerRect,
-    setDockedDraftHeroThreadKey,
     setSetupQueueSendThreadKey,
     setOptimisticUserMessages,
     optimisticBlobPreviews,
@@ -480,7 +468,7 @@ export function useComposerSend(input: ComposerSendInput) {
         ...stackedThreadToast({
           type: "warning",
           title: m(msg("Not connected: message not sent")),
-          description: m(msg("Reconnecting to the environment. Try again once it is connected.")),
+          description: m(msg("Reconnecting to the workstation. Try again once it is connected.")),
         }),
         id: `chat-send-environment-unavailable:${toastSlot}`,
       });
@@ -543,14 +531,14 @@ export function useComposerSend(input: ComposerSendInput) {
       toastManager.add(
         stackedThreadToast({
           type: "warning",
-          title: m(msg("Attached thread is on another machine")),
+          title: m(msg("Attached thread is on another workstation")),
           description:
             owner === null
               ? m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its machine to send.`,
+                  msg`This workstation's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its workstation to send.`,
                 )
               : m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
+                  msg`This workstation's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
                 ),
         }),
       );
@@ -646,7 +634,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(started);
         setThreadError(
           activeThread.id,
-          error instanceof Error ? error.message : m(msg("Could not start a side chat.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't start a side chat.")),
         );
       }
       if (sendsDraft) {
@@ -1040,35 +1028,12 @@ export function useComposerSend(input: ComposerSendInput) {
     // Uploads finish after the message shows as sending; the turn starts once they land.
     if (turnUsesAttachmentUploads) startDraftAttachmentUploads(composerAttachmentsSnapshot);
 
-    if (
-      isCurrentRouteThread() &&
-      multipleModelSelections === null &&
-      shouldDockDraftHeroForSubmission({ isDraftHeroState, activeThreadKey, submissionIntent }) &&
-      activeThreadKey
-    ) {
-      const docking = runMobileComposerTransition(
-        () => {
-          captureDraftHeroComposerRect();
-          setDockedDraftHeroThreadKey(activeThreadKey);
-        },
-        {
-          active: panelAnimationsActive,
-          durationMs: panelAnimationDurationMs,
-        },
-      );
-      // Awaiting only a real transition keeps an inline dock in the same render as the send.
-      if (docking) await docking;
-    }
-
     const attachmentCapabilitiesBeforeDispatch = readLiveAttachmentCapabilities();
     if (draftChangedDuringPreparation()) {
       sendInFlightRef.current = false;
       setThreadError(
         threadIdForSend,
         m(msg("Draft changed while preparing this message. Review it and send again.")),
-      );
-      setDockedDraftHeroThreadKey((currentThreadKey) =>
-        currentThreadKey === activeThreadKey ? null : currentThreadKey,
       );
       return;
     }
@@ -1081,9 +1046,6 @@ export function useComposerSend(input: ComposerSendInput) {
         threadIdForSend,
         attachmentCapabilitiesBeforeDispatch.fileBlockReason ??
           m(msg("This connection cannot change threads.")),
-      );
-      setDockedDraftHeroThreadKey((currentThreadKey) =>
-        currentThreadKey === activeThreadKey ? null : currentThreadKey,
       );
       return;
     }
@@ -1104,9 +1066,6 @@ export function useComposerSend(input: ComposerSendInput) {
           threadIdForSend,
           m(msg("Draft changed while preparing this message. Review it and send again.")),
         );
-        setDockedDraftHeroThreadKey((currentThreadKey) =>
-          currentThreadKey === activeThreadKey ? null : currentThreadKey,
-        );
         return;
       }
       const uploadBlockReason =
@@ -1117,9 +1076,6 @@ export function useComposerSend(input: ComposerSendInput) {
       if (uploadBlockReason !== null) {
         sendInFlightRef.current = false;
         setThreadError(threadIdForSend, uploadBlockReason);
-        setDockedDraftHeroThreadKey((currentThreadKey) =>
-          currentThreadKey === activeThreadKey ? null : currentThreadKey,
-        );
         return;
       }
     }
@@ -1227,9 +1183,6 @@ export function useComposerSend(input: ComposerSendInput) {
         currentRouteThreadKeyRef.current !== routeThreadKey
       ) {
         sendInFlightRef.current = false;
-        setDockedDraftHeroThreadKey((currentThreadKey) =>
-          currentThreadKey === activeThreadKey ? null : currentThreadKey,
-        );
         const notice = approvalRedirectNotice({
           draftChanged,
           declined,
@@ -1498,7 +1451,7 @@ export function useComposerSend(input: ComposerSendInput) {
           toastManager.add(
             stackedThreadToast({
               type: "warning",
-              title: m(msg("Could not open a fresh composer")),
+              title: m(msg("Couldn't open a fresh composer")),
               description: thrownErrorMessage(error, m) ?? undefined,
             }),
           );
@@ -1649,10 +1602,7 @@ export function useComposerSend(input: ComposerSendInput) {
                         failedText,
                         {
                           target: "failed message",
-                          unavailableMessage: msg(
-                            "Clipboard API is unavailable while copying failed message.",
-                          ),
-                          failureMessage: msg("Failed to copy failed message to the clipboard."),
+                          failureMessage: msg("Couldn't copy failed message to the clipboard."),
                         },
                         failedFragment
                           ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: failedFragment }
@@ -1665,7 +1615,7 @@ export function useComposerSend(input: ComposerSendInput) {
                             title:
                               error instanceof Error
                                 ? error.message
-                                : m(msg("Failed to copy failed message to the clipboard.")),
+                                : m(msg("Couldn't copy failed message to the clipboard.")),
                           }),
                         );
                       });
@@ -1696,7 +1646,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(failure);
         setThreadError(
           threadIdForSend,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
+          thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
         );
         if (
           draftId &&
@@ -1708,8 +1658,8 @@ export function useComposerSend(input: ComposerSendInput) {
               title:
                 submissionIntent === "background"
                   ? m(msg("Background task failed"))
-                  : m(msg("Could not start thread")),
-              description: thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
+                  : m(msg("Couldn't start thread")),
+              description: thrownErrorMessage(error, m) ?? m(msg("Couldn't send message.")),
               actionProps: {
                 children: m(msg("Open draft")),
                 onClick: () => {
@@ -1724,9 +1674,6 @@ export function useComposerSend(input: ComposerSendInput) {
     sendInFlightRef.current = false;
     setSetupQueueSendThreadKey((current) => (current === activeThreadKey ? null : current));
     if (!turnStartSucceeded) {
-      setDockedDraftHeroThreadKey((currentThreadKey) =>
-        currentThreadKey === activeThreadKey ? null : currentThreadKey,
-      );
       if (!sendQueuesBehindSetup && isCurrentRouteThread()) resetLocalDispatch();
     }
   };

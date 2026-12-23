@@ -1,3 +1,8 @@
+import {
+  providerCompatibilityText,
+  providerStatusText,
+} from "@t3tools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AgentSessionProjectCandidate,
@@ -27,6 +32,7 @@ import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-rea
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { m } from "../../i18n/messages";
 import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { completeOnboarding } from "../../onboarding/firstRun";
@@ -68,8 +74,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { getProviderSummary } from "../settings/providerStatus";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { AgentRowLayout, ReadyMark, RowIcon } from "./WelcomeAgentSetup";
+import { AppMark } from "../AppMark";
 import { ACPRegistryIcon } from "../Icons";
-import { Button, InlineButton } from "../ui/button";
+import { CodeMarks } from "../ui/code-marks";
+import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { ScrollArea } from "../ui/scroll-area";
@@ -85,13 +93,11 @@ const AddProviderInstanceDialog = lazy(() =>
   })),
 );
 
-const SCAN_LIMIT_MESSAGE = msg(
-  "Scan limit reached. Some projects or conversations may be missing.",
-);
+const SCAN_LIMIT_MESSAGE = msg("Scan limit reached. Some projects or threads may be missing.");
 
 /**
- * First-run page for one computer: its agents, the projects found in agent history, and the
- * phone app. Every part is optional except one ready agent to start chatting.
+ * First-run page for one workstation: its agents, then the projects found in agent history.
+ * Every part is optional except one ready agent to start chatting.
  */
 export function WelcomePage({
   environmentId,
@@ -101,15 +107,23 @@ export function WelcomePage({
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
   readonly reviewProjects?: boolean;
-  // An agent to start setting up on arrival, such as from a chat banner's Set up button.
 }) {
   const { environments } = useEnvironments();
   const gt = useGT();
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
-    gt`this computer`;
+    gt`this workstation`;
   const { readyCount } = useWelcomeAgents(environmentId);
   const agentReady = readyCount > 0;
+  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
+    reportFailure: false,
+  });
+  const [checking, setChecking] = useState(false);
+  const checkAgents = async () => {
+    setChecking(true);
+    await refreshProviders({ environmentId, input: {} });
+    setChecking(false);
+  };
   // Projects wait for an agent, unless Settings opened the page to import projects.
   const projectsOpen = agentReady || reviewProjects;
   // `z3code` on PATH belongs to the primary computer, so only it offers it.
@@ -198,7 +212,7 @@ export function WelcomePage({
         holdPageRef.current = false;
         const errorToast = {
           type: "error",
-          title: gt`Could not finish setup`,
+          title: gt`Couldn't finish setup`,
           description: gt`Your settings could not be saved. Try again.`,
         } as const;
         if (completionErrorToastIdRef.current === null) {
@@ -248,16 +262,23 @@ export function WelcomePage({
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+        <div
+          data-workspace-focus-default
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both outline-none!"
+        >
+          <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-10 pb-8 sm:px-6 sm:pt-16">
+            <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} />
             <AgentsSection
               environmentId={environmentId}
               label={label}
-              isPrimary={isPrimary}
+              checking={checking}
+              // Without an agent, checking is the page's one action and sits in the bar below.
+              onCheck={agentReady ? () => void checkAgents() : null}
               onImportSourceEnabled={() => scans[0]?.refresh()}
             />
             {projectsOpen ? (
-              <div id={`projects:${environmentId}`}>
+              <div id={`projects:${environmentId}`} data-workspace-focus-place>
                 {scanRequested ? (
                   <ProjectsSection
                     environmentId={environmentId}
@@ -275,39 +296,36 @@ export function WelcomePage({
                 )}
               </div>
             ) : null}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              {projectsOpen ? (
-                <span />
-              ) : (
-                <span className="text-sm text-muted-foreground/60">
-                  {gt`Projects · after your first agent is ready`}
-                </span>
-              )}
-              <div className="flex items-center gap-3">
-                {agentReady ? null : (
-                  <InlineButton tone="muted" disabled={isImporting} onClick={start}>
-                    <T>Start without an agent</T>
-                  </InlineButton>
-                )}
-                <Button disabled={!agentReady || isImporting} onClick={start}>
-                  {isImporting
-                    ? selected.length > 0
-                      ? gt`Importing…`
-                      : gt`Starting…`
-                    : newCount > 0
-                      ? gt`${plural(
-                          { count: newCount },
-                          {
-                            one: part`Import ${{ count: newCount }} project and start`,
-                            other: part`Import ${{ count: newCount }} projects and start`,
-                          },
-                        )}`
-                      : selected.length > 0
-                        ? gt`Import threads and start`
-                        : gt({ context: "verb, finishes setup" })`Start`}
+          </div>
+        </div>
+        <div className="shrink-0 scrollbar-gutter-both overflow-hidden pb-safe">
+          <div className="mx-auto flex w-full max-w-xl items-center justify-end gap-2 px-4 pt-3 pb-5 max-sm:flex-col-reverse max-sm:items-stretch sm:px-6">
+            {agentReady ? (
+              <Button disabled={isImporting} onClick={start}>
+                {isImporting
+                  ? selected.length > 0
+                    ? gt`Importing…`
+                    : gt`Starting…`
+                  : newCount > 0
+                    ? gt`${plural(
+                        { count: newCount },
+                        {
+                          one: part`Import ${{ count: newCount }} project and start`,
+                          other: part`Import ${{ count: newCount }} projects and start`,
+                        },
+                      )}`
+                    : selected.length > 0
+                      ? gt`Import threads and start`
+                      : gt({ context: "verb, finishes setup" })`Start`}
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost-muted" disabled={isImporting} onClick={start}>
+                  <T>Start without an agent</T>
                 </Button>
-              </div>
-            </div>
+                <CheckAgentsButton primary checking={checking} onCheck={() => void checkAgents()} />
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -315,44 +333,61 @@ export function WelcomePage({
   );
 }
 
-/** A bright first sentence and a muted second one, as on the phone's Welcome. */
+function CheckAgentsButton({
+  primary = false,
+  checking,
+  onCheck,
+}: {
+  readonly primary?: boolean;
+  readonly checking: boolean;
+  readonly onCheck: () => void;
+}) {
+  return (
+    <Button
+      variant={primary ? "default" : "ghost-muted"}
+      size={primary ? "default" : "sm"}
+      aria-disabled={checking}
+      onClick={checking ? undefined : onCheck}
+    >
+      {checking ? <T>Checking…</T> : <T>Check now</T>}
+    </Button>
+  );
+}
+
 function WelcomeHeadline({
   readyCount,
   label,
 }: {
   readonly readyCount: number;
-  // Another computer's name; the primary computer needs none.
+  // Another workstation's name; the primary one needs none.
   readonly label: string | null;
 }) {
   const gt = useGT();
-  const [bright, muted] =
-    readyCount > 0
-      ? [
-          gt`You're set.`,
-          gt`${plural(
-            { count: readyCount },
-            {
-              one: part`${{ count: readyCount }} agent ready.`,
-              other: part`${{ count: readyCount }} agents ready.`,
-            },
-          )}`,
-        ]
-      : [
-          label === null
-            ? gt`Set up your agents.`
-            : gt`Set up your agents on ${{ computer: label }}.`,
-          gt`Install and sign in to a provider CLI in a terminal.`,
-        ];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-        {bright} <span className="text-muted-foreground">{muted}</span>
+    <div>
+      <AppMark className="size-10 text-foreground" aria-hidden />
+      <h1 className="mt-6 text-2xl leading-tight font-semibold text-balance [overflow-wrap:anywhere] text-foreground">
+        {readyCount > 0
+          ? gt`Ready to start`
+          : label === null
+            ? gt`Set up your first agent`
+            : gt`Set up your first agent on ${{ workstation: label }}`}
       </h1>
+      <p className="mt-2 text-pretty text-sm text-muted-foreground">
+        {readyCount > 0
+          ? gt`${plural(
+              { count: readyCount },
+              {
+                one: part`${{ count: readyCount }} agent is ready. Bring in your projects, or start with an empty list.`,
+                other: part`${{ count: readyCount }} agents are ready. Bring in your projects, or start with an empty list.`,
+              },
+            )}`
+          : gt`Install one of these in a terminal and sign in to it. Then check again here.`}
+      </p>
     </div>
   );
 }
 
-// Each part of the page is one band: its label on the left, its rows on the right.
 function WelcomeSection({
   title,
   action,
@@ -363,12 +398,12 @@ function WelcomeSection({
   readonly children: ReactNode;
 }) {
   return (
-    <section className="grid gap-x-10 border-b border-border/60 py-4 sm:grid-cols-[6rem_minmax(0,1fr)]">
-      <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start">
-        <h2 className="text-sm leading-10 text-muted-foreground">{title}</h2>
+    <section className="space-y-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {action}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="overflow-hidden rounded-xl bg-muted py-1.5">{children}</div>
     </section>
   );
 }
@@ -390,17 +425,18 @@ const isImportSource = Schema.is(AgentSessionSource);
 function AgentsSection({
   environmentId,
   label,
-  isPrimary,
+  checking,
+  onCheck,
   onImportSourceEnabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
-  readonly isPrimary: boolean;
+  readonly checking: boolean;
+  readonly onCheck: (() => void) | null;
   // The project scan only reads agents that are on, so turning one on can find more history.
   readonly onImportSourceEnabled: () => void;
 }) {
-  const { providers, serverConfig, readyCount, firstClass, found, available } =
-    useWelcomeAgents(environmentId);
+  const { providers, serverConfig, firstClass, found, available } = useWelcomeAgents(environmentId);
   const gt = useGT();
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -409,13 +445,6 @@ function AgentsSection({
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
   const [addingProvider, setAddingProvider] = useState(false);
-
-  const [checking, setChecking] = useState(false);
-  const checkInstalledAgents = async () => {
-    setChecking(true);
-    await refreshProviders({ environmentId, input: {} });
-    setChecking(false);
-  };
 
   if (moreOpen === null && providers != null && found.length === 0 && firstClass.length === 0) {
     setMoreOpen(true);
@@ -442,8 +471,8 @@ function AgentsSection({
         const cause = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt`Could not turn on ${{ agent: agentName(provider) }}`,
-          ...(cause instanceof Error ? { description: cause.message } : {}),
+          title: gt`Couldn't turn on ${{ agent: agentName(provider) }}`,
+          description: thrownErrorMessage(cause, m) ?? undefined,
         });
       }
       return false;
@@ -455,7 +484,7 @@ function AgentsSection({
 
   const settingsAction = (provider: ServerProvider, actionLabel: string) => (
     <Button
-      size="xs"
+      size="sm"
       variant="outline"
       aria-label={gt`${{ action: actionLabel }}: ${{ agent: agentName(provider) }}`}
       render={
@@ -476,7 +505,7 @@ function AgentsSection({
     if (state === "disabled") {
       return (
         <Button
-          size="xs"
+          size="sm"
           variant="outline"
           aria-label={gt`Turn on: ${{ agent: name }}`}
           disabled={!canManageProviders || serverConfig === null}
@@ -493,133 +522,85 @@ function AgentsSection({
   const listsAgents = firstClass.length > 0 || found.length > 0;
 
   return (
-    <>
-      <WelcomeHeadline readyCount={readyCount} label={isPrimary ? null : label} />
-      <div className="mt-10 border-t border-border/60">
-        <WelcomeSection
-          title={gt`Agents`}
-          action={
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={checking}
-              aria-label={gt`Check installed agents`}
-              onClick={() => void checkInstalledAgents()}
-            >
-              {checking ? <T>Checking…</T> : <T>Check now</T>}
-            </Button>
-          }
-        >
-          {firstClass.map((provider) => (
-            <AgentRow
-              key={provider.instanceId}
-              provider={provider}
-              state={stateOf(provider)}
-              action={actionFor(provider)}
-            />
-          ))}
-          {found.map((provider) => (
-            <AgentRow
-              key={provider.instanceId}
-              provider={provider}
-              state={stateOf(provider)}
-              action={actionFor(provider)}
-            />
-          ))}
-          {checking && firstClass.length === 0 && found.length === 0 ? (
-            <p className="text-sm leading-10 text-muted-foreground">
-              <T>
-                Checking <Var>{label}</Var>…
-              </T>
-            </p>
-          ) : null}
-          {!canManageProviders ? (
-            <p className="pl-8 text-xs text-muted-foreground">
-              <T>This connection cannot manage agents.</T>
-            </p>
-          ) : null}
-          <Collapsible open={showMore} onOpenChange={setMoreOpen}>
-            <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-              <RowIcon>
-                <PlusIcon className="size-4" />
-              </RowIcon>
-              <span
-                className={cn(
-                  "text-sm group-hover:text-foreground",
-                  listsAgents ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {listsAgents ? gt`Add more agents` : gt`Set up an agent`}
-              </span>
-              {showMore ? null : <AgentLogoStack providers={available} />}
-              <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-data-panel-open:rotate-180" />
-            </CollapsibleTrigger>
-            <CollapsiblePanel>
-              <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-                {available.map((provider) => (
-                  <AgentRow
-                    key={provider.instanceId}
-                    provider={provider}
-                    state={stateOf(provider)}
-                    compact
-                    action={actionFor(provider)}
-                  />
-                ))}
-              </div>
-              <div className="flex min-h-9 items-center gap-3">
-                <RowIcon>
-                  <ACPRegistryIcon className="size-4" />
-                </RowIcon>
-                <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-                  <T>Run a local ACP command</T>
-                </span>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={!canManageProviders}
-                  onClick={() => setAddingProvider(true)}
-                >
-                  <T>Add ACP command</T>
-                </Button>
-              </div>
-            </CollapsiblePanel>
-          </Collapsible>
-          {addingProvider ? (
-            <Suspense fallback={null}>
-              <AddProviderInstanceDialog
-                open
-                environmentId={environmentId}
-                environmentLabel={label}
-                showMoreProviders
-                onOpenChange={setAddingProvider}
-                onCreated={(instanceId, driver) => {
-                  void refreshProviders({ environmentId, input: { instanceId } });
-                  // A new Claude Code, Codex, or Pi instance can bring more history to import.
-                  if (isImportSource(driver)) onImportSourceEnabled();
-                }}
-              />
-            </Suspense>
-          ) : null}
-        </WelcomeSection>
-      </div>
-    </>
-  );
-}
-
-// A quiet preview of what the fold holds; the names are inside it.
-function AgentLogoStack({ providers }: { readonly providers: ReadonlyArray<ServerProvider> }) {
-  return (
-    <span className="flex items-center gap-2 opacity-60 grayscale" aria-hidden>
-      {providers.slice(0, 6).map((provider) => (
-        <ProviderInstanceIcon
+    <WelcomeSection
+      title={gt`Agents`}
+      action={onCheck === null ? null : <CheckAgentsButton checking={checking} onCheck={onCheck} />}
+    >
+      {[...firstClass, ...found].map((provider) => (
+        <AgentRow
           key={provider.instanceId}
-          driverKind={provider.driver}
-          displayName={agentName(provider)}
-          iconClassName="size-3.5"
+          provider={provider}
+          state={stateOf(provider)}
+          action={actionFor(provider)}
         />
       ))}
-      <ACPRegistryIcon className="size-3.5" />
-    </span>
+      {checking && !listsAgents ? (
+        <p className="px-4 py-2 text-sm text-muted-foreground">
+          <T>
+            Checking <Var>{label}</Var>…
+          </T>
+        </p>
+      ) : null}
+      {!canManageProviders ? (
+        <p className="px-4 py-2 text-xs text-muted-foreground">
+          <T>This connection cannot manage agents.</T>
+        </p>
+      ) : null}
+      <Collapsible open={showMore} onOpenChange={setMoreOpen}>
+        <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+          <RowIcon>
+            <PlusIcon className="size-4" />
+          </RowIcon>
+          <span className="min-w-0 flex-1 truncate">
+            {listsAgents ? gt`Add more agents` : gt`Set up an agent`}
+          </span>
+          <ChevronDownIcon className="size-4 shrink-0 transition-transform duration-120 group-data-panel-open:rotate-180 motion-reduce:transition-none" />
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          {available.map((provider) => (
+            <AgentRow
+              key={provider.instanceId}
+              provider={provider}
+              state={stateOf(provider)}
+              compact
+              action={actionFor(provider)}
+            />
+          ))}
+          <div className="flex min-h-12 items-center gap-3 px-4 py-2">
+            <RowIcon>
+              <ACPRegistryIcon className="size-4" />
+            </RowIcon>
+            <span className="min-w-0 flex-1 text-sm text-foreground">
+              <T>Another agent that speaks ACP</T>
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canManageProviders}
+              onClick={() => setAddingProvider(true)}
+            >
+              <T>Add ACP command</T>
+            </Button>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+      {addingProvider ? (
+        <Suspense fallback={null}>
+          <AddProviderInstanceDialog
+            open
+            environmentId={environmentId}
+            environmentLabel={label}
+            showMoreProviders
+            onOpenChange={setAddingProvider}
+            onCreated={(instanceId, driver) => {
+              void refreshProviders({ environmentId, input: { instanceId } });
+              // A new Claude Code, Codex, or Pi instance can bring more history to import.
+              if (isImportSource(driver)) onImportSourceEnabled();
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </WelcomeSection>
   );
 }
 
@@ -659,18 +640,18 @@ function FindProjectsSection({
     );
     // Discovery goes ahead either way; Usage asks again for any agent that did not save.
     if (results.some((result) => result._tag === "Failure" && !isAtomCommandInterrupted(result))) {
-      toastManager.add({ type: "error", title: gt`Could not save usage access` });
+      toastManager.add({ type: "error", title: gt`Couldn't save usage access` });
     }
   };
   if (importSourceCount === 0) return null;
   return (
     <WelcomeSection title={gt`Projects`}>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 py-1">
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
         <RowIcon>
           <FolderSearchIcon className="size-4" />
         </RowIcon>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-foreground">
+        <span className="min-w-0 flex-1 basis-48">
+          <span className="block text-sm text-foreground">
             <T>Bring in your projects</T>
           </span>
           <span className="block text-xs text-muted-foreground">
@@ -680,11 +661,16 @@ function FindProjectsSection({
             </T>
           </span>
         </span>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => void find()}>
-          <T>Find my projects</T>
-        </Button>
+        <span className="max-sm:ps-8">
+          <Button size="sm" variant="outline" disabled={disabled} onClick={() => void find()}>
+            <T>Find my projects</T>
+          </Button>
+        </span>
       </div>
-      <label htmlFor={usageCheckboxId} className="flex items-center gap-3 py-1 ps-8 text-xs">
+      <label
+        htmlFor={usageCheckboxId}
+        className="flex min-h-9 cursor-pointer items-center gap-3 px-4 py-1 text-xs"
+      >
         <RowIcon>
           <Checkbox
             id={usageCheckboxId}
@@ -694,7 +680,7 @@ function FindProjectsSection({
           />
         </RowIcon>
         <span className="text-muted-foreground">
-          <T>Also show my usage stats from these agents’ local conversation records</T>
+          <T>Also show my usage stats from these agents' conversation records on the workstation</T>
         </span>
       </label>
     </WelcomeSection>
@@ -729,43 +715,42 @@ function ProjectsSection({
     visibleImportError,
   } = projectImport;
   if (scan === undefined) return null;
-  if (scan.isPending && candidates.length === 0) {
-    return (
-      <WelcomeSection title={gt`Projects`}>
-        <p className="text-sm leading-10 text-muted-foreground">
-          <T>
-            Looking for projects in your <Var>{importSourcesLabel}</Var> history…
-          </T>
-        </p>
-      </WelcomeSection>
-    );
-  }
+  // Aria-disabled while it looks, so a press from the keyboard keeps its place on the page.
   const retry = (
-    <Button variant="ghost" size="sm" onClick={scan.refresh}>
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-disabled={scan.isPending}
+      onClick={scan.isPending ? undefined : scan.refresh}
+    >
       <T>Retry</T>
     </Button>
   );
-  if (scan.error !== null && candidates.length === 0) {
+  if (candidates.length === 0) {
+    const failed = scan.error !== null && !scan.isPending;
     return (
       <WelcomeSection title={gt`Projects`}>
-        <div
-          role="alert"
-          className="flex min-h-10 items-center justify-between gap-3 text-sm text-muted-foreground"
-        >
-          <span>{gt`Could not check projects. ${{ error: scan.error }}`}</span>
-          {retry}
+        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground">
+          <div role={failed ? "alert" : "status"}>
+            {scan.isPending ? (
+              <T>
+                Looking for projects in your <Var>{importSourcesLabel}</Var> history…
+              </T>
+            ) : failed ? (
+              gt`Couldn't check projects. ${{ error: scan.error }}`
+            ) : (
+              <T>
+                No projects found in your <Var>{importSourcesLabel}</Var> history.
+              </T>
+            )}
+            {scan.data?.truncated ? (
+              <span className="block text-xs">{m(SCAN_LIMIT_MESSAGE)}</span>
+            ) : null}
+          </div>
+          {scan.data === null && scan.isPending && scan.error === null ? null : retry}
         </div>
       </WelcomeSection>
     );
-  }
-  if (candidates.length === 0) {
-    return scan.data?.truncated ? (
-      <WelcomeSection title={gt`Projects`}>
-        <p className="text-xs leading-10 text-muted-foreground" role="status">
-          {m(SCAN_LIMIT_MESSAGE)}
-        </p>
-      </WelcomeSection>
-    ) : null;
   }
 
   const allKeys = candidates.map((candidate) => candidate.key);
@@ -780,7 +765,7 @@ function ProjectsSection({
     !(selected.length === defaultKeys.length && defaultKeys.every((key) => selectedKeys.has(key)));
   return (
     <WelcomeSection title={gt`Projects`}>
-      <div className="flex min-h-10 items-center gap-3 py-1">
+      <div className="flex min-h-12 items-center gap-3 px-4 py-2">
         <label className="flex min-w-0 flex-1 items-center gap-3">
           <RowIcon>
             <Checkbox
@@ -793,7 +778,7 @@ function ProjectsSection({
             />
           </RowIcon>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium text-foreground">
+            <span className="block text-sm text-foreground">
               {canWrite && selected.length > 0
                 ? gt`${plural(
                     { count: selected.length },
@@ -814,7 +799,7 @@ function ProjectsSection({
         {canWrite ? (
           <Button
             variant="ghost-muted"
-            size="xs"
+            size="sm"
             aria-expanded={reviewing}
             onClick={() => setReviewing((open) => !open)}
           >
@@ -832,9 +817,8 @@ function ProjectsSection({
         ) : null}
       </div>
       {reviewing && canWrite ? (
-        // The negative margin lines the list's checkboxes up with the one above it.
-        <fieldset className="-mx-1.5 mt-1 min-w-0" disabled={isImporting}>
-          <div className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
+        <fieldset className="mt-1 min-w-0" disabled={isImporting}>
+          <div className="flex items-center justify-between gap-3 ps-4 pe-2 text-xs text-muted-foreground">
             <span role="status">
               {gt`${plural(
                 { selected: selected.length },
@@ -846,16 +830,16 @@ function ProjectsSection({
             </span>
             <div className="flex items-center gap-1">
               <Button
-                variant="ghost"
-                size="xs"
+                variant="ghost-muted"
+                size="sm"
                 disabled={selected.length === candidates.length}
                 onClick={() => setSelectedKeys(new Set(allKeys))}
               >
                 <T>Select all</T>
               </Button>
               <Button
-                variant="ghost"
-                size="xs"
+                variant="ghost-muted"
+                size="sm"
                 disabled={selected.length === 0}
                 onClick={() => setSelectedKeys(new Set())}
               >
@@ -864,7 +848,7 @@ function ProjectsSection({
             </div>
           </div>
           <ScrollArea scrollFade className="mt-1 h-auto max-h-80">
-            <div className="space-y-0.5 pr-3">
+            <div className="px-2">
               <ImportCandidateList
                 candidates={candidates}
                 selectedKeys={selectedKeys}
@@ -875,21 +859,23 @@ function ProjectsSection({
         </fieldset>
       ) : null}
       {scan.data?.truncated ? (
-        <p className="pl-8 text-xs text-muted-foreground" role="status">
+        <p className="px-4 py-2 text-xs text-muted-foreground" role="status">
           {m(SCAN_LIMIT_MESSAGE)}
         </p>
       ) : null}
       {scan.error !== null ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 pl-8 text-sm text-muted-foreground"
+          className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-muted-foreground"
         >
-          <span>{gt`Could not check projects again. ${{ error: scan.error }}`}</span>
+          <span>{gt`Couldn't check projects again. ${{ error: scan.error }}`}</span>
           {retry}
         </div>
       ) : null}
       {visibleImportError ? (
-        <p className="pt-1 pl-8 text-sm text-destructive">{m(visibleImportError)}</p>
+        <p role="alert" className="px-4 py-2 text-sm text-error-foreground">
+          {m(visibleImportError)}
+        </p>
       ) : null}
     </WelcomeSection>
   );
@@ -904,27 +890,25 @@ function AgentRow({
   readonly provider: ServerProvider;
   readonly state: ReturnType<typeof welcomeAgentState>;
   readonly action?: ReactNode;
-  // A row in the "Add more agents" grid: the button carries the state, so no detail line.
+  // A row under "Add more agents": the button carries the state, so no detail line.
   readonly compact?: boolean;
 }) {
   const messages = useMessages();
   const brokenMessage = isBrokenVersion(provider)
-    ? (provider.compatibilityAdvisory?.message ?? null)
+    ? providerCompatibilityText(provider.compatibilityAdvisory, messages)
     : null;
   const detail =
     compact || state === "ready" || state === "checking"
       ? null
       : state === "attention"
-        ? (provider.unavailableReason ??
-          brokenMessage ??
-          provider.message ??
+        ? (brokenMessage ??
+          (provider.message && providerStatusText(provider.message, messages)) ??
           getProviderSummary(provider, messages).headline)
         : (brokenMessage ?? getProviderSummary(provider, messages).headline);
   return (
     <AgentRowLayout
       provider={provider}
-      compact={compact}
-      detail={detail}
+      detail={detail && <CodeMarks text={detail} />}
       trailing={
         state === "ready" ? (
           <ReadyMark />
@@ -1209,7 +1193,7 @@ function useProjectImport({
           },
         )}`;
       } else {
-        importWarningRef.current = gt`Could not import thread history.`;
+        importWarningRef.current = gt`Couldn't import thread history.`;
       }
     }
     finishAfterImport();
@@ -1267,7 +1251,7 @@ function ImportCandidateList({
       ))}
       {other.length > 0 ? (
         <Collapsible>
-          <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
+          <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent pointer-coarse:min-h-10">
             <Checkbox
               checked={otherSelected === other.length}
               indeterminate={otherSelected > 0 && otherSelected < other.length}
@@ -1338,7 +1322,7 @@ function ImportRepositoryGroup({
   }
   return (
     <Collapsible defaultOpen>
-      <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
+      <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent pointer-coarse:min-h-10">
         <Checkbox
           checked={selectedCount === keys.length}
           indeterminate={selectedCount > 0 && selectedCount < keys.length}
@@ -1404,7 +1388,7 @@ function ImportCandidateRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40 has-disabled:cursor-default",
+        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent has-disabled:cursor-default pointer-coarse:min-h-10",
         nested && "pl-8",
       )}
     >
@@ -1414,7 +1398,9 @@ function ImportCandidateRow({
         label={candidate.path}
         variant="path"
       >
-        {label !== undefined ? <span className="truncate text-sm font-medium">{label}</span> : null}
+        {label !== undefined ? (
+          <span className="max-w-2/3 shrink-0 truncate text-sm font-medium">{label}</span>
+        ) : null}
         {path !== undefined ? (
           <ProjectPathText
             path={path}
@@ -1444,9 +1430,10 @@ function useImportSourcesLabel(environmentId: EnvironmentId) {
   );
   return {
     count: sources.length,
-    label: new Intl.ListFormat(useLocale(), { type: "conjunction" }).format(
-      sources.map((source) => IMPORT_SOURCE_NAMES[source]),
-    ),
+    // Chinese joins the names without the spaces its text has around Latin words.
+    label: new Intl.ListFormat(useLocale(), { type: "conjunction" })
+      .format(sources.map((source) => IMPORT_SOURCE_NAMES[source]))
+      .replace(/([A-Za-z])和(?=[A-Za-z])/g, "$1 和 "),
   };
 }
 
@@ -1470,9 +1457,9 @@ function ImportRowMeta({
         ? gt({ context: "relative time" })`now`
         : relative.value;
   return (
-    <span className="ml-auto grid shrink-0 grid-cols-[1rem_1rem_1rem_2.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
+    <span className="ms-auto grid shrink-0 grid-cols-[1rem_1rem_1rem_4.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums max-sm:grid-cols-[4.5rem_2.25rem]">
       {AgentSessionSource.literals.map((source) => (
-        <span key={source} className="flex size-4 items-center justify-center">
+        <span key={source} className="flex size-4 items-center justify-center max-sm:hidden">
           {sources?.includes(source) ? (
             <span role="img" aria-label={IMPORT_SOURCE_NAMES[source]}>
               <ProviderInstanceIcon
@@ -1484,7 +1471,15 @@ function ImportRowMeta({
           ) : null}
         </span>
       ))}
-      <span className="text-right">{threadCount}</span>
+      <span className="text-right whitespace-nowrap">
+        {gt`${plural(
+          { count: threadCount },
+          {
+            one: part`${{ count: threadCount }} thread`,
+            other: part`${{ count: threadCount }} threads`,
+          },
+        )}`}
+      </span>
       <span className="text-right whitespace-nowrap">{age}</span>
     </span>
   );

@@ -33,138 +33,89 @@ const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("ollama")]: OllamaIcon,
 };
 
-const PROVIDER_TEXT_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
-  [ProviderDriverKind.make("codex")]: "text-black dark:text-white",
-  [ProviderDriverKind.make("claudeAgent")]: "text-[#d97757]",
-  [ProviderDriverKind.make("antigravity")]: "text-[#5b87bf]",
-  [ProviderDriverKind.make("openai")]: "text-black dark:text-white",
-  [ProviderDriverKind.make("anthropic")]: "text-black dark:text-white",
-  [ProviderDriverKind.make("openrouter")]: "text-black dark:text-white",
-  [ProviderDriverKind.make("ollama")]: "text-black dark:text-white",
-};
+// No orange, red or green: the interface keeps those for state.
+const INSTANCE_DOT_COLORS = ["#3b7ddd", "#8b5cf6", "#0d9488", "#c0439c", "#64748b", "#a16207"];
 
-const BUNDLED_LOGO_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
-  [ProviderDriverKind.make("claudeAgent")]: "#d97757",
-  [ProviderDriverKind.make("antigravity")]: "#5b87bf",
-};
-
-/** The logo's own color, or null for logos that swap between black and white per theme. */
-export function providerLogoColor(driverKind: ProviderDriverKind): string | null {
-  const fill = providerClients.get(driverKind)?.icon?.fill;
-  if (fill) return fill.light === fill.dark ? fill.light : null;
-  return BUNDLED_LOGO_COLOR_BY_PROVIDER[driverKind] ?? null;
+/** Stable per name, so two instances of one provider look apart before the user picks colours. */
+function instanceDotColor(displayName: string): string {
+  let hash = 0;
+  for (const character of displayName) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
+  return INSTANCE_DOT_COLORS[hash % INSTANCE_DOT_COLORS.length]!;
 }
 
-export function providerTextColor(driverKind: ProviderDriverKind): {
-  readonly className?: string;
-  readonly style?: CSSProperties;
-} {
-  const icon = providerClients.get(driverKind)?.icon;
-  if (icon) {
-    return {
-      className: "text-(--icon-light) dark:text-(--icon-dark)",
-      style: { "--icon-light": icon.fill.light, "--icon-dark": icon.fill.dark } as CSSProperties,
-    };
-  }
-  const className = PROVIDER_TEXT_COLOR_BY_PROVIDER[driverKind];
-  return className ? { className } : {};
-}
-
+/** A provider's mark. An endpoint or agent without a brand of its own shows its first letter. */
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
   accentColor?: string | undefined;
+  /** Adds the dot that tells instances of one provider apart. Show the name beside it. */
   showBadge?: boolean;
-  badgeContent?: "initials" | "none";
   size?: "default" | "compact";
   className?: string;
   iconClassName?: string;
-  badgeClassName?: string;
-  indicatorBackground?: string;
 }) {
-  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
-  const packageIcon = providerClients.get(props.driverKind)?.icon;
-  const indicatorBackground = props.indicatorBackground ?? "var(--card)";
+  const client = providerClients.get(props.driverKind);
+  const packageIcon =
+    props.driverKind === "acpRegistry" && props.displayName !== client?.label
+      ? undefined
+      : client?.icon;
+  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind];
   const accentColor = normalizeProviderAccentColor(props.accentColor);
-  const accentStyle = accentColor
-    ? ({
-        "--provider-accent": accentColor,
-        "--provider-accent-foreground": providerAccentForegroundColor(accentColor),
-      } as CSSProperties)
-    : undefined;
-  const badgeContent = props.badgeContent ?? "initials";
-  const iconClassName = cn(props.size === "compact" && "size-3.5", props.iconClassName);
-  // A custom OpenAI-compatible endpoint has no brand: show its name, marked with the protocol.
-  const isCustomEndpoint = props.driverKind === "openaiCompatible";
-  const [firstGlyph, ...restGlyphs] = isCustomEndpoint
-    ? providerInstanceGlyphs(providerInstanceInitials(props.displayName))
-    : [];
+  const hasMark = packageIcon !== undefined || Icon !== undefined;
+  const dotColor =
+    hasMark && props.showBadge ? (accentColor ?? instanceDotColor(props.displayName)) : null;
+  const iconClassName = cn(
+    "size-5 shrink-0",
+    props.size === "compact" && "size-3.5",
+    // Cut out of the mark, so the dot needs no ring in the colour of whatever is behind it.
+    dotColor &&
+      "[mask-image:radial-gradient(circle_at_calc(100%-2px)_calc(100%-2px),transparent_4.5px,black_5px)]",
+    props.iconClassName,
+  );
+  const letters = hasMark
+    ? []
+    : providerInstanceGlyphs(providerInstanceInitials(props.displayName));
 
   return (
     <span
-      className={cn(
-        "relative isolate z-30 inline-flex shrink-0 items-center justify-center overflow-visible",
-        props.className,
-      )}
-      style={accentStyle}
+      className={cn("inline-flex shrink-0 items-center justify-center", props.className)}
       data-provider-accent-color={accentColor}
+      aria-hidden
     >
-      {isCustomEndpoint ? (
-        // The tile is a size container: below ~18px it keeps one letter and drops the mark.
-        <span
-          className={cn(
-            "@container relative flex size-5 shrink-0 items-center justify-center rounded-md border bg-card text-4xs font-semibold leading-none text-foreground",
-            iconClassName,
-          )}
-          aria-hidden
-        >
-          {firstGlyph}
-          <span className="@max-[1.1rem]:hidden">{restGlyphs.join("")}</span>
+      <span className="relative inline-flex">
+        {packageIcon ? (
+          <ProviderPackageIcon icon={packageIcon} className={iconClassName} />
+        ) : Icon ? (
+          <Icon className={iconClassName} />
+        ) : (
           <span
             className={cn(
-              "pointer-events-none absolute right-[-0.3125rem] bottom-[-0.3125rem] z-10 flex size-3 items-center justify-center rounded-full border bg-card text-foreground shadow-sm @max-[1.1rem]:hidden",
-              props.badgeClassName,
+              "@container flex items-center justify-center rounded-sm text-2xs leading-none font-semibold",
+              accentColor
+                ? "bg-(--provider-accent) text-(--provider-accent-foreground)"
+                : "bg-foreground/10 text-foreground",
+              iconClassName,
             )}
-            style={{ borderColor: indicatorBackground }}
+            style={
+              accentColor
+                ? ({
+                    "--provider-accent": accentColor,
+                    "--provider-accent-foreground": providerAccentForegroundColor(accentColor),
+                  } as CSSProperties)
+                : undefined
+            }
           >
-            <OpenAI className="size-2" />
+            {letters[0]}
+            <span className="hidden @min-[1.5rem]:inline">{letters[1]}</span>
           </span>
-        </span>
-      ) : packageIcon ? (
-        <ProviderPackageIcon
-          icon={packageIcon}
-          className={cn("size-5 shrink-0", iconClassName)}
-          aria-hidden
-        />
-      ) : Icon ? (
-        <Icon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
-      ) : (
-        <span
-          className={cn(
-            "inline-flex items-center justify-center text-3xs font-semibold leading-none",
-            iconClassName,
-          )}
-        >
-          {providerInstanceInitials(props.displayName)}
-        </span>
-      )}
-      {isCustomEndpoint ? null : props.showBadge ? (
-        <span
-          className={cn(
-            "pointer-events-none absolute right-0 bottom-0 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border px-0.5 text-4xs font-semibold leading-none shadow-sm",
-            accentColor
-              ? "bg-(--provider-accent) text-(--provider-accent-foreground)"
-              : "bg-card text-muted-foreground",
-            props.size === "compact" &&
-              "right-[-0.1875rem] bottom-[-0.1875rem] h-3 min-w-3 px-0.5 text-5xs",
-            props.badgeClassName,
-          )}
-          style={{ borderColor: indicatorBackground }}
-          aria-hidden
-        >
-          {badgeContent === "initials" ? providerInstanceInitials(props.displayName) : null}
-        </span>
-      ) : null}
+        )}
+        {dotColor ? (
+          <span
+            className="pointer-events-none absolute -right-px -bottom-px size-1.5 rounded-full"
+            style={{ background: dotColor }}
+          />
+        ) : null}
+      </span>
     </span>
   );
 });

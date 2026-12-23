@@ -171,13 +171,13 @@ export function RevertConfirmHost(props: {
           <AlertDialogDescription>
             {fileRestore === "repositories" ? (
               <T>
-                Rewind chat to before this message. Your prompt and attachments return to the
-                composer. “Revert repositories too” also undoes your own edits in this thread’s
+                Rewind the thread to before this message. Your prompt and attachments return to the
+                composer. “Revert repositories too” also undoes your own edits in this thread&apos;s
                 repository worktrees. Files in the project folder itself stay as they are.
               </T>
             ) : (
               <T>
-                Rewind chat to before this message. Your prompt and attachments return to the
+                Rewind the thread to before this message. Your prompt and attachments return to the
                 composer. “Revert files too” also undoes your own edits.
               </T>
             )}

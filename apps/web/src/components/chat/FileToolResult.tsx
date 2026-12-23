@@ -1,6 +1,8 @@
 import { cn } from "../../lib/utils";
 
-export const fileToolResultFrameClassName = "rounded-md border border-border/70 bg-muted/45";
+export const fileToolResultFrameClassName = "overflow-hidden rounded-lg bg-muted";
+
+export const toolPanelClassName = `${fileToolResultFrameClassName} px-3 py-2 empty:hidden`;
 
 export const fileToolResultTextClassName =
   "font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed select-text";
@@ -25,16 +27,14 @@ export function FileToolResultPath(props: {
       {slash >= 0 ? (
         <span
           className={cn(
-            "text-muted-foreground/70",
+            "text-secondary-label",
             props.keepFileName && "min-w-0 truncate [direction:rtl]",
           )}
         >
           <bdi dir="ltr">{props.path.slice(0, slash + 1)}</bdi>
         </span>
       ) : null}
-      <span
-        className={cn("text-foreground/90", props.keepFileName && "max-w-full shrink-0 truncate")}
-      >
+      <span className={cn("text-foreground", props.keepFileName && "max-w-full shrink-0 truncate")}>
         {props.path.slice(slash + 1)}
       </span>
     </span>

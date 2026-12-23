@@ -17,6 +17,7 @@ import { act, render } from "../../../test/render";
 
 const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
+  config: null as unknown as Atom.Writable<object | null>,
   settings: null as unknown as UnifiedSettings,
   canManageProviders: true,
   canWriteSettings: true,
@@ -37,7 +38,8 @@ vi.mock(import("../../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
   state.providers = providers;
-  const config = Atom.make(null);
+  const config = Atom.make<object | null>(null).pipe(Atom.keepAlive);
+  state.config = config;
   const commandLabels = {
     refreshProviders: "refresh",
   } as const;
@@ -208,6 +210,11 @@ async function setup() {
   state.confirm.mockReset().mockResolvedValue(false);
   state.refresh.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   await setProviders([]);
+  await act(async () =>
+    appAtomRegistry.set(state.config, {
+      environment: { platform: { os: "linux", arch: "x64" }, capabilities: {} },
+    }),
+  );
 }
 
 describe("EnvironmentProviderSettings routing", () => {
@@ -216,7 +223,7 @@ describe("EnvironmentProviderSettings routing", () => {
     await setProviders([provider()]);
     await using _screen = await render(panel({ targetInstanceId: customId }));
     await expect
-      .element(page.getByText("This provider instance is no longer available on this device."))
+      .element(page.getByText("This provider is no longer set up on this workstation."))
       .toBeVisible();
     expect(state.updateSettings).not.toHaveBeenCalled();
   });
@@ -357,5 +364,69 @@ describe("EnvironmentProviderSettings instance removal", () => {
         () => appAtomRegistry.get(providerManualRefreshStampAtom(environmentId))?.serverCheckedAt,
       )
       .toBe(concurrentCheckedAt);
+  });
+});
+
+describe("EnvironmentProviderSettings provider page", () => {
+  const signedOut = (): ServerProvider => ({
+    ...provider(),
+    status: "error",
+    auth: { status: "unauthenticated" },
+    message: "Codex CLI is not signed in. Run `codex login`.",
+  });
+
+  it("switches the provider on and off", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    await userEvent.click(page.getByRole("switch", { name: "Enable Codex" }));
+    expect(state.mutateProviderInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instanceId: codexId,
+        instance: expect.objectContaining({ enabled: false }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("offers a sign-in command only to an installed provider that is signed out", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    const signIn = page.getByRole("heading", { name: "Sign in", exact: true });
+    await expect.element(page.getByRole("switch", { name: "Enable Codex" })).toBeVisible();
+    await expect.element(signIn).not.toBeInTheDocument();
+
+    await setProviders([signedOut()]);
+    await expect.element(signIn).toBeVisible();
+    await expect.element(page.getByText("codex login", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Details" })).not.toBeInTheDocument();
+
+    await setProviders([{ ...signedOut(), installed: false }]);
+    await expect.element(signIn).not.toBeInTheDocument();
+  });
+
+  it("gives a second account the instructions that name its own home", async () => {
+    await setup();
+    const message =
+      "Codex CLI is not signed in. Run `codex login` with CODEX_HOME set to '/path/to/work'.";
+    await setProviders([{ ...signedOut(), message }]);
+    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    const instructions = page.getByText(/with CODEX_HOME set to/);
+    await expect.element(instructions).toBeVisible();
+    // The command is code inside that sentence, and the bare one is not offered beside it.
+    await expect.element(instructions.getByRole("code")).toHaveTextContent("codex login");
+    expect(page.getByText("codex login", { exact: true }).elements()).toHaveLength(1);
+  });
+
+  it("says why nothing on the page can be changed", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel({ targetInstanceId: codexId, readOnly: true }));
+    await expect
+      .element(
+        page.getByText("You can look at the providers on Remote device but not change them."),
+      )
+      .toBeVisible();
   });
 });

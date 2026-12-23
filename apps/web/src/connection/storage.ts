@@ -89,22 +89,15 @@ const decodeStoredVcsRefs = Schema.decodeUnknownEffect(StoredVcsRefsJson);
 const encodeStoredVcsRefs = Schema.encodeEffect(StoredVcsRefsJson);
 
 const CATALOG_FAILURE = {
-  open: ({ cause }: { cause: string }) =>
-    msg`Could not open the local connection catalog: ${{ cause }}`,
-  read: ({ cause }: { cause: string }) =>
-    msg`Could not read the local connection catalog: ${{ cause }}`,
-  write: ({ cause }: { cause: string }) =>
-    msg`Could not write the local connection catalog: ${{ cause }}`,
+  open: ({ cause }: { cause: string }) => msg`Couldn't open the saved connections: ${{ cause }}`,
+  read: ({ cause }: { cause: string }) => msg`Couldn't read the saved connections: ${{ cause }}`,
+  write: ({ cause }: { cause: string }) => msg`Couldn't write the saved connections: ${{ cause }}`,
   remove: ({ cause }: { cause: string }) =>
-    msg`Could not remove the local connection catalog: ${{ cause }}`,
-  decode: ({ cause }: { cause: string }) =>
-    msg`Could not decode the local connection catalog: ${{ cause }}`,
-  encode: ({ cause }: { cause: string }) =>
-    msg`Could not encode the local connection catalog: ${{ cause }}`,
-  load: ({ cause }: { cause: string }) =>
-    msg`Could not load the local connection catalog: ${{ cause }}`,
-  save: ({ cause }: { cause: string }) =>
-    msg`Could not save the local connection catalog: ${{ cause }}`,
+    msg`Couldn't remove the saved connections: ${{ cause }}`,
+  decode: ({ cause }: { cause: string }) => msg`Couldn't read the saved connections: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) => msg`Couldn't save the connections: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) => msg`Couldn't load the saved connections: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) => msg`Couldn't save the connections: ${{ cause }}`,
 };
 
 function catalogError(operation: keyof typeof CATALOG_FAILURE, cause: unknown) {
@@ -115,36 +108,37 @@ function catalogError(operation: keyof typeof CATALOG_FAILURE, cause: unknown) {
 }
 
 const PERSISTENCE_FAILURE = {
-  "list-targets": ({ cause }: { cause: string }) => msg`Could not list targets: ${{ cause }}`,
+  "list-targets": ({ cause }: { cause: string }) =>
+    msg`Couldn't list the connections: ${{ cause }}`,
   "list-disabled-targets": ({ cause }: { cause: string }) =>
-    msg`Could not list disabled targets: ${{ cause }}`,
+    msg`Couldn't list the connections that are off: ${{ cause }}`,
   "list-pinned-targets": ({ cause }: { cause: string }) =>
-    msg`Could not list pinned targets: ${{ cause }}`,
+    msg`Couldn't list the pinned connections: ${{ cause }}`,
   "register-connection": ({ cause }: { cause: string }) =>
-    msg`Could not register connection: ${{ cause }}`,
+    msg`Couldn't add the connection: ${{ cause }}`,
   "set-connection-routes": ({ cause }: { cause: string }) =>
-    msg`Could not set connection routes: ${{ cause }}`,
+    msg`Couldn't save the route order: ${{ cause }}`,
   "remove-connection": ({ cause }: { cause: string }) =>
-    msg`Could not remove connection: ${{ cause }}`,
+    msg`Couldn't remove connection: ${{ cause }}`,
   "set-connection-enabled": ({ cause }: { cause: string }) =>
-    msg`Could not set connection enabled: ${{ cause }}`,
+    msg`Couldn't turn the connection on or off: ${{ cause }}`,
   "set-connection-pinned": ({ cause }: { cause: string }) =>
-    msg`Could not set connection pinned: ${{ cause }}`,
-  "load-shell": ({ cause }: { cause: string }) => msg`Could not load shell: ${{ cause }}`,
-  "save-shell": ({ cause }: { cause: string }) => msg`Could not save shell: ${{ cause }}`,
-  "load-thread": ({ cause }: { cause: string }) => msg`Could not load thread: ${{ cause }}`,
-  "save-thread": ({ cause }: { cause: string }) => msg`Could not save thread: ${{ cause }}`,
-  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove thread: ${{ cause }}`,
+    msg`Couldn't pin or unpin the connection: ${{ cause }}`,
+  "load-shell": ({ cause }: { cause: string }) => msg`Couldn't load sidebar data: ${{ cause }}`,
+  "save-shell": ({ cause }: { cause: string }) => msg`Couldn't save sidebar data: ${{ cause }}`,
+  "load-thread": ({ cause }: { cause: string }) => msg`Couldn't load thread: ${{ cause }}`,
+  "save-thread": ({ cause }: { cause: string }) => msg`Couldn't save thread: ${{ cause }}`,
+  "remove-thread": ({ cause }: { cause: string }) => msg`Couldn't remove thread: ${{ cause }}`,
   "load-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not load server config: ${{ cause }}`,
+    msg`Couldn't load server config: ${{ cause }}`,
   "save-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not save server config: ${{ cause }}`,
-  "load-vcs-refs": ({ cause }: { cause: string }) => msg`Could not load vcs refs: ${{ cause }}`,
-  "save-vcs-refs": ({ cause }: { cause: string }) => msg`Could not save vcs refs: ${{ cause }}`,
-  "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Could not remove vcs refs: ${{ cause }}`,
-  "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Could not clear vcs refs: ${{ cause }}`,
+    msg`Couldn't save server config: ${{ cause }}`,
+  "load-vcs-refs": ({ cause }: { cause: string }) => msg`Couldn't load branches: ${{ cause }}`,
+  "save-vcs-refs": ({ cause }: { cause: string }) => msg`Couldn't save branches: ${{ cause }}`,
+  "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Couldn't remove branches: ${{ cause }}`,
+  "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Couldn't clear branches: ${{ cause }}`,
   "clear-environment": ({ cause }: { cause: string }) =>
-    msg`Could not clear environment: ${{ cause }}`,
+    msg`Couldn't clear the workstation's data: ${{ cause }}`,
 };
 
 function persistenceError(operation: keyof typeof PERSISTENCE_FAILURE, cause: unknown) {
@@ -158,9 +152,7 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
   return yield* Effect.callback<IDBDatabase, ConnectionTransientError>((resume) => {
     if (typeof indexedDB === "undefined") {
       resume(
-        Effect.fail(
-          catalogError("open", m(msg("IndexedDB is unavailable in this browser context."))),
-        ),
+        Effect.fail(catalogError("open", m(msg("IndexedDB is unavailable in this browser.")))),
       );
       return;
     }

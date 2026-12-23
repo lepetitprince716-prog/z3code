@@ -5,6 +5,9 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import { msg } from "gt-i18n";
+
+import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 
 export const PendingThreadTriage = Schema.Struct({
   environmentId: EnvironmentId,
@@ -29,8 +32,12 @@ export class ThreadTriageOutboxStorageError extends Schema.TaggedError<ThreadTri
   "ThreadTriageOutboxStorageError",
   { cause: Schema.Defect() },
 ) {
+  get i18nMessage(): MarkedText {
+    return [msg("Couldn't save this change to send it later. Try again once you are connected.")];
+  }
+
   override get message(): string {
-    return "Could not save the change for later sync.";
+    return markedTextEnglish(this.i18nMessage);
   }
 }
 

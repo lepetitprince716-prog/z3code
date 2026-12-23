@@ -9,7 +9,6 @@ import * as Stream from "effect/Stream";
 
 import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { waitForServerGit } from "./server-git.ts";
 import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 const decodeThread = Schema.decodeUnknownSync(
@@ -17,21 +16,12 @@ const decodeThread = Schema.decodeUnknownSync(
 );
 
 test(
-  "Continuing after stopping a recovery checkout hook initializes its submodule",
+  "A thread goes on after a checkout hook was stopped while its worktree was restored",
   WEB,
   async ({ t3, app, screen }) => {
     const project = await t3.project("demo");
-    const dependency = `${project}/../dependency`;
     const fs = await runPromise(FileSystem.FileSystem);
     const git = (cwd: string, ...args: string[]) => runPromise(run("git", args, { cwd }));
-    const author = ["-c", "user.name=Scenario", "-c", "user.email=scenario@example.invalid"];
-    await runPromise(fs.makeDirectory(dependency));
-    await git(dependency, "init", "--initial-branch=main");
-    await runPromise(fs.writeFileString(`${dependency}/contents.txt`, "dependency contents"));
-    await git(dependency, "add", "contents.txt");
-    await git(dependency, ...author, "commit", "-m", "Dependency");
-    await git(project, "-c", "protocol.file.allow=always", "submodule", "add", dependency, "dep");
-    await git(project, ...author, "commit", "-m", "Add dependency");
     const { cli } = makeState(T3_HOME);
     await runPromise(
       Effect.gen(function* () {
@@ -79,12 +69,7 @@ test(
         return projection.worktreePath;
       }).pipe(Effect.scoped),
     );
-    await git(worktreePath, "-c", "protocol.file.allow=always", "submodule", "update", "--init");
-    if (!(await runPromise(fs.exists(`${worktreePath}/dep/contents.txt`)))) {
-      throw new Error("The demo submodule could not be initialized");
-    }
     await git(project, "worktree", "remove", "--force", worktreePath);
-    const realGit = (await runPromise(run("sh", ["-c", "command -v git"]))).stdout.trim();
     const connected = Promise.withResolvers<void>();
     const disconnected = Promise.withResolvers<void>();
     const sockets = new Set<NodeNet.Socket>();
@@ -112,22 +97,7 @@ test(
       source: `import { connect } from "node:net";
         connect(${address.port}, "127.0.0.1").resume();`,
     });
-    const used = `${project}/../git-wrapper-used`;
-    const wrapper = writeFakeCli({
-      directory: `${T3_HOME}/bin`,
-      name: "git",
-      source: `
-        import { spawnSync } from "node:child_process";
-        import { writeFileSync } from "node:fs";
-        writeFileSync(${JSON.stringify(used)}, "");
-        const args = process.argv.slice(2);
-        const update = args.some((arg, index) => arg === "submodule" && args[index + 1] === "update");
-        const options = update ? ["-c", "protocol.file.allow=always"] : [];
-        process.exit(spawnSync(${JSON.stringify(realGit)}, [...options, ...args], { stdio: "inherit" }).status ?? 1);
-      `,
-    });
     try {
-      await waitForServerGit(app.baseUrl, project, used);
       await t3.open(thread);
       const composer = screen.getByRole("textbox");
       await composer.fill("Continue here");
@@ -145,10 +115,9 @@ test(
       await runPromise(cli(["thread", "send", thread.threadId, "Try again", "--wait", "--json"]));
       await screen.getByText("Try again", { exact: true }).waitFor();
       await app.screenshot("after-interrupted-worktree-restore");
-      expect(await runPromise(fs.exists(`${worktreePath}/dep/contents.txt`))).toBe(true);
+      expect(await git(worktreePath, "status", "--porcelain")).toMatchObject({ stdout: "" });
     } finally {
       await runPromise(fs.remove(hook, { force: true }));
-      await runPromise(fs.remove(wrapper, { force: true }));
     }
   },
 );

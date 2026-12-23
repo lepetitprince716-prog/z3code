@@ -7,7 +7,7 @@ import { render } from "../../../test/render";
 import { ComposerContextPermissions } from "../ComposerContextPermissions";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
-import { ComposerPermissionsSection } from "./ComposerFooterControls";
+import { ComposerPermissionsSection } from "./ComposerPermissionsSection";
 import { resolveRuntimeModeOption, runtimeModeOptions } from "./runtimeModeConfig";
 
 const options = runtimeModeOptions.map((mode) => resolveRuntimeModeOption(mode));

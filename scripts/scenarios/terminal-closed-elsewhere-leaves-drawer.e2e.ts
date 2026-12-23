@@ -22,7 +22,7 @@ test("The drawer removes a terminal closed by another client", WEB, async ({ t3,
     }).pipe(Effect.scoped),
   );
   await t3.open(thread);
-  await screen.getByRole("button", "Toggle terminal drawer").tap();
+  await screen.getByRole("button", "Toggle terminal").tap();
   await screen.getByRole("button", kept, { exact: true }).tap();
   const closedTab = screen.getByRole("button", closed, { exact: true });
   await closedTab.waitFor();

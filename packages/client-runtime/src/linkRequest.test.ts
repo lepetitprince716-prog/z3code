@@ -116,7 +116,7 @@ describe("linkRequestFailureMessage", () => {
       linkRequestFailureMessage({ _tag: "PeerPairingCodeError", message: "Pairing refused." }),
     ).toBe("Pairing refused.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
-      "Could not answer the request. Try again.",
+      "Couldn't answer the request. Try again.",
     );
   });
 });

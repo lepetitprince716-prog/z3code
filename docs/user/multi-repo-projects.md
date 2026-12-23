@@ -12,8 +12,8 @@ The project folder itself does not need to be a Git repository.
 
 z3code automatically discovers every Git repository inside the project folder: one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in **Settings → Projects → Repositories**.
 
-- **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories**, import entries from a `.code-workspace` file, or run `z3code project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
-- **Ignore a repository**: Add relative paths to `z3code.json` in the project folder (applies on every machine):
+- **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories**, import entries from a `.code-workspace` file, or run `z3code project add <path> --track <folder>`. Added folders are per workstation (up to 128 folders per project); removing one never deletes files.
+- **Ignore a repository**: Add relative paths to `z3code.json` in the project folder (applies on every workstation):
 
 ```json
 {
@@ -78,7 +78,7 @@ Example (`sh`) for a single repo that also initializes submodules:
 
 #### Command approval and security
 
-z3code prompts you to approve the exact `create` and `remove` command strings before running them (manage approvals in **Settings → Projects → Worktree layout**; requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `z3code.json` changes.
+z3code prompts you to approve the exact `create` and `remove` command strings before running them (manage approvals in **Settings → Projects → Worktree commands**; requires `terminal:operate`). Approvals are stored per workstation and invalidated if the command string in `z3code.json` changes.
 
 - Unapproved commands block worktree creation from scheduled tasks and agents.
 - Agents can never approve commands and must be in **Full access** to trigger `worktreeLayout` or worktree-creation setup scripts.

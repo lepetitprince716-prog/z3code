@@ -1,5 +1,3 @@
-const COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX = 620;
-const COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX = 780;
 const RESTING_COMPOSER_IMAGE_THUMBNAIL_LIMIT = 3;
 
 export function getRestingComposerImagePreviewCounts(imageCount: number): {
@@ -11,34 +9,6 @@ export function getRestingComposerImagePreviewCounts(imageCount: number): {
     visibleCount,
     overflowCount: Math.max(0, imageCount - visibleCount),
   };
-}
-
-export function shouldUseCompactComposerFooter(
-  width: number | null,
-  options?: { hasWideActions?: boolean },
-): boolean {
-  const breakpoint = options?.hasWideActions
-    ? COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX
-    : COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX;
-  return width !== null && width < breakpoint;
-}
-
-export function shouldAnimateComposerRestingTransition(input: {
-  hasCompletedInitialLayout: boolean;
-  stateChanged: boolean;
-  hasInterruptedAnimation: boolean;
-}): boolean {
-  return input.hasCompletedInitialLayout && (input.stateChanged || input.hasInterruptedAnimation);
-}
-
-export function shouldUseCompactComposerPrimaryActions(
-  width: number | null,
-  options?: { hasWideActions?: boolean },
-): boolean {
-  if (!options?.hasWideActions) {
-    return false;
-  }
-  return width !== null && width < COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX;
 }
 
 export interface RestingComposerControlsMeasurement {

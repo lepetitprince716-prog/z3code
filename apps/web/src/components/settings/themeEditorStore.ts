@@ -1,3 +1,4 @@
+import { createRef } from "react";
 import { create } from "zustand";
 
 import {
@@ -16,7 +17,11 @@ export type ThemeEditorSessionInput = {
 
 export type ThemeEditorSession = ThemeEditorSessionInput & {
   id: number;
+  /** The control that opened the editor, which takes focus back when it closes. */
+  opener: Element | null;
 };
+
+export const SELECTED_THEME_SELECTOR = '[data-theme-library-card] [aria-pressed="true"]';
 
 type ThemeEditorStore = {
   session: ThemeEditorSession | null;
@@ -26,9 +31,20 @@ type ThemeEditorStore = {
 
 let nextSessionId = 0;
 
+/** Set by the open editor: runs the step at once, or asks first when it would lose changes. */
+export const themeEditorLeaveRef = createRef<(leave: () => void) => void>();
+
+function leaveThemeEditor(leave: () => void) {
+  if (themeEditorLeaveRef.current) themeEditorLeaveRef.current(leave);
+  else leave();
+}
+
 export const useThemeEditorStore = create<ThemeEditorStore>((set) => ({
   session: null,
-  openThemeEditor: (session) => set({ session: { ...session, id: ++nextSessionId } }),
+  openThemeEditor: (session) => {
+    const opener = document.activeElement;
+    leaveThemeEditor(() => set({ session: { ...session, id: ++nextSessionId, opener } }));
+  },
   closeThemeEditor: () => set({ session: null }),
 }));
 
@@ -39,7 +55,7 @@ export function toggleThemeEditorForTheme(input: {
 }): void {
   const store = useThemeEditorStore.getState();
   if (store.session) {
-    store.closeThemeEditor();
+    leaveThemeEditor(store.closeThemeEditor);
     return;
   }
 

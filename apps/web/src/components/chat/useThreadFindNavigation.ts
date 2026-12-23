@@ -1,11 +1,12 @@
 import type { LegendListRef } from "@legendapp/list/react";
+import type { MarkedText } from "@t3tools/client-runtime/errors";
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 import type { ThreadFindMatch } from "./threadFind";
 import { useThreadFindHighlights } from "./threadFindHighlights";
 
 const FIND_MATCH_VIEW_MARGIN = 96;
 const FIND_SCROLL_VIEWPORT_SELECTOR =
-  'pre, .chat-markdown-table-container [data-slot="scroll-area-viewport"]';
+  'pre, .chat-markdown-table-container [data-slot="scroll-area-viewport"], [data-tool-group-scroll]';
 
 type FindEntries = readonly { readonly id: string }[];
 
@@ -15,7 +16,7 @@ interface RevealInputs {
   readonly entries: FindEntries;
   readonly listReady: boolean;
   readonly historyLoading: boolean;
-  readonly historyError: string | null;
+  readonly historyError: MarkedText | null;
   readonly contentInsetEndAdjustment: number;
   readonly container: HTMLElement | null;
 }
@@ -127,19 +128,20 @@ function revealThreadFindMatch(
   }
 
   for (
-    let horizontalViewport = range.startContainer.parentElement?.closest<HTMLElement>(
+    let innerViewport = range.startContainer.parentElement?.closest<HTMLElement>(
       FIND_SCROLL_VIEWPORT_SELECTOR,
     );
-    horizontalViewport;
-    horizontalViewport = horizontalViewport.parentElement?.closest<HTMLElement>(
-      FIND_SCROLL_VIEWPORT_SELECTOR,
-    )
+    innerViewport;
+    innerViewport = innerViewport.parentElement?.closest<HTMLElement>(FIND_SCROLL_VIEWPORT_SELECTOR)
   ) {
     const rect = range.getBoundingClientRect();
-    const viewport = horizontalViewport.getBoundingClientRect();
-    if (rect.left < viewport.left) horizontalViewport.scrollLeft += rect.left - viewport.left - 16;
+    const viewport = innerViewport.getBoundingClientRect();
+    if (rect.left < viewport.left) innerViewport.scrollLeft += rect.left - viewport.left - 16;
     else if (rect.right > viewport.right)
-      horizontalViewport.scrollLeft += rect.right - viewport.right + 16;
+      innerViewport.scrollLeft += rect.right - viewport.right + 16;
+    if (rect.top < viewport.top || rect.bottom > viewport.bottom)
+      innerViewport.scrollTop +=
+        (rect.top + rect.bottom) / 2 - (viewport.top + viewport.bottom) / 2;
   }
   const rect = range.getBoundingClientRect();
   const viewport = container?.getBoundingClientRect();
@@ -207,7 +209,7 @@ export function useThreadFindNavigation({
         readonly hasMoreHistory: boolean;
         readonly gaps?: ReadonlyArray<unknown>;
         readonly loading: boolean;
-        readonly error: string | null;
+        readonly error: MarkedText | null;
         readonly onLoadEarlier: (throughEntryId?: string, runId?: ThreadFindMatch["runId"]) => void;
       }
     | undefined;

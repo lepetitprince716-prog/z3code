@@ -27,8 +27,8 @@ test(
     /** The first heading at or below the top of the rendered Markdown scroller. */
     const reading = () =>
       browser.evaluate(() => {
-        const scroller = [...document.querySelectorAll<HTMLElement>(".scrollbar-gutter-both")].find(
-          (element) => element.querySelector("h2"),
+        const scroller = document.querySelector<HTMLElement>(
+          '[aria-label^="Right panel"] .scrollbar-gutter-both:has(h2)',
         );
         if (!scroller) return null;
         const top = scroller.getBoundingClientRect().top;
@@ -38,8 +38,8 @@ test(
       });
     const scrollBy = (pixels: number) =>
       browser.evaluate((amount) => {
-        const scroller = [...document.querySelectorAll<HTMLElement>(".scrollbar-gutter-both")].find(
-          (element) => element.querySelector("h2"),
+        const scroller = document.querySelector<HTMLElement>(
+          '[aria-label^="Right panel"] .scrollbar-gutter-both:has(h2)',
         );
         scroller?.scrollBy(0, amount);
         return null;

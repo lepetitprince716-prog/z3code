@@ -27,7 +27,8 @@ export function ProjectMonogram({
           projectIconColorClassName(color),
         )}
         style={{
-          backgroundColor: "color-mix(in srgb, currentColor 14%, transparent)",
+          // On the page's own colour, so the letters read the same on every row behind the tile.
+          backgroundColor: "color-mix(in srgb, currentColor 14%, var(--background))",
         }}
       >
         <text

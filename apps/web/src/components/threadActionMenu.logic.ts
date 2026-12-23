@@ -5,6 +5,7 @@ import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
+  | "more"
   | "find"
   | "new-thread-on-branch"
   | "filter-by-project"
@@ -31,6 +32,7 @@ export type ThreadActionMenuId =
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
+  | "discard-draft"
   | "archive"
   | "delete";
 
@@ -123,6 +125,8 @@ export interface ThreadActionMenuState {
   readonly isRunning: boolean;
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
+  /** Written in the thread's message box and not sent. */
+  readonly hasUnsentDraft?: boolean;
   readonly supports: {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
@@ -141,6 +145,7 @@ export interface ThreadActionMenuState {
 /** Local navigation, read markers, and copying remain available to read-only clients. */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
   return ![
+    "more",
     "find",
     "new-thread-on-branch",
     "project-settings",
@@ -150,6 +155,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
+    "discard-draft",
   ].includes(action);
 }
 
@@ -223,7 +229,7 @@ export function buildThreadActionMenuItems(
   state: ThreadActionMenuState,
   resolve: MessageResolver = m,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
-  const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+  const more: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
       : []),
@@ -236,58 +242,9 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    ...(state.supports.pinning
-      ? [
-          state.isPinned
-            ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }
-            : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
-        ]
-      : []),
-    ...(state.supports.settlement
-      ? [
-          state.isSettled
-            ? {
-                id: "unsettle" as const,
-                label: resolve(msg("Un-settle thread")),
-                icon: "circle-check",
-              }
-            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
-        ]
-      : []),
-    ...(state.supports.snooze
-      ? [
-          state.isSnoozed
-            ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
-            : {
-                id: "snooze" as const,
-                label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
-                icon: "clock",
-                disabled: !state.canSnoozeNow,
-                children: [
-                  ...state.snoozePresets.map((preset) => ({
-                    id: `snooze:${preset.id}` as const,
-                    label: preset.label,
-                    detail: preset.whenLabel,
-                  })),
-                  {
-                    id: "snooze:custom" as const,
-                    label: resolve(msg("Custom…")),
-                    separatorBefore: state.snoozePresets.length > 0,
-                  },
-                ],
-              },
-        ]
-      : []),
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
-    {
-      id: "rename",
-      label: resolve(msg("Rename thread")),
-      icon: "pencil",
-      disabled: state.canRename === false,
-      separatorBefore: true,
-    },
     ...(state.supports.titleRegeneration
       ? [
           {
@@ -388,31 +345,92 @@ export function buildThreadActionMenuItems(
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
     {
-      id: "archive",
-      label: resolve(msg("Archive thread")),
-      icon: "archive",
-      disabled: state.isRunning,
-      separatorBefore: true,
-    },
-    {
       id: "delete",
       label: resolve(msg({ context: "verb, delete the thread" })`Delete`),
       destructive: true,
       icon: "trash",
+      separatorBefore: true,
     },
   ];
-  return state.canOperate
-    ? items
-    : items.map((item) =>
-        threadActionRequiresOperate(item.id) &&
-        !(state.canTriage === true && isThreadTriageAction(item.id))
-          ? {
-              ...item,
-              disabled: true,
-              ...(item.children
-                ? { children: item.children.map((child) => ({ ...child, disabled: true })) }
-                : {}),
-            }
-          : item,
-      );
+  const items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    {
+      id: "rename",
+      label: resolve(msg("Rename thread")),
+      icon: "pencil",
+      disabled: state.canRename === false,
+    },
+    ...(state.supports.pinning
+      ? [
+          state.isPinned
+            ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }
+            : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
+        ]
+      : []),
+    ...(state.supports.settlement
+      ? [
+          state.isSettled
+            ? {
+                id: "unsettle" as const,
+                label: resolve(msg("Un-settle thread")),
+                icon: "circle-check",
+              }
+            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+        ]
+      : []),
+    ...(state.supports.snooze
+      ? [
+          state.isSnoozed
+            ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
+            : {
+                id: "snooze" as const,
+                label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
+                icon: "clock",
+                disabled: !state.canSnoozeNow,
+                children: [
+                  ...state.snoozePresets.map((preset) => ({
+                    id: `snooze:${preset.id}` as const,
+                    label: preset.label,
+                    detail: preset.whenLabel,
+                  })),
+                  {
+                    id: "snooze:custom" as const,
+                    label: resolve(msg("Custom…")),
+                    separatorBefore: state.snoozePresets.length > 0,
+                  },
+                ],
+              },
+        ]
+      : []),
+    ...(state.hasUnsentDraft
+      ? [{ id: "discard-draft" as const, label: resolve(msg("Discard draft")), icon: "trash" }]
+      : []),
+    {
+      id: "archive",
+      label: resolve(msg("Archive thread")),
+      icon: "archive",
+      disabled: state.isRunning,
+    },
+    {
+      id: "more",
+      label: resolve(msg({ context: "submenu of further thread actions" })`More`),
+      icon: "ellipsis",
+      children: more,
+    },
+  ];
+  if (state.canOperate) return items;
+  const lock = (
+    item: ContextMenuItem<ThreadActionMenuId>,
+    parentLocked = false,
+  ): ContextMenuItem<ThreadActionMenuId> => {
+    const locked =
+      parentLocked ||
+      (threadActionRequiresOperate(item.id) &&
+        !(state.canTriage === true && isThreadTriageAction(item.id)));
+    return {
+      ...item,
+      ...(locked ? { disabled: true } : {}),
+      ...(item.children ? { children: item.children.map((child) => lock(child, locked)) } : {}),
+    };
+  };
+  return items.map((item) => lock(item));
 }

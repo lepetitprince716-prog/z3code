@@ -304,10 +304,7 @@ export function usePaginatedBranches(target: VcsRefTarget, resolve: MessageResol
     failed?._tag === "Failure"
       ? (() => {
           const cause = Cause.squash(failed.cause);
-          return (
-            (cause instanceof Error ? errorDisplayMessage(cause, resolve) : null) ??
-            resolve(msg("Failed to load refs."))
-          );
+          return errorDisplayMessage(cause, resolve) ?? resolve(msg("Couldn't load branches."));
         })()
       : null;
   const refresh = () => {
@@ -430,8 +427,9 @@ export function useProjectPathSearch(
       !hasTarget || fileAccess.isPending
         ? null
         : canReadFiles
-          ? result.error
-          : (fileAccess.error ?? resolve(msg("This connection cannot search host files."))),
+          ? result.error && (fileAccess.disconnected ?? result.error)
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot search files on this workstation."))),
     isPending:
       !areProjectPathSearchTargetsEqual(normalizedTarget, debouncedTarget) ||
       (hasTarget && (fileAccess.isPending || result.isPending)),
@@ -541,12 +539,13 @@ export function useProjectContentSearch(
       !hasTarget || isCheckingAccess
         ? null
         : !canReadFiles
-          ? (fileAccess.error ?? resolve(msg("This connection cannot search host files.")))
+          ? (fileAccess.error ??
+            resolve(msg("This connection cannot search files on this workstation.")))
           : queryTooLong
             ? resolve(
                 msg`Search is limited to ${{ count: PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH }} characters.`,
               )
-            : result.error,
+            : result.error && (fileAccess.disconnected ?? result.error),
     isPending:
       isCheckingAccess ||
       (canReadFiles && hasQuery && !queryTooLong && (query !== debouncedQuery || result.isPending)),

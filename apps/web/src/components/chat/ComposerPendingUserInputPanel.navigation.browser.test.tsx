@@ -24,6 +24,7 @@ import { threadContextReference } from "../../lib/composerContextRecords";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
+import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
@@ -93,14 +94,13 @@ function useProbeRequests({ environmentId, projection, loading = false, draftTar
   const requests = usePendingThreadRequests({
     environmentId,
     activeThreadId: projection.thread.id,
-    serverProjection: loading ? null : projection,
+    pendingRequests: loading ? null : derivePendingThreadRequests(projection),
     supportsQuestionAttachments: false,
     composerDraftTarget: draftTarget ?? { environmentId, threadId: projection.thread.id },
     setComposerDraftPrompt: (target, prompt) =>
       useComposerDraftStore.getState().setPrompt(target, prompt),
     promptRef,
     composerRef,
-    setThreadError: () => {},
   });
   const draft = usePendingUserInputDraft({
     environmentId,

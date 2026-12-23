@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import {
@@ -54,6 +54,44 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refB)?.id).toBe(
       "file:src/app.ts",
     );
+  });
+
+  it("reopens a saved panel beside the conversation, but not over it on a phone", async () => {
+    const store = useRightPanelStore.getState();
+    const isOpen = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).isOpen;
+    store.openFile(refA, "src/app.ts");
+    await reloadRightPanelStore();
+    expect(isOpen()).toBe(true);
+
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    try {
+      store.openFile(refA, "src/main.ts");
+      expect(isOpen()).toBe(true);
+      await reloadRightPanelStore();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(isOpen()).toBe(false);
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces,
+    ).toHaveLength(2);
+  });
+
+  it("keeps the other threads' panels when one is closed in a narrow window", async () => {
+    const store = useRightPanelStore.getState();
+    const isOpen = (ref: typeof refA) =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).isOpen;
+    store.openFile(refA, "src/app.ts");
+    store.openFile(refB, "src/app.ts");
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    try {
+      store.close(refB);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    await reloadRightPanelStore();
+    expect([isOpen(refA), isOpen(refB)]).toEqual([true, false]);
   });
 
   it("records single and bulk tab closes, newest first", () => {
@@ -139,6 +177,7 @@ describe("rightPanelStore", () => {
         useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
         refA,
         "popover",
+        false,
       );
     store.open(refA, "subagents");
     store.setThreadPanelOpen(refA, "popover", true);
@@ -148,6 +187,24 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
       "thread:child-1",
     );
+  });
+
+  it("keeps thread details closed on the start screen until it is opened there", () => {
+    const store = useRightPanelStore.getState();
+    const inlineOpen = (onStartScreen: boolean) =>
+      selectThreadPanelOpen(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+        "inline",
+        onStartScreen,
+      );
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([false, true]);
+    store.toggleThreadPanel(refA, "inline", true);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([true, true]);
+    store.toggleThreadPanel(refA, "inline", false);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([true, false]);
+    store.toggleThreadPanel(refA, "inline", true);
+    expect([inlineOpen(true), inlineOpen(false)]).toEqual([false, false]);
   });
 
   it("drops saved linked-thread tabs and keeps supported surfaces", () => {

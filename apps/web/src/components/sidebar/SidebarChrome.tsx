@@ -26,6 +26,7 @@ import {
   useSidebarMobile,
 } from "../ui/sidebar";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
+import { WaitingCount } from "./WaitingCount";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -44,17 +45,13 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader() {
       : null;
 
   return (
-    <div
-      className={cn(
-        "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
-      )}
-    >
+    <div className="relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-2.5">
       {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
-      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
+      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] hidden shrink-0 items-center phone:flex">
         <SidebarTrigger
           variant={backdropVariant ? "media-navigation" : "ghost"}
           className="relative top-auto translate-y-0"
-          aria-label={gt`Toggle main sidebar`}
+          aria-label={gt`Toggle sidebar`}
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 flex-wrap content-start items-center gap-x-2 overflow-hidden py-0.5">
@@ -68,6 +65,9 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader() {
             </Badge>
           </div>
         ) : null}
+      </div>
+      <div className="relative z-10 flex shrink-0">
+        <WaitingCount />
       </div>
     </div>
   );
@@ -87,7 +87,7 @@ export function SidebarBrandWidthProbe({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none invisible fixed top-0 left-0 flex w-max border-r border-transparent pr-3"
+      className="pointer-events-none invisible fixed top-0 left-0 flex w-max pr-3"
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
@@ -103,7 +103,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
     <Link
       aria-label={gt`${{ app: APP_BASE_NAME }} home`}
       className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
+        "relative z-10 ml-[var(--workspace-titlebar-content-left)] flex h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md focus-visible:outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset phone:ml-1",
         onBackdrop ? "text-white" : "text-foreground",
       )}
       to="/"
@@ -115,7 +115,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium">
       <AppMark aria-hidden className="size-4.5 shrink-0 self-center" />
       <span
         className={cn(
@@ -163,7 +163,7 @@ function SidebarTasksItem({ onOpen }: { onOpen: () => void }) {
         <span className="relative">
           <ListTodoIcon className="size-4" />
           {waiting > 0 ? (
-            <span className="absolute -end-2 -top-2 rounded bg-sidebar px-0.5 text-3xs leading-3 tabular-nums">
+            <span className="absolute -end-2 -top-2 rounded-sm bg-sidebar px-0.5 text-2xs leading-3 font-medium text-attention-foreground tabular-nums">
               {waiting}
             </span>
           ) : null}

@@ -1,7 +1,7 @@
-/// <reference lib="dom" />
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
+import { markRefRefresh } from "./ref-refresh.ts";
 import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
@@ -15,36 +15,7 @@ test(
     await browser.setViewport({ width: 1280, height: 800 });
 
     // Wait for the real server's first forced ref listing to complete before changing Git.
-    await browser.addInitScript(() => {
-      const refreshRequests = new Set<string>();
-      const watched = new WeakSet<WebSocket>();
-      const send = WebSocket.prototype.send;
-      WebSocket.prototype.send = function (data) {
-        if (typeof data === "string") {
-          for (const request of [JSON.parse(data)].flat()) {
-            if (request?.tag === "vcs.listRefs" && request.payload?.refresh === true) {
-              refreshRequests.add(String(request.id));
-            }
-          }
-        }
-        if (!watched.has(this)) {
-          watched.add(this);
-          this.addEventListener("message", (event) => {
-            if (typeof event.data !== "string") return;
-            for (const response of [JSON.parse(event.data)].flat()) {
-              if (
-                response?._tag === "Exit" &&
-                response.exit?._tag === "Success" &&
-                refreshRequests.has(String(response.requestId))
-              ) {
-                document.documentElement.dataset.refRefresh = "done";
-              }
-            }
-          });
-        }
-        return send.call(this, data);
-      };
-    });
+    await markRefRefresh(browser);
 
     await t3.open("/");
     const branchPicker = browser

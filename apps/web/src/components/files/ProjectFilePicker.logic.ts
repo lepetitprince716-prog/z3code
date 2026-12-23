@@ -7,7 +7,9 @@ export interface ProjectFilePickerMatch {
   readonly name: string;
   readonly nameMatchIndices: ReadonlyArray<number>;
   readonly path: string;
-  readonly pathMatchIndices: ReadonlyArray<number>;
+  readonly folder: string;
+  /** Empty when the name alone matches: a stray letter of the folder is no reason for the hit. */
+  readonly folderMatchIndices: ReadonlyArray<number>;
 }
 
 // Accents only: Indic and Thai vowel signs are letters and still have to match.
@@ -34,10 +36,6 @@ function composedCharacters(text: string): string[] {
     }
   }
   return chars;
-}
-
-function fileName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
 }
 
 /** Return null for unmatched subsequences; server-matched entries still render without highlights. */
@@ -117,14 +115,18 @@ export function getProjectFilePickerMatches(
   for (const entry of entries) {
     if (entry.kind !== "file") continue;
 
-    const name = fileName(entry.path);
-    const nameMatchIndices = findMatchIndices(name, queryChars);
-    const pathMatchIndices = findMatchIndices(entry.path, queryChars);
+    const nameStart = entry.path.lastIndexOf("/") + 1;
+    const name = entry.path.slice(nameStart);
+    const folder = entry.path.slice(0, Math.max(0, nameStart - 1));
+    const inName = findMatchIndices(name, queryChars);
+    const inPath = inName === null ? (findMatchIndices(entry.path, queryChars) ?? []) : [];
     matches.push({
       name,
-      nameMatchIndices: nameMatchIndices ?? [],
+      nameMatchIndices:
+        inName ?? inPath.filter((index) => index >= nameStart).map((index) => index - nameStart),
       path: entry.path,
-      pathMatchIndices: pathMatchIndices ?? [],
+      folder,
+      folderMatchIndices: inPath.filter((index) => index < folder.length),
     });
     if (matches.length >= limit) break;
   }

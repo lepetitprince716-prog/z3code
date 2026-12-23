@@ -13,11 +13,15 @@ import {
   renderRetainedPopup,
   useDialogActionInitialFocus,
 } from "~/components/ui/dialog";
+import { CloseOnBack, PopupActionsProvider, usePopupActionsRef } from "~/components/ui/open-popups";
 
 function AlertDialog<Payload>(props: AlertDialogPrimitive.Root.Props<Payload>) {
+  const actionsRef = usePopupActionsRef(props.actionsRef);
   return (
     <ControlledOpenContext value={props.open}>
-      <AlertDialogPrimitive.Root {...props} />
+      <PopupActionsProvider value={actionsRef}>
+        <AlertDialogPrimitive.Root {...props} actionsRef={actionsRef} />
+      </PopupActionsProvider>
     </ControlledOpenContext>
   );
 }
@@ -75,6 +79,7 @@ function AlertDialogPopup({
   });
   return (
     <AlertDialogPortal>
+      <CloseOnBack />
       <AlertDialogBackdrop />
       <AlertDialogViewport
         className={cn(bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12")}
@@ -88,29 +93,18 @@ function AlertDialogPopup({
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn(
-        "flex min-h-0 flex-col gap-2 p-6 text-center max-sm:pb-4 sm:text-left",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-col gap-1.5 p-5 pb-2", className)}
       data-slot="alert-dialog-header"
       {...props}
     />
   );
 }
 
-function AlertDialogFooter({
-  className,
-  variant = "default",
-  ...props
-}: React.ComponentProps<"div"> & {
-  variant?: "default" | "bare";
-}) {
+function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
-        variant === "default" && "border-t bg-muted/72 py-4",
-        variant === "bare" && "pb-6",
+        "flex flex-col-reverse gap-2 px-5 pt-3 pb-5 max-sm:pb-[max(--spacing(5),env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:justify-end",
         className,
       )}
       data-slot="alert-dialog-footer"
@@ -122,7 +116,7 @@ function AlertDialogFooter({
 function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Props) {
   return (
     <AlertDialogPrimitive.Title
-      className={cn("wrap-anywhere shrink-0 font-semibold text-xl leading-snug", className)}
+      className={cn("wrap-anywhere shrink-0 font-semibold text-base leading-snug", className)}
       data-slot="alert-dialog-title"
       {...props}
     />

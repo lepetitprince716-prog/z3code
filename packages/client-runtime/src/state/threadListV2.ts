@@ -27,11 +27,7 @@ import {
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
 } from "./threadSort.ts";
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-  type ThreadListRowStatusInput,
-} from "./threadStatus.ts";
+import { mostUrgentThreadState, resolveThreadState, type ThreadState } from "./threadStatus.ts";
 
 /** A queued or drafted task listed above the threads; each app brings its own shape. */
 export interface ThreadListPendingTask {
@@ -120,7 +116,6 @@ function getThreadListV2OrderedSection(input: {
 }
 
 export type ThreadListV2Variant = "card" | "slim" | "folder";
-export type ProjectFolderDot = "attention" | "failed" | "unread" | "working";
 
 export const PROJECT_FOLDER_PREVIEW_COUNT = 6;
 
@@ -140,24 +135,8 @@ export interface ThreadListV2ProjectFolder {
   readonly startIndex: number;
   readonly rowCount: number;
   readonly hiddenCount: number;
-  readonly dot: ProjectFolderDot | null;
+  readonly state: ThreadState | null;
   readonly canShowLess: boolean;
-}
-
-export function resolveProjectFolderDot(
-  threads: ReadonlyArray<ThreadListRowStatusInput>,
-): ProjectFolderDot | null {
-  let hasFailed = false;
-  let hasUnread = false;
-  let hasWorking = false;
-  for (const thread of threads) {
-    const status = resolveThreadListRowStatus(thread);
-    if (status === "input" || status === "approval" || status === "limited") return "attention";
-    if (status === "failed") hasFailed = true;
-    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
-    else if (status === "working" || status === "preparing") hasWorking = true;
-  }
-  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
 }
 
 /** Group active threads into boring-mode project folders and slice each folder's preview. */
@@ -206,7 +185,7 @@ function buildProjectFolderSections(input: {
       startIndex: input.startIndex + visibleThreads.length,
       rowCount: shown.length,
       hiddenCount: hiddenThreads.length,
-      dot: resolveProjectFolderDot(hiddenThreads),
+      state: mostUrgentThreadState(hiddenThreads.map((thread) => resolveThreadState(thread))),
       canShowLess: showAll && hidden.length > 0,
     });
     visibleThreads.push(...shown);
@@ -297,7 +276,7 @@ export interface ThreadListV2ProjectFolderListItem {
   readonly folderKey: string;
   readonly collapsed: boolean;
   readonly hiddenCount: number;
-  readonly dot: ProjectFolderDot | null;
+  readonly state: ThreadState | null;
   readonly disabled: boolean;
 }
 
@@ -333,7 +312,7 @@ function spliceProjectFolderListItems<Item>(
       folderKey: folder.key,
       collapsed: folder.collapsed,
       hiddenCount: folder.hiddenCount,
-      dot: folder.dot,
+      state: folder.state,
       disabled: shelfDisabled,
     });
     out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
@@ -356,13 +335,9 @@ function resolveThreadListV2ItemTimeLabel(
 ): string {
   const { thread, variant, snoozed } = item;
   if (showSnoozeWakeLabel) return "";
-  if (
-    variant !== "slim" &&
-    (resolveThreadListRowStatus(thread) !== "ready" ||
-      item.wokeAt !== null ||
-      hasUnseenCompletion(thread))
-  )
+  if (variant !== "slim" && (resolveThreadState(thread) !== "read" || item.wokeAt !== null)) {
     return "";
+  }
   const settledTimestamp =
     variant === "slim" && !snoozed ? resolveSettledThreadTimestamp(thread) : null;
   return relativeTime(

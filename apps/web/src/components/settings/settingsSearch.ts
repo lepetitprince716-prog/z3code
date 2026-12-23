@@ -55,7 +55,8 @@ export interface SettingsSearchItem {
   readonly localBackendManagementOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
   readonly peerLinksOnly?: boolean;
-  readonly fastWorktreeCheckoutOnly?: boolean;
+  /** Only workstations that report this can show the row. */
+  readonly capability?: "fastWorktreeCheckout" | "lidSleep";
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -68,6 +69,7 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoSettlement: boolean;
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
+  readonly hasLidSleepEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -103,10 +105,24 @@ export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> =
 };
 
 type SettingsNavGroup = {
-  readonly heading: string;
+  readonly heading: string | Msg;
   readonly headingHidden?: true;
   readonly paths: ReadonlyArray<SettingsPath>;
 };
+
+/** Pages reached from another page instead of the section list. */
+export const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath | undefined>> = {
+  "/settings/diagnostics": "/settings/maintenance",
+  "/settings/open-source-licenses": "/settings/about",
+};
+
+const SETTINGS_TITLE = msg("Settings");
+const OPEN_SOURCE_LICENSES_TITLE = msg("Open source licenses");
+
+export function settingsPageTitle(pathname: string): string {
+  if (pathname === "/settings/open-source-licenses") return OPEN_SOURCE_LICENSES_TITLE;
+  return SETTINGS_SECTION_LABELS[pathname as SettingsPath] ?? SETTINGS_TITLE;
+}
 
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
@@ -123,21 +139,25 @@ export const settingsNavGroups: ReadonlyArray<SettingsNavGroup> = [
       "/settings/instructions",
       "/settings/threads",
       "/settings/scheduled-tasks",
-      "/settings/tasks",
     ],
   },
   {
     heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/worktrees"],
+    paths: ["/settings/projects", "/settings/worktrees", "/settings/tasks"],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/network", "/settings/connections", "/settings/access"],
+    heading: msg({ context: "settings navigation group" })`System`,
+    paths: [
+      "/settings/connections",
+      "/settings/access",
+      "/settings/network",
+      "/settings/maintenance",
+    ],
   },
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: ["/settings/archived", "/settings/labs", "/settings/about"],
   },
 ];
 
@@ -178,7 +198,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "storage-delete-now",
-    title: msg("Delete now"),
+    title: msg("Delete old files"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [msg("storage cleanup run now results report removed kept failed")],
@@ -247,7 +267,9 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [
-      msg("new thread default runtime mode supervised approvals auto accept edits full access"),
+      msg(
+        "new thread default permission runtime mode supervised approvals auto accept edits full access",
+      ),
     ],
   },
   {
@@ -255,14 +277,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Color scheme"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance light dark system mode")],
-    targetId: "appearance",
   },
   {
     id: "theme",
     title: msg("Themes"),
     to: "/settings/appearance",
     searchTerms: [msg("appearance colors palette custom import")],
-    targetId: "appearance",
   },
   {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
@@ -329,7 +349,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-identification",
-    title: msg("Environment identification"),
+    title: msg("Build marker"),
     to: "/settings/appearance",
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
     targetId: "appearance-interface",
@@ -428,7 +448,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "boring-sidebar",
-    title: msg("Boring sidebar (group by project)"),
+    title: msg("Group the sidebar by project"),
     to: "/settings/labs",
     searchTerms: [msg("beta folders project tree classic sidebar")],
   },
@@ -495,7 +515,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Fast worktree checkout"),
     to: "/settings/labs",
     scope: "environment",
-    fastWorktreeCheckoutOnly: true,
+    capability: "fastWorktreeCheckout",
     searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
   },
   {
@@ -567,7 +587,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "proactive-panels",
-    title: msg("Open subagents panel proactively"),
+    title: msg("Open the subagents panel automatically"),
     to: "/settings/appearance",
     searchTerms: [msg("proactive automatically open subagents agents right panel")],
   },
@@ -625,27 +645,30 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "lid-sleep",
     title: msg("Run with the lid closed"),
     to: "/settings/maintenance",
-    scope: "environment-defaults",
+    scope: "environment",
+    capability: "lidSleep",
     searchTerms: [msg("MacBook closed lid sleep pmset sudo")],
   },
   {
     id: "session-hibernate",
-    title: msg("Hibernate idle agents"),
+    title: msg("Stop idle agents"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
-    searchTerms: [msg("session sleep timeout idle minutes")],
+    searchTerms: [msg("hibernate session sleep timeout idle minutes")],
   },
   {
     id: "warm-session-limit",
-    title: msg("Limit warm sessions"),
+    title: msg("Limit idle agents"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
+    searchTerms: [msg("warm agents sessions")],
   },
   {
     id: "session-memory-pressure",
-    title: msg("Hibernate under memory pressure"),
+    title: msg("Stop idle agents when memory is low"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
+    searchTerms: [msg("hibernate under memory pressure RAM")],
   },
   {
     id: "free-memory-now",
@@ -680,7 +703,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
-    to: "/settings/threads",
+    to: "/settings/projects",
     scope: "environment-defaults",
     searchTerms: [msg("base directory folder browser path home")],
   },
@@ -764,11 +787,11 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     searchTerms: [
       msg("logs traces processes resource history failures spans cpu memory"),
-      msg("Live Processes"),
-      msg("Latest Failures"),
-      msg("Most Common Failures"),
-      msg("Slowest Spans"),
-      msg("Top Span Names"),
+      msg("Live processes"),
+      msg("Latest failures"),
+      msg("Most common failures"),
+      msg("Slowest spans"),
+      msg("Top span names"),
     ],
   },
   {
@@ -878,7 +901,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "project-actions",
-    title: msg("Actions"),
+    title: msg("Scripts"),
     to: "/settings/projects",
     scope: "project-defaults",
     searchTerms: [
@@ -893,7 +916,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-icon",
-    title: msg("Environment icon"),
+    title: msg("Workstation icon"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
@@ -923,7 +946,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "connections-environment",
-    title: msg("This machine"),
+    title: msg("This workstation"),
     to: "/settings/access",
     searchTerms: [
       msg(
@@ -988,10 +1011,12 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
   "/settings/connections",
+  "/settings/threads",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["appearance", "/settings/appearance"],
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
   ["about", "/settings/about"],
@@ -1018,6 +1043,7 @@ export function getSettingsSearchTargetScope(targetId: string) {
     ? {
         title: item.title,
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
+        capability: item.capability,
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
       }
     : null;
@@ -1049,6 +1075,26 @@ export function getThreadAutoSettlementSearchAvailability(
       selected.length > 0 &&
       selected.every((environment) => eligibleEnvironmentIds.includes(environment.environmentId)),
   };
+}
+
+/**
+ * What a link to a setting needs first. With a single workstation there is nothing to choose, so
+ * the setting opens at once, for every project if a project cannot have its own.
+ */
+export function settingsSearchTargetStep(
+  requiredScope: SettingsSearchScope | null,
+  scopeKind: ResolvedSettingsScope["kind"],
+  hasOnlyWorkstation: boolean,
+): "open" | "open-for-all-projects" | "choose-scope" {
+  if (scopeKind === "unavailable") return "open";
+  if (isSettingsSearchScopeAvailable(requiredScope, scopeKind)) return "open";
+  if (
+    hasOnlyWorkstation &&
+    (requiredScope === "environment" || requiredScope === "environment-defaults")
+  ) {
+    return scopeKind === "all" ? "open" : "open-for-all-projects";
+  }
+  return "choose-scope";
 }
 
 export function isSettingsSearchScopeAvailable(
@@ -1105,8 +1151,9 @@ export function filterAvailableSettingsSearchItems(
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
-      (!item.fastWorktreeCheckoutOnly ||
+      (item.capability !== "fastWorktreeCheckout" ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (item.capability !== "lidSleep" || availability.hasLidSleepEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true),
   );
 }
@@ -1160,7 +1207,12 @@ export function searchSettings(
       const rank = Math.max(
         titleMatchRank(title, normalizedQuery, queryTokens),
         titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
-        fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,
+        // A whole key such as "mod+b" comes before the longer keys that start with it.
+        fields.includes(normalizedQuery)
+          ? 2
+          : fields.some((field) => field.includes(normalizedQuery))
+            ? 1
+            : 0,
       );
       return [{ item, index, rank }];
     })

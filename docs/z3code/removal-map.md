@@ -330,7 +330,7 @@ Keep unchanged to keep upstream merges cheap. Users never see these:
 |---|---|
 | npm scope `@t3tools/*` | Thousands of import lines plus the lockfile; renaming makes nearly every import conflict. |
 | Effect service ids `"t3/..."` | Internal only. |
-| Theme id `t3-chat` | Stored in theme preferences (`apps/web/src/themePalette.ts:43,460`); only its label is renamed. |
+| Theme id `t3-chat` | Stored in theme preferences (`apps/web/src/themePalette.ts:43,460`); shown as "Rose"; the id and stored settings stay. |
 | Local storage prefix `t3code:*` | Holds user UI state; renaming loses it. |
 
 Rename the state directory, binary, port, scheme and project file together; otherwise a z3code install and an upstream install share one database and one single-instance lock. Changing the product name in source strings changes i18n hash keys; route names through `APP_BASE_NAME` where possible and rerun `vp run i18n:generate`.

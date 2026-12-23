@@ -163,6 +163,16 @@ it("enables session listing after projects arrive", async () => {
   });
 });
 
+it("names the folder of threads without a project in words", async () => {
+  setup();
+  await using screen = await renderSection({
+    projects: [{ ...project, title: "Scratch", isScratch: true }],
+  });
+  await expect
+    .element(screen.getByRole("combobox", { name: "Project for ACP sessions" }))
+    .toHaveTextContent("No project");
+});
+
 it("preserves a valid selection and clears a removed project's sessions", async () => {
   setup();
   const second = { id: ProjectId.make("second"), title: "Second", workspaceRoot: "/second" };

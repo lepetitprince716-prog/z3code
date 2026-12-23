@@ -1,5 +1,5 @@
 import { msg } from "gt-i18n";
-import { translatableDetail } from "../errors/translatable.ts";
+import { detailFromError, translatableDetail } from "../errors/translatable.ts";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
@@ -267,14 +267,14 @@ function mapSessionRpcError(
     case "EnvironmentAuthorizationError":
       return new ConnectionBlockedError({
         reason: "permission",
-        detail: error.message,
+        ...detailFromError(error),
         hop: "server",
       });
     case "KeybindingsConfigParseError":
     case "ServerSettingsError":
       return new ConnectionTransientErrorClass({
         reason: "remote-unavailable",
-        detail: error.message,
+        ...detailFromError(error),
         hop: "server",
       });
     case "RpcClientError":
@@ -361,9 +361,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         // opened, the path worked, and a host that goes quiet is more
         // often overloaded or asleep than blocked.
         ...(!Deferred.isDoneUnsafe(connected)
-          ? translatableDetail(
-              msg`${{ host: connection.label }} could not establish a WebSocket connection.`,
-            )
+          ? translatableDetail(msg`Couldn't connect to ${{ host: connection.label }}.`)
           : pingTimedOut
             ? translatableDetail(
                 msg`${{ host: connection.label }} stopped responding for ${{ seconds: String(PING_TIMEOUT_SECONDS) }}s.`,

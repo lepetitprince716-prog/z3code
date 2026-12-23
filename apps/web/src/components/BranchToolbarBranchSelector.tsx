@@ -1,3 +1,4 @@
+import { useAtomMount } from "@effect/atom-react";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
@@ -38,7 +39,7 @@ import { useEnvironmentQuery } from "../state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { vcsEnvironment } from "../state/vcs";
+import { vcsEnvironment, vcsPickerRevalidation } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -67,7 +68,7 @@ import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 
 export interface BranchToolbarBranchSelectorHandle {
-  open: () => void;
+  toggle: () => void;
 }
 
 interface BranchToolbarBranchSelectorProps {
@@ -274,6 +275,11 @@ export function BranchToolbarBranchSelector({
     },
     messages,
   );
+  useAtomMount(
+    vcsPickerRevalidation(
+      isBranchMenuOpen && branchCwd !== null ? { environmentId, cwd: branchCwd } : null,
+    ),
+  );
   const refs = branchRefState.refs;
   const branchByName = new Map(refs.map((refName) => [refName.name, refName] as const));
   const normalizedBranchQuery = trimmedBranchQuery.toLowerCase();
@@ -344,15 +350,15 @@ export function BranchToolbarBranchSelector({
   const [isBranchActionPending, startBranchActionTransition] = useTransition();
   const totalBranchCount = branchRefState.data?.totalCount ?? 0;
   const branchStatusText = branchRefState.isLoadingFirstPage
-    ? gt`Loading refs...`
+    ? gt`Loading branches…`
     : isFetchingNextPage
-      ? gt`Loading more refs...`
+      ? gt`Loading more branches…`
       : hasNextPage
         ? gt`${plural(
             { total: totalBranchCount },
             {
-              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
-              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} refs`,
+              one: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
+              other: part`Showing ${{ shown: refs.length }} of ${{ total: totalBranchCount }} branches`,
             },
           )}`
         : null;
@@ -360,13 +366,12 @@ export function BranchToolbarBranchSelector({
   const copyBranchName = (branchName: string) => {
     void writeTextToClipboard(branchName, {
       target: "branch name",
-      unavailableMessage: msg("Clipboard API is unavailable while copying branch name."),
-      failureMessage: msg("Failed to copy branch name to the clipboard."),
+      failureMessage: msg("Couldn't copy branch name to the clipboard."),
     }).then(undefined, (error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy branch name`,
+          title: gt`Couldn't copy branch name`,
           description: toBranchActionErrorMessage(error),
         }),
       );
@@ -561,7 +566,7 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to switch ref.`,
+            title: gt`Couldn't switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(checkoutResult)),
           }),
         );
@@ -613,17 +618,13 @@ export function BranchToolbarBranchSelector({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to create and switch ref.`,
+            title: gt`Couldn't create and switch branch.`,
             description: toBranchActionErrorMessage(squashAtomCommandFailure(createBranchResult)),
           }),
         );
       }
     });
   };
-
-  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
-    ? null
-    : resolveDefaultWorktreeBaseBranch(refs);
 
   const refreshStaleRefs = useEffectEvent(() => {
     if (branchCwd === null || !shouldLoadBranches) return;
@@ -634,6 +635,9 @@ export function BranchToolbarBranchSelector({
   });
   // A checkout made outside z3code, such as a clone finishing, leaves refs listed before it.
   const statusBranch = branchStatusQuery.data?.refName ?? null;
+  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
+    ? null
+    : resolveDefaultWorktreeBaseBranch(refs, statusBranch);
   const refreshRefsMissingStatusBranch = useEffectEvent((branch: string | null) => {
     if (branch === null || branchCwd === null) return;
     // Kept until the checkout reports another branch, so every selector on it skips the refresh.
@@ -688,13 +692,24 @@ export function BranchToolbarBranchSelector({
   useImperativeHandle(
     ref,
     () => ({
-      open: () => {
-        if (isInitialBranchesLoadPending || isBranchActionPending || isBranchMenuOpen) return;
+      toggle: () => {
+        if (isBranchMenuOpen) {
+          handleOpenChange(false);
+          onComposerFocusRequest?.();
+          return;
+        }
+        if (isInitialBranchesLoadPending || isBranchActionPending) return;
         closeOpenPopups();
         handleOpenChange(true);
       },
     }),
-    [handleOpenChange, isBranchActionPending, isBranchMenuOpen, isInitialBranchesLoadPending],
+    [
+      handleOpenChange,
+      isBranchActionPending,
+      isBranchMenuOpen,
+      isInitialBranchesLoadPending,
+      onComposerFocusRequest,
+    ],
   );
 
   const triggerLabel = resolveBranchTriggerLabel(
@@ -705,6 +720,11 @@ export function BranchToolbarBranchSelector({
     },
     messages,
   );
+  // The icon says it is a branch; a narrow strip has no room for more than its name.
+  const shortTriggerLabel =
+    displayMode === "toolbar" && resolvedActiveBranch !== triggerLabel
+      ? resolvedActiveBranch
+      : null;
 
   function selectPickerItem(itemValue: string) {
     if (itemValue === createBranchItemValue) {
@@ -719,7 +739,6 @@ export function BranchToolbarBranchSelector({
     if (createBranchItemValue && itemValue === createBranchItemValue) {
       return (
         <ComboboxItem
-          hideIndicator
           key={itemValue}
           index={index}
           value={itemValue}
@@ -727,7 +746,7 @@ export function BranchToolbarBranchSelector({
         >
           <span className="truncate">
             <T>
-              Create new ref &quot;<Var>{newRefName}</Var>&quot;
+              Create new branch &quot;<Var>{newRefName}</Var>&quot;
             </T>
           </span>
         </ComboboxItem>
@@ -785,8 +804,8 @@ export function BranchToolbarBranchSelector({
       renderItem={renderPickerItem}
       getItemType={(item) => (item === createBranchItemValue ? "create-branch" : "branch")}
       popupProps={{
-        align: displayMode === "panel" ? "start" : "end",
-        side: displayMode === "panel" ? "bottom" : "top",
+        align: "start",
+        side: "bottom",
         className: cn("flex flex-col", displayMode === "panel" ? "w-(--anchor-width)" : "w-80"),
         ...(displayMode === "toolbar" ? composerFloatingLayerProps : {}),
       }}
@@ -812,27 +831,37 @@ export function BranchToolbarBranchSelector({
               displayMode === "panel" ? (
                 <ThreadDetailsControl part="select" />
               ) : (
-                <ComposerControl size="xs" />
+                <ComposerControl size="strip" />
               )
             }
-            className="min-w-0 max-w-full active:scale-100"
+            className="min-w-0 max-w-full"
             disabled={isInitialBranchesLoadPending || isBranchActionPending}
             // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
             aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
           >
             <GitBranchIcon
-              className={cn(
-                "size-3 shrink-0",
-                displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
-              )}
+              className={
+                displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5 shrink-0"
+              }
             />
-            <ComposerContextLabel displayMode={displayMode}>
+            <ComposerContextLabel kind="branch" displayMode={displayMode}>
               <MiddleTruncate
                 value={triggerLabel}
                 variant="cap-aligned"
-                className="w-full"
+                className={cn(
+                  "w-full",
+                  shortTriggerLabel && "@max-[26rem]/composer-surface:hidden",
+                )}
                 aria-hidden
               />
+              {shortTriggerLabel ? (
+                <MiddleTruncate
+                  value={shortTriggerLabel}
+                  variant="cap-aligned"
+                  className="w-full @min-[26rem]/composer-surface:hidden"
+                  aria-hidden
+                />
+              ) : null}
             </ComposerContextLabel>
           </ComboboxTrigger>
         </span>

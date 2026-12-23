@@ -7,16 +7,14 @@ function Kbd({
   variant = "default",
   ...props
 }: React.ComponentProps<"kbd"> & {
-  /** `outline` draws a physical key, so the hint stays distinct inside surrounding text. */
+  /** `outline` keeps the hint distinct inside surrounding text or on a filled row. */
   variant?: "default" | "outline";
 }) {
   return (
     <kbd
       className={cn(
-        "pointer-events-none inline-flex h-5 min-w-5 select-none items-center justify-center gap-1 rounded px-1 font-medium font-sans text-muted-foreground text-xs [&_svg:not([class*='size-'])]:size-3",
-        variant === "outline"
-          ? "border border-b-2 border-foreground/15 px-1.5"
-          : "bg-foreground/[0.07]",
+        "pointer-events-none inline-flex h-4.5 min-w-4.5 select-none items-center justify-center gap-1 rounded-sm px-1 font-medium font-sans text-2xs text-muted-foreground [&_svg:not([class*='size-'])]:size-3",
+        variant === "outline" ? "border border-input" : "bg-accent",
         className,
       )}
       data-slot="kbd"
@@ -28,7 +26,7 @@ function Kbd({
 function KbdGroup({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd
-      className={cn("inline-flex items-center gap-1", className)}
+      className={cn("inline-flex items-center gap-1 font-sans", className)}
       data-slot="kbd-group"
       {...props}
     />

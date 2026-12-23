@@ -46,6 +46,15 @@ describe("transitionTimelineFollow", () => {
   });
 });
 
+describe("an answer that outgrows the view below its question", () => {
+  it("lets go of the end until the reader gets there", () => {
+    const outgrown = transitionTimelineFollow(FOLLOWING, { type: "outgrewView" });
+    expect(outgrown).toEqual({ mode: "released", atEnd: false });
+    expect(transitionTimelineFollow(outgrown, { type: "outgrewView" })).toBe(outgrown);
+    expect(transitionTimelineFollow(outgrown, { type: "reachedEnd" })).toBe(FOLLOWING);
+  });
+});
+
 describe("navigationReleasesFollow", () => {
   const viewport = (contentScrollsUp: boolean, awayFromEnd: boolean) => ({
     contentScrollsUp: () => contentScrollsUp,

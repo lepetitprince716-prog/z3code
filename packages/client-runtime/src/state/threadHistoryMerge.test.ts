@@ -436,12 +436,13 @@ describe("threadHistoryMerge", () => {
         hasMoreHistory: true,
         hasEarlierUserMessage: true,
       },
+      100,
       EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
     );
     expect(next).toEqual({
       pages: 1,
       items: 1,
-      bytes: JSON.stringify([notification]).length,
+      bytes: 100,
     });
     expect(
       nextEarlierHistoryContinuationBudget(
@@ -450,6 +451,7 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: true,
           hasEarlierUserMessage: true,
         },
+        100,
         { pages: MAX_AUTO_CONTINUE_HISTORY_PAGES - 2, items: 1, bytes: 1 },
       ),
     ).not.toBeNull();
@@ -460,6 +462,7 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: true,
           hasEarlierUserMessage: true,
         },
+        100,
         { pages: MAX_AUTO_CONTINUE_HISTORY_PAGES - 1, items: 1, bytes: 1 },
       ),
     ).toBeNull();
@@ -470,6 +473,7 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: true,
           hasEarlierUserMessage: true,
         },
+        100,
         { pages: 1, items: MAX_AUTO_CONTINUE_HISTORY_ITEMS - 2, bytes: 1 },
       ),
     ).not.toBeNull();
@@ -480,6 +484,7 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: true,
           hasEarlierUserMessage: true,
         },
+        100,
         { pages: 1, items: MAX_AUTO_CONTINUE_HISTORY_ITEMS - 1, bytes: 1 },
       ),
     ).toBeNull();
@@ -490,7 +495,8 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: true,
           hasEarlierUserMessage: true,
         },
-        { pages: 1, items: 1, bytes: MAX_AUTO_CONTINUE_HISTORY_BYTES - 1 },
+        100,
+        { pages: 1, items: 1, bytes: MAX_AUTO_CONTINUE_HISTORY_BYTES - 100 },
       ),
     ).toBeNull();
     expect(
@@ -499,6 +505,7 @@ describe("threadHistoryMerge", () => {
           items: [notification],
           hasMoreHistory: true,
         },
+        100,
         EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
       ),
     ).toBeNull();
@@ -508,6 +515,7 @@ describe("threadHistoryMerge", () => {
           items: [row(1)],
           hasMoreHistory: true,
         },
+        100,
         EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
       ),
     ).not.toBeNull();
@@ -519,6 +527,7 @@ describe("threadHistoryMerge", () => {
           detached: true,
           hasEarlierUserMessage: true,
         },
+        100,
         EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
       ),
     ).toBeNull();
@@ -529,6 +538,7 @@ describe("threadHistoryMerge", () => {
           hasMoreHistory: false,
           hasEarlierUserMessage: true,
         },
+        100,
         EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET,
       ),
     ).toBeNull();
@@ -2047,14 +2057,14 @@ describe("threadHistoryAutoLoad", () => {
     const errored = transitionThreadHistoryAutoLoad(started.state, {
       type: "sync",
       viewport: viewport({ scrollOffset: 0, contentSize: 600, timestampMs: 1_100 }),
-      boundary: boundary({ error: "Network offline" }),
+      boundary: boundary({ error: ["Network offline"] }),
     });
     expect(errored.state.phase).toBe("paused-error");
 
     const blocked = transitionThreadHistoryAutoLoad(errored.state, {
       type: "intent-up",
       viewport: viewport({ scrollOffset: 0, contentSize: 600, timestampMs: 1_200 }),
-      boundary: boundary({ error: "Network offline" }),
+      boundary: boundary({ error: ["Network offline"] }),
     });
     expect(blocked.effect).toBeNull();
     expect(blocked.state.phase).toBe("paused-error");

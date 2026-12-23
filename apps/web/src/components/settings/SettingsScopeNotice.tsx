@@ -1,17 +1,16 @@
 import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronRightIcon, LayersIcon } from "lucide-react";
+import { LayersIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
-import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
 import { useSettingsScope } from "./SettingsScopeContext";
 import type { SettingsScopeSearch } from "./settingsScope";
 import {
@@ -22,7 +21,6 @@ import {
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ScopeChoice {
   label: string;
@@ -55,7 +53,6 @@ export function SettingsScopeNotice({
       <EnvironmentMachineIcon
         aria-hidden
         kind={resolveEnvironmentMachineKind(environment.serverConfig)}
-        className="size-4 shrink-0 text-muted-foreground"
       />
     ) : null;
   const choiceGroups =
@@ -72,7 +69,7 @@ export function SettingsScopeNotice({
           const { primary, secondary } = environment
             ? settingsScopeEnvironmentLabels(environment, environments)
             : {
-                primary: member.environmentLabel ?? gt`Environment`,
+                primary: member.environmentLabel ?? gt`Workstation`,
                 secondary: member.environmentId,
               };
           return {
@@ -120,20 +117,18 @@ export function SettingsScopeNotice({
               })
           : [
               {
-                label: gt`Open all environments`,
-                icon: <LayersIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
+                label: environments.length === 1 ? gt`All projects` : gt`All workstations`,
+                icon: <LayersIcon aria-hidden />,
                 search: {},
               },
             ];
     return choices.map((choice) => (
-      <button
+      <SettingsListRow
         key={JSON.stringify(choice.search)}
-        type="button"
-        className={cn(
-          ITEM_ROW_CLASSNAME,
-          "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-        )}
-        onClick={() => {
+        icon={choice.icon}
+        title={choice.label}
+        subtitle={choice.secondary}
+        onOpen={() => {
           if (targetId)
             void navigate({
               to: pathname,
@@ -147,29 +142,15 @@ export function SettingsScopeNotice({
             });
           else selectScope(choice.search);
         }}
-      >
-        {choice.icon}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{choice.label}</span>
-          {choice.secondary ? (
-            <SharedTooltipTrigger
-              render={<span className="block truncate text-xs text-muted-foreground" />}
-              label={choice.secondary}
-            >
-              {choice.secondary}
-            </SharedTooltipTrigger>
-          ) : null}
-        </span>
-        <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+      />
     ));
   };
   const notice = (
     <div className="space-y-3">
-      <p role="status" className="px-3 text-sm text-muted-foreground sm:px-4">
+      <p role="status" className="px-4 text-sm text-muted-foreground">
         {children}
       </p>
-      <div className="space-y-4">
+      <div className="space-y-6">
         {choiceGroups.map((group) =>
           group?.displayName ? (
             <SettingsSection key={group.projectKey} title={group.displayName}>

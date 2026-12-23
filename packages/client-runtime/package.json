@@ -355,6 +355,10 @@
       "types": "./src/state/threadList.ts",
       "default": "./src/state/threadList.ts"
     },
+    "./state/waiting-items": {
+      "types": "./src/state/waitingItems.ts",
+      "default": "./src/state/waitingItems.ts"
+    },
     "./state/thread-status": {
       "types": "./src/state/threadStatus.ts",
       "default": "./src/state/threadStatus.ts"
@@ -450,10 +454,6 @@
     "./work-log/tool-presentation": {
       "types": "./src/work-log/toolPresentation.ts",
       "default": "./src/work-log/toolPresentation.ts"
-    },
-    "./work-log/command-label": {
-      "types": "./src/work-log/commandLabel.ts",
-      "default": "./src/work-log/commandLabel.ts"
     },
     "./work-log/embedded-scripts": {
       "types": "./src/work-log/embeddedScripts.ts",

@@ -18,17 +18,14 @@ import {
   type RunStopPresentation,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+import { commandDisplayText } from "@t3tools/shared/commandLabel";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 import { msg, T, Var } from "gt-react";
 import {
-  AppWindowIcon,
   CircleDashedIcon,
   CircleStopIcon,
   GitBranchIcon,
-  MessageCircleIcon,
-  ShieldQuestionIcon,
   TargetIcon,
   TerminalIcon,
   TriangleAlertIcon,
@@ -56,7 +53,10 @@ export function extensionStatusBannerItem(
   };
 }
 
-/** Subagents and side chats waiting on the user, unless the parent is itself waiting on them. */
+/**
+ * Subagents and side chats with a question, unless the parent is itself waiting on the user.
+ * Their approvals are answered on this conversation's own card.
+ */
 export function childInputNowItem(
   input: {
     readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
@@ -70,17 +70,13 @@ export function childInputNowItem(
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
-  const { childThreadInputs, onOpenThread } = input;
+  const { onOpenThread } = input;
+  const childThreadInputs = input.childThreadInputs.filter((child) => !child.hasPendingApprovals);
   const first = childThreadInputs[0];
   if (!first || input.parentAwaitingUser) return null;
   return {
     id: `child-input:${first.id}`,
-    // The only line at the end of the timeline that needs you gets the info color.
-    icon: first.hasPendingApprovals ? (
-      <ShieldQuestionIcon className="text-info-foreground" />
-    ) : (
-      <MessageCircleIcon className="text-info-foreground" />
-    ),
+    icon: <span className="size-2 rounded-full bg-attention" />,
     title: childThreadInputsTitle(childThreadInputs, resolve),
     waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
       ? resolve(msg("Side chat waiting"))
@@ -115,7 +111,7 @@ export function childInputNowItem(
           )
         }
       >
-        {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
+        <T>Open question</T>
       </InlineButton>
     ),
   };
@@ -138,7 +134,7 @@ export function browserWaitNowItem(
   const { remoteWorkstation, onSendCommand } = input;
   return {
     id: `browser-wait:${input.threadId}`,
-    icon: <AppWindowIcon className="text-info-foreground" />,
+    icon: <span className="size-2 rounded-full bg-attention" />,
     title:
       remoteWorkstation === null ? (
         <T>Waiting for you in ego lite</T>
@@ -154,7 +150,7 @@ export function browserWaitNowItem(
           onClick={() =>
             void onSendCommand(
               resolve(msg("I'm done in ego lite. Take the task space back and continue.")),
-              resolve(msg("Failed to tell the agent to continue.")),
+              resolve(msg("Couldn't tell the agent to continue.")),
             )
           }
         >
@@ -209,7 +205,7 @@ export function goalNowItem(
           <>
             <InlineButton
               onClick={() =>
-                void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
+                void onSendCommand("/goal resume", resolve(msg("Couldn't resume goal.")))
               }
             >
               <T context="verb, resumes the goal">Resume</T>
@@ -219,7 +215,7 @@ export function goalNowItem(
         ) : null}
         <InlineButton
           tone="muted"
-          onClick={() => void onSendCommand("/goal clear", resolve(msg("Failed to clear goal.")))}
+          onClick={() => void onSendCommand("/goal clear", resolve(msg("Couldn't clear goal.")))}
         >
           <T context="verb, clears the goal">Clear</T>
         </InlineButton>
@@ -264,7 +260,7 @@ export function runStopNowItem(input: {
         />
         {unresponsive && input.canForceStop ? (
           <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
-            {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
+            {input.forceStopping ? <T>Force stopping…</T> : <T>Force stop</T>}
           </InlineButton>
         ) : null}
       </>
@@ -378,7 +374,7 @@ export function backgroundWorkNowItem(
           lineLabel={only?.task.label}
         />
         <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-          {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
+          {input.stopping ? <T>Stopping…</T> : <T context="verb, stops background work">Stop</T>}
         </InlineButton>
       </>
     ),
@@ -429,7 +425,7 @@ export function branchMismatchBannerItem(
     ),
     actions: (
       <Button size="xs" variant="ghost" disabled={input.restoreDisabled} onClick={input.onRestore}>
-        {input.restoring ? <T>Restoring...</T> : <T>Restore branch</T>}
+        {input.restoring ? <T>Restoring…</T> : <T>Restore branch</T>}
       </Button>
     ),
     dismissLabel: resolve(msg("Dismiss branch change notice")),

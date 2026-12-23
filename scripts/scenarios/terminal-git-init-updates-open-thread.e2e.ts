@@ -16,15 +16,10 @@ test(
       ),
     );
     try {
-      const added = await runPromise(
-        makeState(T3_HOME).cli(["project", "add", project, "--title", "demo"]),
-      );
-      const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-      if (!projectId) throw new Error("The fixture project was not added.");
-      t3.trackProject(projectId);
+      await runPromise(makeState(T3_HOME).cli(["project", "add", project, "--title", "demo"]));
       await t3.open();
       await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
-      const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
+      const details = screen.getByRole("button", "Toggle thread details", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
       // A folder that is not a repository runs threads in place, so it offers no workspace choice.
       const workspacePicker = browser
@@ -37,10 +32,11 @@ test(
 
       const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
       await git("init", "--initial-branch=main");
-      // Initialization alone must reach the thread; the commit and switch below change only `.git`.
+      // Initialization alone must reach the thread; the switch and commit below change only `.git`.
       await app.screenshot("after-initializing-git-in-terminal");
       await expect(workspacePicker).toBeVisible();
 
+      await git("switch", "-c", "topic");
       await git(
         "-c",
         "user.name=Scenario",
@@ -51,12 +47,10 @@ test(
         "-m",
         "Initial commit",
       );
-      await git("switch", "-c", "topic");
-
-      await app.screenshot("after-switching-branch-in-terminal");
+      await app.screenshot("after-committing-in-terminal");
       // The composer and thread details each show the branch.
       await expect(
-        screen.getByRole("combobox", "Branch: topic", { exact: true }).first(),
+        screen.getByRole("combobox", "Branch: From topic", { exact: true }).first(),
       ).toBeVisible();
     } finally {
       await runPromise(

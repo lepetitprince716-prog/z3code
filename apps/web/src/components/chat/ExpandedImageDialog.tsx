@@ -69,7 +69,7 @@ function AttachPreviewFileButton(props: {
             void props.onAttach(readAttachmentFile).finally(() => setAttaching(false));
           }}
           size="icon-micro"
-          variant="overlay"
+          variant="ghost-muted"
         />
       }
       label={label}
@@ -80,7 +80,7 @@ function AttachPreviewFileButton(props: {
 }
 
 const EXPANDED_MEDIA_STATE_CLASS_NAME =
-  "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg border border-border/70 bg-black p-6 text-center text-sm text-white shadow-2xl";
+  "flex aspect-auto h-48 min-h-0 w-[min(var(--media-width),32rem)] flex-col items-center justify-center gap-3 rounded-lg bg-black p-6 text-center text-sm text-white";
 
 function ExpandedMediaFailure({ children }: { children: ReactNode }) {
   return (
@@ -117,7 +117,7 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
       preload="metadata"
       autoPlay={item.autoPlay ?? true}
       className="block max-h-[var(--media-height)] max-w-[var(--media-width)] text-center"
-      videoClassName="aspect-auto max-h-[var(--media-height)] w-auto max-w-[var(--media-width)] rounded-lg border border-border/70 shadow-2xl"
+      videoClassName="aspect-auto max-h-[var(--media-height)] w-auto max-w-[var(--media-width)] rounded-lg"
       stateClassName={EXPANDED_MEDIA_STATE_CLASS_NAME}
       onRetry={asset ? refreshAssetUrl : undefined}
     />
@@ -334,7 +334,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
               accessibilityDetails ? (
                 <SnapShotAccessibilityData
                   details={accessibilityDetails}
-                  className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
+                  className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg bg-background p-4 text-xs leading-5 motion-reduce:transition-none"
                 />
               ) : null
             ) : item.src === null || failedImageSrc === item.src ? (
@@ -364,7 +364,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 }
               />
             )}
-            <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
+            <div className="mx-auto mt-3 flex w-fit max-w-[var(--media-width)] items-center justify-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground">
               <span className="truncate" aria-live="polite" aria-atomic="true">
                 {item.name}
                 {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
@@ -380,7 +380,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                         setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
                       }
                       size="icon-micro"
-                      variant="overlay"
+                      variant="ghost-muted"
                     />
                   }
                   label={contentsLabel}
@@ -404,7 +404,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                       disabled={showingAccessibilityDetails || editStatus.saving}
                       onClick={() => (editing ? cancelEdit() : setEditing(true))}
                       size="icon-micro"
-                      variant={editing ? "default" : "overlay"}
+                      variant={editing ? "default" : "ghost-muted"}
                     />
                   }
                   label={gt`Draw on image`}

@@ -1,16 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
-import { msg, useMessages, plural, part } from "gt-react";
+import { msg, useMessages, plural, part, T } from "gt-react";
 import { Undo2Icon } from "lucide-react";
-import { useState } from "react";
+import { useState, type TransitionEvent } from "react";
 
 import {
-  threadUndoLabel,
+  threadUndoKeyLabel,
   undoLatestThreadAction,
   useThreadUndoNotice,
 } from "../../hooks/showThreadUndoNotice";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/utils";
 import { primaryServerKeybindingsAtom } from "../../state/server";
-import { InlineButton } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { SidebarMenuItem } from "../ui/sidebar";
 
 const SHORT_SUMMARY = {
@@ -18,40 +19,40 @@ const SHORT_SUMMARY = {
     msg`${plural(
       { count },
       {
-        "=1": "Settled,",
-        other: part`Settled ${{ count }},`,
+        "=1": "Settled",
+        other: part`Settled ${{ count }}`,
       },
     )}`,
   Snoozed: ({ count }: { count: number }) =>
     msg`${plural(
       { count },
       {
-        "=1": "Snoozed,",
-        other: part`Snoozed ${{ count }},`,
+        "=1": "Snoozed",
+        other: part`Snoozed ${{ count }}`,
       },
     )}`,
   Unpinned: ({ count }: { count: number }) =>
     msg`${plural(
       { count },
       {
-        "=1": "Unpinned,",
-        other: part`Unpinned ${{ count }},`,
+        "=1": "Unpinned",
+        other: part`Unpinned ${{ count }}`,
       },
     )}`,
   Archived: ({ count }: { count: number }) =>
     msg`${plural(
       { count },
       {
-        "=1": "Archived,",
-        other: part`Archived ${{ count }},`,
+        "=1": "Archived",
+        other: part`Archived ${{ count }}`,
       },
     )}`,
   Discarded: ({ count }: { count: number }) =>
     msg`${plural(
       { count },
       {
-        "=1": "Discarded,",
-        other: part`Discarded ${{ count }},`,
+        "=1": "Discarded",
+        other: part`Discarded ${{ count }}`,
       },
     )}`,
 };
@@ -61,14 +62,23 @@ export function SidebarThreadUndoNotice() {
   const notice = useThreadUndoNotice((state) => state.notice);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const m = useMessages();
+  const touch = useMediaQuery({ pointer: "coarse" });
   // Short enough to fit beside the utility icons; screen readers hear the full summary.
   const summary = notice ? m(SHORT_SUMMARY[notice.action]({ count: notice.count })) : null;
+  const keyLabel = threadUndoKeyLabel(keybindings, touch, m);
 
   // Keeps the last text on screen while it fades out, then unmounts on transitionend.
   const [shownSummary, setShownSummary] = useState(summary);
   if (summary && summary !== shownSummary) setShownSummary(summary);
   const text = summary ?? shownSummary;
   if (!text) return null;
+  const fade = cn(
+    "min-w-0 flex-1 text-sidebar-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
+    !summary && "opacity-0",
+  );
+  const onTransitionEnd = (event: TransitionEvent) => {
+    if (!summary && event.target === event.currentTarget) setShownSummary(null);
+  };
 
   return (
     <SidebarMenuItem
@@ -76,28 +86,42 @@ export function SidebarThreadUndoNotice() {
       aria-hidden={!summary}
       inert={!summary}
     >
-      <div
-        onTransitionEnd={(event) => {
-          if (!summary && event.target === event.currentTarget) setShownSummary(null);
-        }}
-        // Reversed wrap: a summary that does not fit beside the undo button drops to a
-        // second line that overflow hides, instead of truncating mid-word. Browse mode
-        // reads the button first; the live announcement carries the full sentence.
-        className={cn(
-          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-sidebar-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
-          !summary && "opacity-0",
-        )}
-      >
-        <InlineButton className="min-w-0 shrink" onClick={undoLatestThreadAction}>
-          {/* The icon's negative margin cancels its width, so beside the label it sits in
-              clipped space; once the label is too wide it wraps away and the icon shows. */}
-          <span className="flex h-6 min-w-0 flex-wrap justify-end overflow-hidden">
-            <Undo2Icon className="-ml-4 h-6 w-4 @max-[1rem]:invisible" />
-            <span>{threadUndoLabel(keybindings, m)}</span>
+      {touch ? (
+        <div
+          onTransitionEnd={onTransitionEnd}
+          className={cn("flex items-center justify-end gap-3 text-sm", fade)}
+        >
+          <span className="min-w-0 truncate">{text}</span>
+          {/* Taller than the icons beside it on a tablet, so it takes no height of its own. */}
+          <span className="-my-1 flex">
+            <Button size="multiline-touch" variant="secondary" onClick={undoLatestThreadAction}>
+              <T>Undo</T>
+            </Button>
           </span>
-        </InlineButton>
-        <span>{text}</span>
-      </div>
+        </div>
+      ) : (
+        <div
+          onTransitionEnd={onTransitionEnd}
+          // Reversed wrap: a summary that does not fit beside the undo button drops to a
+          // second line that overflow hides, instead of truncating mid-word. Browse mode
+          // reads the button first; the live announcement carries the full sentence.
+          className={cn(
+            "flex h-6 flex-row-reverse flex-wrap overflow-hidden text-2xs leading-6 whitespace-pre",
+            keyLabel === null && "gap-x-2",
+            fade,
+          )}
+        >
+          <InlineButton className="min-w-0 shrink" onClick={undoLatestThreadAction}>
+            {/* The icon's negative margin cancels its width, so beside the label it sits in
+                clipped space; once the label is too wide it wraps away and the icon shows. */}
+            <span className="flex h-6 min-w-0 flex-wrap justify-end overflow-hidden">
+              <Undo2Icon className="-ml-4 h-6 w-4 @max-[1rem]:invisible" />
+              <span>{keyLabel ?? <T>Undo</T>}</span>
+            </span>
+          </InlineButton>
+          <span>{keyLabel === null ? text : m(msg`${{ summary: text }}, `)}</span>
+        </div>
+      )}
     </SidebarMenuItem>
   );
 }

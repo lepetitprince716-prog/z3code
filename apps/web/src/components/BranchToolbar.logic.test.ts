@@ -7,6 +7,8 @@ import {
   resolveDraftEnvModeAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
+  resolveContextStripCollapsedKinds,
+  resolveDefaultWorktreeBaseBranch,
   resolveLiveThreadBranchUpdate,
   resolveLocalCheckoutBranchMismatch,
   sanitizeNewRefName,
@@ -36,6 +38,34 @@ describe("resolveDraftEnvModeAfterBranchChange", () => {
   });
 });
 
+describe("resolveContextStripCollapsedKinds", () => {
+  // Whole labels need 700 pixels; the branch may be cut down to 80.
+  const collapsed = (availableWidth: number, current = 0) =>
+    resolveContextStripCollapsedKinds({
+      collapsed: current,
+      labels: [
+        { kind: "permissions", width: 100 },
+        { kind: "branch", width: 300 },
+        { kind: "place", width: 100 },
+        { kind: "note", width: 100 },
+      ],
+      fixedWidth: 100,
+      minBranchWidth: 80,
+      availableWidth,
+    });
+
+  it("shortens the branch first, then hides one kind of label at a time", () => {
+    expect([700, 480, 479, 380, 379, 280, 279, 200, 199].map((width) => collapsed(width))).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4,
+    ]);
+  });
+
+  it("brings a label back only once there is room to spare", () => {
+    expect(collapsed(485, 1)).toBe(1);
+    expect(collapsed(496, 1)).toBe(0);
+  });
+});
+
 describe("resolveBranchToolbarValue", () => {
   it.each([
     ["the checkout's branch", "local", null, "feature", "feature"],
@@ -50,6 +80,32 @@ describe("resolveBranchToolbarValue", () => {
         currentGitBranch,
       }),
     ).toBe(expected);
+  });
+});
+
+describe("resolveDefaultWorktreeBaseBranch", () => {
+  // Read before the checkout moved from feature/export back to main.
+  const listedBeforeCheckout = [
+    { name: "feature/export", isDefault: false, current: true },
+    { name: "main", isDefault: false, current: false },
+  ];
+
+  it("starts from the branch that is checked out now, not the one the list still marks", () => {
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, "main")).toBe("main");
+  });
+
+  it("waits for the checkout's status, and for a list that has its branch", () => {
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, null)).toBeNull();
+    expect(resolveDefaultWorktreeBaseBranch(listedBeforeCheckout, "just-created")).toBeNull();
+  });
+
+  it("prefers the repository's default branch", () => {
+    expect(
+      resolveDefaultWorktreeBaseBranch(
+        [listedBeforeCheckout[0]!, { name: "main", isDefault: true }],
+        "feature/export",
+      ),
+    ).toBe("main");
   });
 });
 

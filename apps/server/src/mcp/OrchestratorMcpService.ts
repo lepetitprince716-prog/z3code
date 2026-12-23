@@ -484,9 +484,10 @@ export const modelCatalogSwitchedByOptions = (
   );
 };
 
-/** A provider with no complete list lets its CLI validate the requested model. */
+/** A provider with no list yet, or no complete one, lets its CLI validate the requested model. */
 export const requireAdvertisedModel = (provider: ServerProvider, model: string) => {
   if (
+    provider.awaitingFirstCheck === true ||
     provider.modelsIncomplete === true ||
     provider.models.length === 0 ||
     advertisedModel(provider, model) !== undefined

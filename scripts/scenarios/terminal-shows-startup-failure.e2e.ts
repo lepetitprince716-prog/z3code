@@ -60,7 +60,7 @@ test(
     await t3.open(thread);
     const pid = await runPromise(scenarioServerPid);
 
-    const toggle = screen.getByRole("button", "Toggle terminal drawer");
+    const toggle = screen.getByRole("button", "Toggle terminal");
     const terminal = screen.getByLabel("Terminal input");
     const keys = await runPromise(terminalKeys);
     // The canvas has no DOM text: select all and read what the terminal's copy hands over.
@@ -86,7 +86,9 @@ test(
     const restore = await runPromise(exhaustFileDescriptors(pid));
     try {
       await toggle.tap();
-      await expect.poll(terminalText, { timeout: 15_000 }).toContain("Failed to spawn PTY process");
+      await expect
+        .poll(terminalText, { timeout: 15_000 })
+        .toContain("Couldn't start the terminal with");
     } finally {
       await runPromise(restore);
     }
@@ -95,7 +97,9 @@ test(
     await toggle.tap();
     await expect(terminal).toBeHidden();
     await toggle.tap();
-    await expect.poll(terminalText, { timeout: 15_000 }).toContain("Failed to spawn PTY process");
+    await expect
+      .poll(terminalText, { timeout: 15_000 })
+      .toContain("Couldn't start the terminal with");
     await app.screenshot("after-reopen");
   },
 );

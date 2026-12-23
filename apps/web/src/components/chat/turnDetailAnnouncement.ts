@@ -1,5 +1,10 @@
 import type { RunId, ScreenReaderAnnouncements } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { commandProgramName } from "@t3tools/shared/commandLabel";
+import {
+  genericCommandStatusLabel,
+  resolveWorkEntryToolPresentation,
+} from "@t3tools/client-runtime/work-log/presentation";
 import { searchToolLabelParts } from "@t3tools/shared/toolActivity";
 import { msg } from "gt-react";
 
@@ -92,6 +97,14 @@ function completedBeforeSuperseded(entry: MessageEntry) {
   );
 }
 
+/** The screen shows the command itself; read aloud, only its program says anything. */
+function runningCommand(command: string, windowsHost: boolean): string {
+  const program = commandProgramName(command, windowsHost);
+  return program === null
+    ? genericCommandStatusLabel("inProgress", m)
+    : m(msg`Running ${{ program }}`);
+}
+
 function stepLabel(
   work: WorkLogEntry,
   workspaceRoot: string | undefined,
@@ -101,7 +114,11 @@ function stepLabel(
   if (work.itemType === "reasoning") return m(msg("Thinking"));
   const status = work.toolLifecycleStatus;
   if (status === "failed" || status === "declined" || status === "stopped") return null;
-  const label = liveWorkEntryLabel(work, workspaceRoot, true, m, windowsHost)
+  const label = (
+    work.command?.trim() && resolveWorkEntryToolPresentation(work) === null
+      ? runningCommand(work.command, windowsHost)
+      : liveWorkEntryLabel(work, workspaceRoot, true, m)
+  )
     .replace(/\s+/g, " ")
     .trim();
   if (label === "") return null;

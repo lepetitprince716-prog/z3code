@@ -54,6 +54,6 @@ describe("nextThreadAnnouncement", () => {
         busy("input"),
         idle(secondRun, "completed"),
       ]),
-    ).toEqual(["Needs approval", "Needs your input", "Done"]);
+    ).toEqual(["Needs approval", "Needs an answer", "Done"]);
   });
 });

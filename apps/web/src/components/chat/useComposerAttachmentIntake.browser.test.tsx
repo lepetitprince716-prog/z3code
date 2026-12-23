@@ -9,6 +9,7 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 import { expect, it, vi } from "vite-plus/test";
+import { emulatePhone } from "../../../test/phone";
 import { act, render } from "../../../test/render";
 import {
   type ComposerImageAttachment,
@@ -22,6 +23,7 @@ import {
   getPreparingComposerImages,
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
+import { toastManager } from "../ui/toast";
 import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
 
 const compression = vi.hoisted(() => ({ prepare: vi.fn() }));
@@ -348,4 +350,55 @@ it("reports the attachment count limit for files without disk paths", async () =
     threadId,
     `You can attach up to ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} files per message.`,
   );
+});
+
+it.each([
+  { pointer: "a keyboard", touch: false, names: true },
+  { pointer: "touch", touch: true, names: false },
+])("names the key for a large paste with $pointer: $names", async ({ touch, names }) => {
+  using stack = new DisposableStack();
+  stack.use(vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64"));
+  if (touch) stack.use(emulatePhone());
+  const add = stack.use(vi.spyOn(toastManager, "add"));
+  const target = DraftId.make("intake-large-paste");
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={{
+        activeThreadId: ThreadId.make("thread"),
+        activePendingProgress: null,
+        activePendingIsResponding: false,
+        pendingUserInputs: [],
+        supportsQuestionAttachments: false,
+        isLiteralPendingAnswer: false,
+        projectSelectionRequired: false,
+        questionAttachmentTarget: null,
+        attachmentTargetKey: target,
+        fileStagingLimit: 1024 * 1024,
+        promptRef: { current: "" },
+        composerImagesRef: { current: [] },
+        composerFilesRef: { current: [] },
+        composerEditorRef: { current: null },
+        isRevertingCheckpointRef: { current: false },
+        setThreadError: () => {},
+        countReservedAttachments: () => 0,
+        addComposerImage: () => [],
+        addComposerImagesToDraft: () => [],
+        addComposerFilesToDraft: (files) => {
+          const ids = files.map((file) => file.id);
+          return { addedIds: ids, committedIds: ids };
+        },
+        removeComposerImageFromDraft: () => {},
+        insertAttachmentReferences: () => false,
+      }}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  expect(intake.foldPastedText("a line of the log\n".repeat(4000), false)).toBe(true);
+  await vi.waitFor(() => expect(add).toHaveBeenCalled());
+  const description = String(add.mock.lastCall![0].description);
+  expect(description).toMatch(/^\d.* [KM]i?B/);
+  expect(description.includes("Ctrl+Shift+V")).toBe(names);
 });

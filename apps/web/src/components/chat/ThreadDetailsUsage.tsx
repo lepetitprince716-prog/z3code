@@ -10,7 +10,7 @@ import {
   paceRemainingPercent,
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, limitWindowLabel } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useId, type ReactNode } from "react";
@@ -63,9 +63,8 @@ export function ThreadDetailsUsage({
       headingId="thread-details-usage-heading"
       title={gt`Usage limits`}
       showHeading={false}
-      data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-sm">
         <InstanceRows limits={limits} now={now} />
       </div>
     </ThreadDetailsSection>
@@ -79,22 +78,6 @@ function InstanceRows({
   readonly limits: ServerProviderUsageLimits;
   readonly now: number;
 }) {
-  const gt = useGT();
-  const m = useMessages();
-  const notice = limitsNotice(limits, m);
-  if (notice) {
-    return (
-      <UsageRow
-        label={gt({ context: "usage limits row label" })`Limits`}
-        fill={null}
-        tone={null}
-        value={gt`Unavailable`}
-        description={[notice]}
-        tooltip={<span className="text-foreground">{notice}</span>}
-        opensUsage
-      />
-    );
-  }
   return limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />);
 }
 
@@ -120,9 +103,8 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       headingId="thread-details-context-heading"
       title={gt`Context window`}
       showHeading={false}
-      data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-sm">
         <UsageRow
           label={gt({ context: "context window row label" })`Context`}
           fill={used}
@@ -170,6 +152,7 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const label = limitWindowLabel(window, m);
   const left = remainingPercent(window);
   const pace = paceOf(window, now);
   const timeLeft = paceRemainingPercent(window, now);
@@ -184,7 +167,7 @@ function LimitRow({
   ].filter((detail) => detail !== null);
   return (
     <UsageRow
-      label={window.label}
+      label={label}
       fill={left}
       tone={limitTone(left)}
       tick={timeLeft}
@@ -194,9 +177,7 @@ function LimitRow({
       opensUsage
       tooltip={
         <>
-          <span className="text-foreground">
-            {gt`${{ label: window.label }}: ${{ left }}% left`}
-          </span>
+          <span className="text-foreground">{gt`${{ label }}: ${{ left }}% left`}</span>
           {details.map((detail) => (
             <span key={detail} className="text-muted-foreground">
               {detail}
@@ -241,9 +222,9 @@ export function UsageRow({
     "aria-label": gt`${{ label }}: ${{ value: ariaValue }}`,
     "aria-describedby": description.length > 0 ? descriptionId : undefined,
     className: cn(
-      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+      "col-span-3 grid h-7 grid-cols-subgrid items-center rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-10",
       opensUsage
-        ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
+        ? "group cursor-pointer hover:bg-accent data-popup-open:bg-accent"
         : "cursor-default",
     ),
   };
@@ -258,7 +239,7 @@ export function UsageRow({
           {label}
         </span>
         {fill !== null ? (
-          <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20">
+          <span className="relative h-[3px] rounded-full bg-secondary">
             {fill > 0 ? (
               <span
                 className={cn(
@@ -269,7 +250,7 @@ export function UsageRow({
                       ? "bg-warning"
                       : muted
                         ? "bg-muted-foreground"
-                        : "bg-foreground/80",
+                        : "bg-foreground",
                 )}
                 style={{ width: `max(${fill}%, 6px)` }}
               />
@@ -277,7 +258,7 @@ export function UsageRow({
             {tick !== null ? (
               <span
                 aria-hidden
-                className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground/75"
+                className="absolute -top-[3px] h-[9px] w-px -translate-x-1/2 bg-foreground"
                 style={{ left: `clamp(0.5px, ${tick}%, calc(100% - 0.5px))` }}
               />
             ) : null}
@@ -286,7 +267,7 @@ export function UsageRow({
         <span
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium whitespace-nowrap tabular-nums",
+            "text-end whitespace-nowrap tabular-nums",
             fill === null && "col-span-2",
             tone === "error"
               ? "text-error-foreground"
@@ -294,7 +275,7 @@ export function UsageRow({
                 ? "text-warning-foreground"
                 : fill === null
                   ? "text-muted-foreground"
-                  : "text-foreground/80",
+                  : "text-foreground",
           )}
         >
           {value}

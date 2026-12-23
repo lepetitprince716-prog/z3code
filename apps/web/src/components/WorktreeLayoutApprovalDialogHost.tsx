@@ -47,8 +47,8 @@ export function WorktreeLayoutApprovalDialogHost() {
           <AlertDialogDescription>
             <T>
               <Var>{request?.projectTitle ?? ""}</Var> sets up worktree threads with its own
-              commands from <code>z3code.json</code>. They run on this environment's machine with
-              your permissions, outside any agent sandbox. You are asked again whenever their text
+              commands from <code>z3code.json</code>. They run on this workstation with your
+              permissions, outside any agent sandbox. You are asked again whenever their text
               changes.
             </T>
           </AlertDialogDescription>
@@ -58,7 +58,7 @@ export function WorktreeLayoutApprovalDialogHost() {
                 <span className="text-xs text-muted-foreground">
                   {m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
                 </span>
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-lg bg-muted px-3 py-2 font-mono text-xs">
                   {command.command}
                 </pre>
               </div>

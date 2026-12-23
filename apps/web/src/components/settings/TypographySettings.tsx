@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect } from "react";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   MAX_CODE_FONT_SIZE,
@@ -16,20 +16,17 @@ import { useGT } from "gt-react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { isMacPlatform } from "../../lib/utils";
-import { Input } from "../ui/input";
 import {
-  DEFAULT_CODE_FONT_STACK,
-  DEFAULT_SANS_FONT_STACK,
-  isFontFamilyAvailable,
-  isMonospaceFamily,
-  resolveDefaultFamilyLabel,
+  type AppearanceFont,
+  DEFAULT_CODE_FONT,
+  DEFAULT_SANS_FONT,
   resolveTerminalFontPreference,
   resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../../appearanceFonts";
-import { AdvancedSettings } from "./AdvancedSettings";
+import { SettingsFold } from "./SettingsFold";
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
-import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
+import { FontFamilyPicker, useFontName } from "./FontFamilyPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import {
@@ -44,42 +41,17 @@ import {
   useSearchableSetting,
 } from "./settingsSearch";
 
-let fontDefaultFamilies: { readonly sans: string | null; readonly code: string | null } | undefined;
-
-function resolveFontDefaultFamilies() {
-  if (fontDefaultFamilies !== undefined) return fontDefaultFamilies;
-  const families = {
-    sans: resolveDefaultFamilyLabel(DEFAULT_SANS_FONT_STACK) ?? null,
-    code: resolveDefaultFamilyLabel(DEFAULT_CODE_FONT_STACK) ?? null,
-  };
-  if (document.fonts.status === "loaded") fontDefaultFamilies = families;
-  return families;
-}
-
-function useFontDefaultFamilies() {
-  const gt = useGT();
-  const settings = useScopedSettings();
-  const [defaults] = useState(resolveFontDefaultFamilies);
-  const sans = defaults.sans ?? gt`System default`;
-  return {
-    sans,
-    code: defaults.code ?? gt`System monospace`,
-    interfaceFamily: settings.fontFamilySans.trim() || sans,
-  };
-}
-
 function InterfaceFontRow({ preview }: { preview?: ReactNode }) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const defaults = useFontDefaultFamilies();
   return (
     <FontFamilySettingsRow
       {...searchableSetting("interface-font")}
       resetLabel={gt`Reset interface font to default`}
-      description={gt`Everything outside code blocks and the terminal.`}
-      defaultFamily={defaults.sans}
+      description={gt`Everything except code and the terminal.`}
+      defaultFont={DEFAULT_SANS_FONT}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilySans}
       value={settings.fontFamilySans}
       onValueChange={(fontFamilySans) => updateSettings({ fontFamilySans })}
@@ -107,13 +79,17 @@ function PromptFontRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const defaults = useFontDefaultFamilies();
+  const fontName = useFontName();
+  const interfaceFamily = settings.fontFamilySans.trim();
   return (
     <FontFamilySettingsRow
       {...searchableSetting("prompt-font")}
       resetLabel={gt`Reset prompt font to default`}
-      description={gt`Only the box you write prompts in. Mono works well here.`}
-      defaultFamily={defaults.interfaceFamily}
+      description={gt`The box you write prompts in.`}
+      defaultFont={{
+        name: interfaceFamily.length === 0 ? DEFAULT_SANS_FONT.name : fontName(interfaceFamily),
+        stack: "var(--font-sans)",
+      }}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer}
       value={settings.fontFamilyComposer}
       onValueChange={(fontFamilyComposer) => updateSettings({ fontFamilyComposer })}
@@ -151,14 +127,13 @@ function CodeFontRow({
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const defaults = useFontDefaultFamilies();
   return (
     <FontFamilySettingsRow
       {...searchableSetting("code-font")}
       {...(title !== undefined ? { title } : {})}
       resetLabel={resetLabel ?? gt`Reset code font to default`}
       description={description ?? gt`Code blocks and file previews.`}
-      defaultFamily={defaults.code}
+      defaultFont={DEFAULT_CODE_FONT}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyCode}
       value={settings.fontFamilyCode}
       onValueChange={(fontFamilyCode) => updateSettings({ fontFamilyCode })}
@@ -187,13 +162,12 @@ function TerminalFontRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const defaults = useFontDefaultFamilies();
   return (
     <FontFamilySettingsRow
       {...searchableSetting("terminal-font")}
       resetLabel={gt`Reset terminal font to default`}
-      description={gt`Terminal output, independent from code blocks and file previews.`}
-      defaultFamily={defaults.code}
+      description={undefined}
+      defaultFont={DEFAULT_CODE_FONT}
       defaultValue={DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal}
       value={settings.fontFamilyTerminal}
       onValueChange={(fontFamilyTerminal) => updateSettings({ fontFamilyTerminal })}
@@ -235,7 +209,7 @@ function FontSmoothingRow() {
   return (
     <SettingsRow
       {...searchableSetting("font-smoothing")}
-      description={gt`Use thinner grayscale text smoothing instead of the macOS default.`}
+      description={gt`Thinner text than the macOS default.`}
       resetAction={
         settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing ? (
           <SettingResetButton
@@ -265,7 +239,7 @@ function WordWrapRow() {
   return (
     <SettingsRow
       {...searchableSetting("word-wrap")}
-      description={gt`Wrap long lines in code blocks and file previews by default.`}
+      description={gt`In code blocks and file previews.`}
       resetAction={
         settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? (
           <SettingResetButton
@@ -308,7 +282,7 @@ function SeparateFontsRow({
   return (
     <SettingsRow
       {...searchableSetting("separate-fonts")}
-      description={gt`Set the prompt, code, and terminal fonts separately instead of one monospace font.`}
+      description={gt`Choose the prompt, code and terminal fonts one by one.`}
       control={
         <Switch
           checked={checked}
@@ -374,12 +348,12 @@ export function TypographySection() {
     <SettingsSection id="typography" title={gt`Typography`}>
       {showAdvanced ? <FontSettingsGroup /> : <SimpleFontRows />}
       <WordWrapRow />
-      <AdvancedSettings
+      <SettingsFold
         targetIds={[searchableSetting("separate-fonts").id, searchableSetting("font-smoothing").id]}
       >
         <SeparateFontsRow checked={showAdvanced} onCheckedChange={setAdvanced} />
         <FontSmoothingRow />
-      </AdvancedSettings>
+      </SettingsFold>
     </SettingsSection>
   );
 }
@@ -389,7 +363,7 @@ function FontFamilySettingsRow({
   title,
   resetLabel,
   description,
-  defaultFamily,
+  defaultFont,
   defaultValue,
   preview,
   value,
@@ -401,8 +375,8 @@ function FontFamilySettingsRow({
   id?: string;
   title: string;
   resetLabel: string;
-  description: string;
-  defaultFamily: string;
+  description?: string | undefined;
+  defaultFont: AppearanceFont;
   defaultValue: string;
   preview?: ReactNode;
   value: string;
@@ -419,127 +393,21 @@ function FontFamilySettingsRow({
   };
 }) {
   const gt = useGT();
-  const trimmed = value.trim();
-  const [draft, setDraft] = useState(value);
-  const [draftSettled, setDraftSettled] = useState(true);
-  // Each pending commit remembers the value it was typed against, so one that outlives
-  // an external change (hydration, reset, picker selection) drops its stale draft.
-  const commitTimerRef = useRef<{ readonly id: number; readonly value: string } | null>(null);
-  const cancelPendingCommit = () => {
-    if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current.id);
-    commitTimerRef.current = null;
-  };
-  // Bumped on every external value change, so a pending commit typed before one never lands,
-  // even if the value has since changed back to what it was typed against.
-  const [adopted, setAdopted] = useState({ value, generation: 0 });
-  if (adopted.value !== value) {
-    setAdopted({ value, generation: adopted.generation + 1 });
-    if (draft.trim() !== value) setDraft(value);
-    setDraftSettled(true);
-  }
-  const readAdoptedGeneration = useEffectEvent(() => adopted.generation);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the pending commit timer on unmount
-  useEffect(
-    () => () => {
-      if (commitTimerRef.current !== null) window.clearTimeout(commitTimerRef.current.id);
-    },
-    [],
-  );
-  const acceptsFamily = (candidate: string) =>
-    isFontFamilyAvailable(candidate) && (!requireMonospace || isMonospaceFamily(candidate));
-  const draftTrimmed = draft.trim();
-  const commitDraft = (next: string) => {
-    setDraftSettled(true);
-    const normalized = next.trim();
-    if (normalized.length > 0 && !acceptsFamily(normalized)) return false;
-    if (normalized !== value) onValueChange(normalized);
-    return true;
-  };
-  const flushDraft = () => {
-    const pending = commitTimerRef.current;
-    cancelPendingCommit();
-    const committed = pending !== null && pending.value === value && commitDraft(draft);
-    if (committed || draftTrimmed === value) setDraft(draftTrimmed);
-  };
-  const draftPending = draftSettled && draftTrimmed.length > 0 && draftTrimmed !== trimmed;
-  const resetToDefault = () => {
-    cancelPendingCommit();
-    setDraft(defaultValue);
-    setDraftSettled(true);
-    onReset();
-  };
   const resetAction =
     value !== defaultValue || size.value !== size.defaultValue ? (
-      <SettingResetButton ariaLabel={resetLabel} onClick={resetToDefault} />
+      <SettingResetButton ariaLabel={resetLabel} onClick={onReset} />
     ) : null;
-  const fontEnumeration = useFontEnumeration();
-  const [inputFocused, setInputFocused] = useState(false);
-  const familyControl =
-    fontEnumeration.status === "granted" ? (
-      <FontFamilyPicker
-        ariaLabel={gt`${{ title }} family`}
-        defaultFamily={defaultFamily}
-        selectedFamily={trimmed}
-        requireMonospace={requireMonospace}
-        initialOpen={inputFocused}
-        onSelect={onValueChange}
-      />
-    ) : (
-      <Input
-        size="sm"
-        aria-label={gt`${{ title }} family`}
-        aria-invalid={draftPending || undefined}
-        autoCapitalize="off"
-        autoComplete="off"
-        className="min-w-0 flex-1"
-        maxLength={200}
-        onFocus={() => {
-          setInputFocused(true);
-          discoverInstalledFonts();
-        }}
-        onBlur={() => {
-          setInputFocused(false);
-          flushDraft();
-        }}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          setDraft(next);
-          setDraftSettled(false);
-          cancelPendingCommit();
-          const typedAgainst = value;
-          const typedInGeneration = adopted.generation;
-          commitTimerRef.current = {
-            id: window.setTimeout(() => {
-              commitTimerRef.current = null;
-              if (readAdoptedGeneration() === typedInGeneration) commitDraft(next);
-            }, 400),
-            value: typedAgainst,
-          };
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-          if (event.key === "Enter") flushDraft();
-          if (
-            event.key === "Escape" &&
-            (draftTrimmed !== trimmed || (!draftSettled && draft !== value))
-          ) {
-            // Discard uncommitted typing without closing the settings page,
-            // which is what an unhandled Escape does.
-            event.preventDefault();
-            event.stopPropagation();
-            cancelPendingCommit();
-            setDraft(value);
-            setDraftSettled(true);
-          }
-        }}
-        placeholder={defaultFamily}
-        spellCheck={false}
-        value={draft}
-      />
-    );
   const control = (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto @min-[32rem]/settings-row:flex-nowrap">
-      <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">{familyControl}</div>
+    <div className="flex w-full items-center gap-2 @min-[32rem]/settings-row:w-auto">
+      <div className="min-w-0 flex-1 @min-[32rem]/settings-row:w-48 @min-[32rem]/settings-row:flex-none">
+        <FontFamilyPicker
+          ariaLabel={gt`${{ title }} family`}
+          defaultFont={defaultFont}
+          selectedFamily={value.trim()}
+          requireMonospace={requireMonospace}
+          onSelect={onValueChange}
+        />
+      </div>
       <Select
         value={String(size.value)}
         onValueChange={(next) => {
@@ -550,13 +418,13 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="sm" className="w-22 shrink-0" aria-label={size.label}>
+        <SelectTrigger size="sm" className="w-22 min-w-0 shrink-0" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>
           {Array.from({ length: size.max - size.min + 1 }, (_, index) => size.min + index).map(
             (px) => (
-              <SelectItem hideIndicator key={px} value={String(px)}>
+              <SelectItem key={px} value={String(px)}>
                 {px} px
               </SelectItem>
             ),
@@ -570,6 +438,7 @@ function FontFamilySettingsRow({
       {...(id !== undefined ? { id } : {})}
       title={title}
       description={description}
+      wide
       resetAction={resetAction}
       control={control}
     >

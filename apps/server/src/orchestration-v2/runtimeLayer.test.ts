@@ -8731,7 +8731,7 @@ it.layer(layerSharedApplicationDataPlaneTest)("shared application data plane", (
 });
 
 it.layer(layerTest)("usage-limit recovery", (it) => {
-  it.effect.each(["interrupted", "usage_limit"] as const)(
+  it.effect.each(["interrupted", "cut_short", "usage_limit"] as const)(
     "manually resumes an %s run ahead of its queued message only once",
     (reason) =>
       Effect.gen(function* () {
@@ -8805,7 +8805,9 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
               occurredAt: now,
               payload: {
                 ...source,
-                status: reason === "interrupted" ? "interrupted" : "failed",
+                ...(reason === "cut_short"
+                  ? { status: "cancelled", startedAt: now }
+                  : { status: reason === "interrupted" ? "interrupted" : "failed" }),
                 completedAt: now,
               },
             },

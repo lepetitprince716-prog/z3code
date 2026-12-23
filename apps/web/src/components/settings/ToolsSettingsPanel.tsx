@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { resolveProviderSkillSourceKind } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthProvidersManageScope,
+  type AgentMcpServer,
   type AgentMcpServerSource,
   type EnvironmentId,
   type ProjectId,
@@ -10,7 +11,6 @@ import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
-import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -18,11 +18,13 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { McpServerIcon } from "../McpServerIcon";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Spinner } from "../ui/spinner";
 import { providerClients } from "./providerDriverMeta";
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFoldedText } from "./SettingsFold";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SettingsListRow } from "./SettingsListRow";
+import { SettingsLongList } from "./SettingsLongList";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   formatAgentSourcesCompact,
@@ -30,19 +32,14 @@ import {
   sortAgentMcpServers,
 } from "./toolsSettings.logic";
 
-const AGENT_GRID =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_minmax(9rem,11.5rem)]";
-const SUBGRID_ROW =
-  "@min-[42rem]/tools-table:col-span-full @min-[42rem]/tools-table:grid-cols-subgrid @min-[42rem]/tools-table:gap-x-4";
-
 export function ToolsSettingsPanel() {
   const gt = useGT();
   const { environment } = useSettingsScope();
   if (environment === null) {
     return (
       <SettingsPageContainer>
-        <SettingsSection id="mcp-servers" title={gt`MCP servers`}>
-          {null}
+        <SettingsSection id="mcp-servers" title={gt`MCP servers`} hideTitle>
+          <SettingsEmpty title={gt`Connect a workstation to see its tools.`} />
         </SettingsSection>
       </SettingsPageContainer>
     );
@@ -55,15 +52,23 @@ export function ToolsSettingsPanel() {
 function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const { scope, target } = useSettingsScope();
+  const gt = useGT();
   const project = target && scopedSettingsTargetMember(scope, target);
+  if (!canManage)
+    return (
+      <SettingsPageContainer>
+        <SettingsSection id="mcp-servers" title={gt`MCP servers`} hideTitle>
+          <SettingsEmpty
+            title={gt`This connection cannot see the tools on this workstation.`}
+            description={gt`Pair this device again with permission to manage providers.`}
+          />
+        </SettingsSection>
+      </SettingsPageContainer>
+    );
   return (
     <SettingsPageContainer>
-      {canManage ? (
-        <AgentMcpServerRows environmentId={environmentId} projectId={project?.id} />
-      ) : null}
-      {canManage && project ? (
-        <ProjectSkills environmentId={environmentId} cwd={project.workspaceRoot} />
-      ) : null}
+      <AgentMcpServerRows environmentId={environmentId} projectId={project?.id} />
+      {project ? <ProjectSkills environmentId={environmentId} cwd={project.workspaceRoot} /> : null}
     </SettingsPageContainer>
   );
 }
@@ -86,16 +91,10 @@ function ProjectSkills({
       const source = resolveProviderSkillSourceKind(skill);
       if (!skill.enabled || (source !== "project" && source !== "repo")) return [];
       return (
-        <SettingsRow
+        <SettingsListRow
           key={`${provider.instanceId}:${skill.path}:${skill.name}`}
           title={skill.name}
-          description={
-            <ConfigFiles
-              summary={workspaceRelativeFilePath(skill.path, cwd) ?? skill.path}
-              detail={skill.path}
-            />
-          }
-          status={agent}
+          subtitle={`${agent} · ${workspaceRelativeFilePath(skill.path, cwd) ?? skill.path}`}
         />
       );
     });
@@ -103,29 +102,14 @@ function ProjectSkills({
   return (
     <SettingsSection id="project-skills" title={gt`Project skills`}>
       {rows?.length ? (
-        rows
+        <SettingsLongList rows={rows} />
       ) : (
-        <SettingsRow
-          title={<T>No project skills reported</T>}
-          description={
-            <T>Some agents list skills only after you start a session in this checkout.</T>
-          }
+        <SettingsEmpty
+          title={gt`No project skills reported`}
+          description={gt`Some agents list skills only after you start a session in this checkout.`}
         />
       )}
     </SettingsSection>
-  );
-}
-
-function ConfigFiles({ summary, detail }: { readonly summary: string; readonly detail: string }) {
-  return (
-    <SharedTooltipTrigger
-      render={<span className="block truncate font-mono text-xs leading-5 text-muted-foreground" />}
-      label={detail}
-      align="start"
-      variant="code"
-    >
-      {summary}
-    </SharedTooltipTrigger>
   );
 }
 
@@ -150,27 +134,14 @@ function AgentMcpServerRows({
   if (query.data === null) {
     return section(
       query.error === null ? (
-        <SettingsRow
-          title={
-            <span className="inline-flex items-center gap-2">
-              <Spinner size="sm" tone="muted" />
-              <T>Reading your agents' configs…</T>
-            </span>
-          }
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        />
+        <SettingsEmpty role="status" title={gt`Reading your agents' configs…`} />
       ) : (
-        <SettingsRow
-          title={<T>Couldn't read your agents' configs</T>}
-          description={<span role="alert">{query.error}</span>}
-          control={
-            <Button variant="outline" size="sm" onClick={() => query.refresh()}>
-              <T>Try again</T>
-            </Button>
-          }
-        />
+        <SettingsEmpty title={gt`Couldn't read your agents' configs`}>
+          <SettingsFoldedText summary={gt`Details`}>{query.error}</SettingsFoldedText>
+          <Button variant="outline" size="sm" onClick={() => query.refresh()}>
+            <T>Try again</T>
+          </Button>
+        </SettingsEmpty>
       ),
     );
   }
@@ -190,9 +161,9 @@ function AgentMcpServerRows({
   );
   if (servers.length === 0) {
     return section(
-      <SettingsRow
-        title={<T>No MCP servers found</T>}
-        description={<T>No configured provider names one in its configuration.</T>}
+      <SettingsEmpty
+        title={gt`No MCP servers found`}
+        description={gt`Servers you add to an agent's own configuration show up here.`}
       />,
     );
   }
@@ -227,138 +198,47 @@ function AgentMcpServerRows({
     );
 
   return section(
-    <div className="@container/tools-table">
-      <div className={AGENT_GRID}>
-        <div
-          aria-hidden
-          className={cn(
-            "hidden border-b border-border/50 px-4 py-2 text-xs font-normal text-muted-foreground/75 first:rounded-t-xl @min-[42rem]/tools-table:grid @min-[42rem]/tools-table:items-center",
-            SUBGRID_ROW,
-          )}
-        >
-          <span>
-            <T context="table column heading for MCP server name">Server</T>
-          </span>
-          <span>
-            <T>Configuration file</T>
-          </span>
-          <span>
-            <T context="table column heading for which agents configure an MCP server">From</T>
-          </span>
-        </div>
-        {servers.map((server, index) => {
-          const disabled = server.sources.every((source) => source.disabled);
-          const quiet = disabled || server.transportKind === "sse";
-          const compactSources = formatAgentSourcesCompact(server.sources);
-          const detailSources = formatAgentSourcesDetail(server.sources);
-          const files = server.sources.map(
-            ({ file, project }) => workspaceRelativeFilePath(file, project) ?? file,
-          );
-          const summary = [...new Set(files)].join(", ");
-          return (
-            <div
-              key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
-              className={cn(
-                "grid min-h-10.5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 transition-colors last:rounded-b-xl hover:bg-muted/25 @min-[42rem]/tools-table:py-1.5",
-                SUBGRID_ROW,
-                index > 0 ? "border-t border-border/50" : "@max-[42rem]/tools-table:rounded-t-xl",
-              )}
-            >
-              <div className="min-w-0">
-                <McpServerTitle
-                  name={server.name}
-                  command={server.transportKind === "stdio"}
-                  dimmed={quiet}
-                />
-              </div>
-
-              <div className="col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1">
-                <ConfigFiles summary={summary} detail={detailSources} />
-                {quiet ? (
-                  <span className="block truncate text-xs leading-5 text-muted-foreground">
-                    {disabled ? <T>Disabled</T> : <T>SSE transport</T>}
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="col-start-1 row-start-3 min-w-0 @min-[42rem]/tools-table:col-start-3 @min-[42rem]/tools-table:row-start-1">
-                <SharedTooltipTrigger
-                  render={
-                    <span
-                      tabIndex={0}
-                      className="inline-flex max-w-full cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    />
-                  }
-                  label={detailSources}
-                  className="whitespace-pre-line"
-                >
-                  <AgentIcons sources={server.sources} dimmed={quiet} />
-                  <span className="truncate">{compactSources}</span>
-                </SharedTooltipTrigger>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>,
+    <SettingsLongList
+      rows={servers.map((server) => (
+        <McpServerRow
+          key={`${server.name}\n${server.sources.map((source) => `${source.file}:${source.project ?? ""}`).join("\n")}`}
+          server={server}
+        />
+      ))}
+    />,
     filter,
   );
 }
 
-function McpServerTitle({
-  name,
-  command,
-  dimmed = false,
-}: {
-  readonly name: string;
-  readonly command: boolean;
-  readonly dimmed?: boolean;
-}) {
+function McpServerRow({ server }: { readonly server: AgentMcpServer }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const disabled = server.sources.every((source) => source.disabled);
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <McpServerIcon command={command} className={cn("size-4", dimmed && "opacity-55")} />
-      <SharedTooltipTrigger
-        render={
-          <span
-            className={cn(
-              "min-w-0 truncate text-sm leading-5 font-medium",
-              dimmed ? "text-muted-foreground" : "text-foreground",
-            )}
-          />
-        }
-        label={name}
-        align="start"
-      >
-        {name}
-      </SharedTooltipTrigger>
-    </span>
-  );
-}
-
-/** The agents whose configs name a server, once each; their names follow in the text. */
-function AgentIcons({
-  sources,
-  dimmed = false,
-}: {
-  readonly sources: ReadonlyArray<AgentMcpServerSource>;
-  readonly dimmed?: boolean;
-}) {
-  const agents = [...new Map(sources.map((source) => [source.driver, source])).values()];
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-flex shrink-0 items-center gap-1", dimmed && "opacity-60")}
-    >
-      {agents.map((source) => (
-        <ProviderInstanceIcon
-          key={source.driver}
-          driverKind={source.driver}
-          displayName={source.agent}
-          badgeContent="none"
-          iconClassName="size-3.5"
-        />
-      ))}
-    </span>
+    <SettingsListRow
+      icon={<McpServerIcon command={server.transportKind === "stdio"} className="size-4" />}
+      title={server.name}
+      dimmed={disabled}
+      subtitle={[
+        formatAgentSourcesCompact(server.sources),
+        disabled
+          ? gt({ context: "an MCP server switched off in the agent's configuration" })`Disabled`
+          : server.transportKind === "sse"
+            ? gt`SSE transport`
+            : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      expanded={open}
+      onOpen={() => setOpen((current) => !current)}
+      detail={
+        open ? (
+          <p className="text-xs wrap-anywhere whitespace-pre-line text-muted-foreground select-text">
+            {formatAgentSourcesDetail(server.sources)}
+          </p>
+        ) : null
+      }
+    />
   );
 }
 
@@ -370,7 +250,6 @@ function AgentOption({ source }: { readonly source: AgentMcpServerSource | undef
       <ProviderInstanceIcon
         driverKind={source.driver}
         displayName={source.agent}
-        badgeContent="none"
         iconClassName="size-3.5"
       />
       {source.agent}

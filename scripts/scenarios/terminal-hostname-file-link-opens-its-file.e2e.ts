@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { T3_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { runPromise, test, THREADS_IN_PROJECT_FOLDER, WEB } from "./t3.ts";
 import { gnuLsFileLink } from "./terminal-file-link.ts";
 
 const EDITOR_ARGS = `${T3_HOME}/editor-args.txt`;
@@ -28,7 +28,10 @@ test(
     await runPromise(
       Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(EDITOR_ARGS, { force: true })),
     );
-    const project = await t3.project("demo", { "one.txt": "hello\n" });
+    const project = await t3.project("demo", {
+      ...THREADS_IN_PROJECT_FOLDER,
+      "one.txt": "hello\n",
+    });
     await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -43,7 +46,7 @@ test(
     const thread = await t3.thread({ project, title: "List", messages: ["List it"] });
     await t3.open(thread);
 
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const input = screen.getByRole("textbox", "Terminal input");
     // The input mounts before fonts and WASM finish loading and its handlers are installed.
     await expect(input).toHaveAttribute("data-workspace-focus-default", "");

@@ -1,4 +1,5 @@
 const motionTiming = { duration: 150, easing: "ease-out" };
+const TRAVEL_GROUND = "var(--sidebar)";
 const rowTravel = (height: number) => Math.min(height, 40);
 // Fades clone removed rows and animate clones and entries; intervening layout reads force reflows.
 const MAX_FADED_ROWS_PER_UPDATE = 40;
@@ -53,8 +54,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     for (const entry of entering.values()) entry.animation.cancel();
     for (const animation of exiting.values()) animation.cancel();
     for (const node of exiting.keys()) node.remove();
+    const entered = [...entering.keys()];
     entering.clear();
     exiting.clear();
+    entered.forEach(settle);
   };
   const fadeOut = (node: HTMLElement, position: RowPosition, travel: number, shift: number) => {
     if (position.height === 0) return;
@@ -85,8 +88,10 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       transform: "none",
       transition: "none",
       pointerEvents: "none",
+      backgroundColor: TRAVEL_GROUND,
     });
-    parent.append(clone);
+    // First, so the rows that close the gap cover it instead of showing through it.
+    parent.prepend(clone);
     const entry = entering.get(node);
     const entryProgress = entry ? progress(entry.animation) : 1;
     const animation = clone.animate(
@@ -107,9 +112,14 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
     );
   };
 
+  // Rows are transparent, so one that travels over another needs a ground of its own.
+  const settle = (node: HTMLElement) => {
+    if (!running.has(node) && !entering.has(node)) node.style.backgroundColor = "";
+  };
   const cancel = (node: HTMLElement) => {
     running.get(node)?.animation.cancel();
     running.delete(node);
+    settle(node);
   };
   const suspend = () => {
     for (const node of running.keys()) cancel(node);
@@ -127,10 +137,12 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       motionTiming,
     );
     running.set(node, { animation, offset });
+    node.style.backgroundColor = TRAVEL_GROUND;
     animation.addEventListener(
       "finish",
       () => {
         if (running.get(node)?.animation === animation) running.delete(node);
+        settle(node);
       },
       { once: true },
     );
@@ -241,10 +253,12 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
                 motionTiming,
               );
               entering.set(node, { animation, travel });
+              node.style.backgroundColor = TRAVEL_GROUND;
               animation.addEventListener(
                 "finish",
                 () => {
                   if (entering.get(node)?.animation === animation) entering.delete(node);
+                  settle(node);
                 },
                 { once: true },
               );

@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./t3.ts";
 
 test(
-  "Tab moves from the add-project Git URL field to its submit button",
+  "Tab moves from the new project's name field to its submit button",
   WEB,
   async ({ t3, app, screen, browser }) => {
     await t3.project("demo");
@@ -11,9 +11,9 @@ test(
 
     await screen.getByRole("combobox", "Projects").tap();
     await screen.getByRole("option", "Add project").tap();
-    await screen.getByText("Git URL").tap();
-    await screen.getByRole("combobox").fill("https://github.com/example/workspace.git");
-    const submit = screen.getByRole("button", "Continue (Enter)");
+    await screen.getByText("New project", { exact: true }).tap();
+    await screen.getByRole("combobox").fill("workspace");
+    const submit = screen.getByRole("button", "Create (Enter)");
     await expect(submit).toBeEnabled();
 
     await browser.keyboard.press("Tab");

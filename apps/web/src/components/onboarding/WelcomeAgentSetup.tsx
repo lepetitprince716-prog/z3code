@@ -1,12 +1,12 @@
 import type { ServerProvider } from "@t3tools/contracts";
-import { T } from "gt-react";
-import type { ReactNode } from "react";
-import { cn } from "~/lib/utils";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
-// Rows share one icon column, so names, checkboxes, and steps line up down the page.
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+
+/** Rows share one icon column, so names and checkboxes line up down the page. */
 export function RowIcon({ children }: { readonly children: ReactNode }) {
   return (
     <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
@@ -20,42 +20,36 @@ export function AgentRowLayout({
   provider,
   detail,
   trailing,
-  compact = false,
 }: {
   readonly provider: ServerProvider;
   readonly detail: ReactNode;
   readonly trailing: ReactNode;
-  readonly compact?: boolean;
 }) {
   const name = agentName(provider);
   return (
-    <div className={cn("flex items-center gap-3", compact ? "min-h-9" : "min-h-10 py-1")}>
+    <div className="flex min-h-12 items-center gap-3 px-4 py-2">
       <RowIcon>
         <ProviderInstanceIcon
           driverKind={provider.driver}
           displayName={name}
-          iconClassName={compact ? "size-4" : "size-[18px]"}
+          iconClassName="size-4.5"
         />
       </RowIcon>
       <div className="min-w-0 flex-1">
-        <span className={cn("block truncate text-sm text-foreground", !compact && "font-medium")}>
-          {name}
-        </span>
+        <span className="block truncate text-sm text-foreground">{name}</span>
         {detail ? (
-          <div className="line-clamp-2 text-xs leading-relaxed break-words text-muted-foreground">
-            {detail}
-          </div>
+          <div className="line-clamp-2 text-xs break-words text-muted-foreground">{detail}</div>
         ) : null}
       </div>
-      <div className="shrink-0">{trailing}</div>
+      <div className="flex shrink-0 items-center">{trailing}</div>
     </div>
   );
 }
 
 export function ReadyMark() {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-foreground">
-      <CheckIcon className="size-3.5" />
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <CheckIcon className="size-3.5 text-success-foreground" />
       <T context="agent status">Ready</T>
     </span>
   );

@@ -4,11 +4,19 @@ import {
   OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
   type OrchestrationV2TurnItem,
+  type RunId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { relativeFolderPath, repositoryFilePath } from "@t3tools/shared/path";
+import {
+  threadFindChangedFileText,
+  threadFindStepText,
+  type ThreadFindStep,
+} from "@t3tools/shared/threadFindSteps";
 import { searchableMessageSegments, searchablePlanSegments } from "@t3tools/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
+import { commandIndicatesFailure } from "@t3tools/shared/toolOutput";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -22,6 +30,8 @@ import {
   ProjectionStoreThreadNotFoundError,
   type ProjectionStoreV2Error,
 } from "./ProjectionStore.ts";
+import { WORKSPACE_PREPARATION_INPUT } from "./threadHistoryPaging.ts";
+import { MAX_WIRE_CHECKPOINT_FILES } from "./WireProjection.ts";
 
 interface FindRow {
   readonly position: number;
@@ -34,6 +44,8 @@ interface FindPayload extends FindRow {
   readonly entryId: string;
   readonly runId: OrchestrationV2TurnItem["runId"];
   readonly type: OrchestrationV2TurnItem["type"];
+  /** An answer lists its turn's changed files; a message sent on the side does not. */
+  readonly answers: boolean;
 }
 interface FindDocument extends FindRow {
   readonly entryId: string;
@@ -210,6 +222,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         query: Schema.optional(Schema.String),
         skills: OrchestrationV2SearchThreadInput.fields.skills,
         theme: OrchestrationV2SearchThreadInput.fields.theme,
+        toolCallVisibility: OrchestrationV2SearchThreadInput.fields.toolCallVisibility,
       }),
     ),
   );
@@ -218,6 +231,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
     Schema.fromJsonString(Schema.Array(Schema.Struct({ threadId: ThreadId, id: TurnItemId }))),
   );
   const decodeItem = Schema.decodeUnknownEffect(Schema.fromJsonString(OrchestrationV2TurnItemJson));
+  const decodeToolInput = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
   const isSnapshotError = Schema.is(
     Schema.Union([ProjectionStoreReadError, ProjectionStoreThreadNotFoundError]),
   );
@@ -236,11 +250,16 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       entry_id: string;
       run_id: OrchestrationV2TurnItem["runId"];
       item_type: OrchestrationV2TurnItem["type"];
+      answers: number;
     }>`
       SELECT item.thread_id, item.turn_item_id, item.payload_json,
         COALESCE(json_extract(item.payload_json, '$.messageId'), item.turn_item_id) AS entry_id,
         json_extract(item.payload_json, '$.runId') AS run_id,
-        json_extract(item.payload_json, '$.type') AS item_type
+        json_extract(item.payload_json, '$.type') AS item_type,
+        item.type = 'assistant_message'
+          AND json_extract(item.payload_json, '$.delivery') IS NOT 'async'
+          AND NOT (item.status = 'cancelled' AND json_extract(item.payload_json, '$.text') = '')
+          AS answers
       FROM orchestration_v2_projection_turn_items AS item
       JOIN json_each(${sources}) AS wanted
         ON item.thread_id = json_extract(wanted.value, '$.threadId')
@@ -262,8 +281,146 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
             entryId: payload.entry_id,
             runId: payload.run_id,
             type: payload.item_type,
+            answers: payload.answers === 1,
           });
     });
+  });
+  // Read apart from the messages: a step's row can hold megabytes of output, and find needs one
+  // short value of it.
+  const loadSteps = Effect.fn("ThreadFind.loadSteps")(function* (
+    rows: readonly (FindRow & { readonly item: Pick<OrchestrationV2TurnItem, "type" | "runId"> })[],
+    sourceThreadIds: readonly ThreadId[],
+    cwd: string | undefined,
+    visibility: "showAll" | "hideSuccessful",
+  ) {
+    const steps = yield* sql<{
+      turn_item_id: string;
+      type: ThreadFindStep["type"];
+      status: OrchestrationV2TurnItem["status"];
+      value: string;
+      tool_name: string | null;
+      exit_code: number | null;
+      output: string | null;
+    }>`
+      -- A step that waits for permission, or was refused it, gives its place to the request.
+      WITH held_nodes(node_id) AS (
+        SELECT node.parent_node_id
+        FROM orchestration_v2_projection_runtime_requests AS request
+        JOIN orchestration_v2_projection_nodes AS node ON node.node_id = request.node_id
+        WHERE request.thread_id IN ${sql.in(sourceThreadIds)}
+          AND node.parent_node_id IS NOT NULL
+          AND (request.status = 'pending'
+            OR json_extract(request.payload_json, '$.decision') IN ('decline', 'cancel'))
+      )
+      SELECT item.turn_item_id, item.type, item.status,
+        CASE item.type
+          WHEN 'command_execution' THEN json_extract(item.payload_json, '$.input')
+          WHEN 'file_change' THEN COALESCE(
+            json_extract(item.payload_json, '$.changes[0].path'),
+            json_extract(item.payload_json, '$.fileName')
+          )
+          ELSE item.payload_json -> '$.input'
+        END AS value,
+        json_extract(item.payload_json, '$.toolName') AS tool_name,
+        json_extract(item.payload_json, '$.exitCode') AS exit_code,
+        ${visibility === "hideSuccessful" ? sql`json_extract(item.payload_json, '$.output')` : sql`NULL`} AS output
+      FROM orchestration_v2_projection_turn_items AS item
+      WHERE item.thread_id IN ${sql.in(sourceThreadIds)}
+        AND item.type IN ('command_execution', 'file_change', 'dynamic_tool')
+        AND item.status <> 'idle'
+        AND (item.node_id IS NULL OR item.node_id NOT IN held_nodes)
+        -- Clients drop a running step once its turn is over, and one that waits behind a request.
+        AND (item.status NOT IN ('pending', 'running', 'waiting') OR (
+          EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runs AS run
+            WHERE run.run_id = item.run_id AND run.completed_at IS NULL
+          ) AND NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_runtime_requests AS request
+            WHERE request.thread_id = item.thread_id AND request.status = 'pending'
+          )
+        ))
+    `;
+    const textById = new Map<string, string>();
+    for (const step of steps) {
+      if (
+        visibility === "hideSuccessful" &&
+        step.status === "completed" &&
+        !(
+          step.type === "command_execution" &&
+          commandIndicatesFailure({
+            exitCode: step.exit_code ?? undefined,
+            output: step.output ?? undefined,
+          })
+        )
+      )
+        continue;
+      if (step.type === "command_execution" && step.value === WORKSPACE_PREPARATION_INPUT) continue;
+      const text = threadFindStepText(
+        step.type === "command_execution"
+          ? { type: step.type, input: step.value }
+          : step.type === "file_change"
+            ? { type: step.type, fileName: step.value }
+            : {
+                type: step.type,
+                toolName: step.tool_name,
+                input: yield* decodeToolInput(step.value),
+              },
+        cwd,
+      );
+      if (text !== null) textById.set(step.turn_item_id, text);
+    }
+    // A step without text keeps its place, since a search can start from it.
+    return rows
+      .filter((row) => ["command_execution", "file_change", "dynamic_tool"].includes(row.item.type))
+      .map((row): RenderedDocument => {
+        const text = textById.get(row.sourceItemId);
+        return {
+          ...row,
+          entryId: row.sourceItemId,
+          runId: row.item.runId,
+          segments: text === undefined ? [] : [text],
+          sourceLength: text?.length ?? 0,
+        };
+      });
+  });
+  /** By run, the text of every file listed under its answer. */
+  const loadChangedFiles = Effect.fn("ThreadFind.loadChangedFiles")(function* (threadId: ThreadId) {
+    const files = yield* sql<{
+      run_id: RunId;
+      path: string;
+      repository_cwd: string | null;
+      thread_cwd: string | null;
+    }>`
+      SELECT checkpoint.run_id, json_extract(file.value, '$.path') AS path,
+        CASE WHEN json_extract(scope.payload_json, '$.repositoryPath') IS NOT NULL
+          THEN json_extract(scope.payload_json, '$.cwd') END AS repository_cwd,
+        json_extract(parent.payload_json, '$.cwd') AS thread_cwd
+      FROM orchestration_v2_projection_checkpoints AS checkpoint
+      JOIN orchestration_v2_projection_runs AS run
+        ON run.run_id = checkpoint.run_id AND run.completed_at IS NOT NULL
+      JOIN orchestration_v2_projection_checkpoint_scopes AS scope
+        ON scope.scope_id = checkpoint.scope_id
+      LEFT JOIN orchestration_v2_projection_checkpoint_scopes AS parent
+        ON parent.scope_id = scope.parent_scope_id
+      JOIN json_each(checkpoint.payload_json, '$.files') AS file
+        ON file.key < ${MAX_WIRE_CHECKPOINT_FILES}
+      WHERE checkpoint.thread_id = ${threadId}
+        AND CASE WHEN json_extract(scope.payload_json, '$.repositoryPath') IS NULL
+          THEN checkpoint.app_run_ordinal IS NOT NULL AND checkpoint.status <> 'stale'
+          ELSE checkpoint.status = 'ready' END
+    `;
+    const byRun = new Map<RunId, string[]>();
+    for (const file of files) {
+      const folder =
+        file.repository_cwd === null || file.thread_cwd === null
+          ? undefined
+          : relativeFolderPath(file.thread_cwd, file.repository_cwd);
+      const text = threadFindChangedFileText(repositoryFilePath(folder ?? "", file.path));
+      const listed = byRun.get(file.run_id);
+      if (listed) listed.push(text);
+      else byRun.set(file.run_id, [text]);
+    }
+    return byRun;
   });
   const makeTextCache = (capacity: number) =>
     Cache.make({ capacity, lookup: (key: TextKey) => Effect.sync(() => parseText(key)) });
@@ -309,7 +466,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       scans: CompletedScans,
       renderedSnapshot: RenderedSnapshot,
     ) {
-      const { threadId, theme } = input;
+      const { threadId, theme, toolCallVisibility } = input;
       const active = yield* sql<{ cwd: string | null }>`
       SELECT COALESCE(json_extract(t.payload_json, '$.worktreePath'), p.workspace_root) AS cwd
       FROM orchestration_v2_projection_threads t JOIN projection_projects p ON p.project_id = t.project_id
@@ -323,6 +480,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         query: input.query,
         skills: input.skills ?? [],
         ...(theme === undefined ? {} : { theme }),
+        ...(toolCallVisibility === undefined ? {} : { toolCallVisibility }),
       });
       const cached = scans.get(cacheKey);
       if (cached && cached.sequence === (yield* readRevision(cached.sourceThreadIds))) {
@@ -336,6 +494,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         cwd,
         skills: input.skills ?? [],
         ...(theme === undefined ? {} : { theme }),
+        ...(toolCallVisibility === undefined ? {} : { toolCallVisibility }),
       });
       const rendered = renderedSnapshot.current;
       if (
@@ -354,13 +513,12 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
       const index = yield* readIndex(threadId);
       const sourceThreadIds = [...new Set([threadId, ...index.map((row) => row.sourceThreadId)])];
       const sequence = yield* readRevision(sourceThreadIds);
-      const candidates = index
-        .map((row, position) => ({ ...row, position }))
-        .filter((row) =>
-          ["user_message", "assistant_message", "proposed_plan", "user_input_request"].includes(
-            row.item.type,
-          ),
-        );
+      const positioned = index.map((row, position) => ({ ...row, position }));
+      const candidates = positioned.filter((row) =>
+        ["user_message", "assistant_message", "proposed_plan", "user_input_request"].includes(
+          row.item.type,
+        ),
+      );
       const loadAll = Effect.fnUntraced(function* (rows: readonly FindRow[]) {
         const loaded: FindPayload[] = [];
         for (let start = 0; start < rows.length; start += 128) {
@@ -369,7 +527,22 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
         return loaded;
       });
       const payloads = yield* loadAll(candidates);
-      return { payloads, cwd, sequence, cacheKey, documentKey, sourceThreadIds };
+      const steps =
+        toolCallVisibility === "showAll" || toolCallVisibility === "hideSuccessful"
+          ? yield* loadSteps(positioned, sourceThreadIds, cwd, toolCallVisibility)
+          : [];
+      const changedFiles =
+        toolCallVisibility === undefined ? undefined : yield* loadChangedFiles(threadId);
+      return {
+        payloads,
+        steps,
+        changedFiles,
+        cwd,
+        sequence,
+        cacheKey,
+        documentKey,
+        sourceThreadIds,
+      };
     },
     (effect) => sql.withTransaction(effect).pipe(NodeSqliteClient.readOnly),
     (effect, input) =>
@@ -405,13 +578,25 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           if (item.type === "user_input_request" && item.questionAnswer)
             foldedAnswerRunIds.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
         }
-        const rows =
+        const rows: readonly (FindPayload | RenderedDocument)[] =
           data.rendered ??
-          payloads.filter(
-            (row) =>
-              row.type !== "user_input_request" &&
-              !(row.type === "user_message" && foldedAnswerRunIds.get(row.entryId) === row.runId),
-          );
+          [
+            ...payloads.filter(
+              (row) =>
+                row.type !== "user_input_request" &&
+                !(row.type === "user_message" && foldedAnswerRunIds.get(row.entryId) === row.runId),
+            ),
+            ...(data.steps ?? []),
+          ].sort((left, right) => left.position - right.position);
+        // By position, the files listed under each turn's last answer.
+        const changedFiles = new Map<number, readonly string[]>();
+        const unlisted = new Map(data.changedFiles);
+        for (const row of payloads.toReversed()) {
+          const files = row.answers && row.runId !== null ? unlisted.get(row.runId) : undefined;
+          if (files === undefined || row.runId === null) continue;
+          changedFiles.set(row.position, files);
+          unlisted.delete(row.runId);
+        }
         const documents = new Map<number, FindDocument & RenderedDocument>();
         const count = Effect.fnUntraced(function* (row: FindPayload | RenderedDocument) {
           const cached = documents.get(row.position);
@@ -426,21 +611,26 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               key.text.length <= 32_768 ? textCache.text : textCache.largeText,
               key,
             );
-            rendered = { ...documentFor(decoded, 0), segments, sourceLength: key.text.length };
+            rendered = {
+              ...documentFor(decoded, 0),
+              segments: [...segments, ...(changedFiles.get(row.position) ?? [])],
+              sourceLength: key.text.length,
+            };
+            // Only parsing takes long enough to hold up other work.
+            yield* Effect.yieldNow;
           }
           const document = {
             ...rendered,
             count: countSegments(rendered.segments, input.query),
           };
           documents.set(row.position, document);
-          yield* Effect.yieldNow;
           return document;
         });
         const finish = Effect.gen(function* () {
           for (const row of rows) yield* count(row);
           const ordered = rows.map((row) => documents.get(row.position)!);
           renderedSnapshot.current =
-            ordered.length <= 8192 &&
+            ordered.length <= 32_768 &&
             ordered.reduce(
               (size, doc) =>
                 size + doc.sourceLength + doc.segments.reduce((sum, text) => sum + text.length, 0),

@@ -47,7 +47,6 @@ import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useComposerMenuState } from "./useComposerMenuState";
@@ -163,11 +162,11 @@ export const OpenInPicker = memo(function OpenInPicker({
     remote.mode === "remote-unavailable"
       ? environmentLabel !== null
         ? gt`No SSH route to ${{ environment: environmentLabel }}`
-        : gt`No SSH route to this machine`
+        : gt`No SSH route to this workstation`
       : remote.mode === "remote-links" && options.length === 0
         ? environmentLabel !== null
           ? gt`Open from a computer to edit on ${{ environment: environmentLabel }}`
-          : gt`Open from a computer to edit on this machine`
+          : gt`Open from a computer to edit on this workstation`
         : null;
 
   const editorItems = (
@@ -211,7 +210,7 @@ export const OpenInPicker = memo(function OpenInPicker({
             <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
               {environmentLabel !== null
                 ? gt`Opens over SSH. Needs your key on ${{ environment: environmentLabel }}`
-                : gt`Opens over SSH. Needs your key on this machine`}
+                : gt`Opens over SSH. Needs your key on this workstation`}
             </MenuItem>
           )}
         </>
@@ -251,6 +250,8 @@ export const OpenInPicker = memo(function OpenInPicker({
     );
   }
 
+  if (compact && options.length === 0 && !fileManagerAction) return null;
+
   const primaryControlLabel = compact ? gt`Open file in preferred editor` : primaryLabel;
   const primaryControl = (
     <ThreadDetailsControl
@@ -281,9 +282,12 @@ export const OpenInPicker = memo(function OpenInPicker({
             getOpenInIconClass(primaryOption.kind),
           )}
         />
-      ) : isPanel ? (
-        <SquareArrowOutUpRightIcon aria-hidden="true" className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-      ) : null}
+      ) : (
+        <SquareArrowOutUpRightIcon
+          aria-hidden="true"
+          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5"}
+        />
+      )}
       <span
         className={cn(
           compact
@@ -306,9 +310,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         : {})}
     >
       <SharedTooltipTrigger render={primaryControl} label={primaryControlLabel} />
-      {isPanel ? (
-        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-      ) : (
+      {isPanel ? null : (
         <GroupSeparator {...(!compact ? { className: "hidden @3xl/header-actions:block" } : {})} />
       )}
       <Menu open={menuOpen} onOpenChange={setMenuOpen}>

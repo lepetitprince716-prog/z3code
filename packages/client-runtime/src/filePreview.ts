@@ -41,11 +41,11 @@ export async function readFilePreviewResponse(
     void response.body?.cancel().catch(() => undefined);
     throw translatableError(msg("The file could not be loaded. Reconnect and try again."));
   }
-  if (signal.aborted) throw translatableError(msg("Preview cancelled."));
+  if (signal.aborted) throw translatableError(msg("Preview canceled."));
   const limit = FILE_TEXT_PREVIEW_MAX_BYTES + 1;
   const reader = response.body?.getReader();
   if (!reader)
-    throw translatableError(msg("Streaming file previews are unavailable in this runtime."));
+    throw translatableError(msg("This browser can't preview files while they download."));
   const cancel = () => {
     void reader.cancel().catch(() => undefined);
   };
@@ -54,7 +54,7 @@ export async function readFilePreviewResponse(
   let length = 0;
   try {
     while (length < limit) {
-      if (signal.aborted) throw translatableError(msg("Preview cancelled."));
+      if (signal.aborted) throw translatableError(msg("Preview canceled."));
       const next = await reader.read();
       if (next.done) break;
       const chunk = next.value.subarray(0, limit - length);
@@ -65,7 +65,7 @@ export async function readFilePreviewResponse(
     signal.removeEventListener("abort", cancel);
     await reader.cancel();
   }
-  if (signal.aborted) throw translatableError(msg("Preview cancelled."));
+  if (signal.aborted) throw translatableError(msg("Preview canceled."));
   const bytes = new Uint8Array(length);
   let offset = 0;
   for (const chunk of chunks) {

@@ -19,7 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { m } from "../../i18n/messages";
 
 import { ensureLocalApi } from "../../localApi";
@@ -28,13 +28,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
+import type { Project } from "../../types";
+import { projectDisplayName } from "./ProjectSettingsPanel.logic";
 import { SettingsRow } from "./settingsLayout";
 
-interface AcpSessionProject {
-  readonly id: ProjectId;
-  readonly title: string;
-  readonly workspaceRoot: string;
-}
+export type AcpSessionProject = Pick<Project, "id" | "title" | "workspaceRoot"> &
+  Partial<Pick<Project, "isScratch" | "hasCustomTitle">>;
 
 const isAcpRegistryOperationError = Schema.is(AcpRegistryOperationError);
 
@@ -50,10 +49,7 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
   toastManager.add({
     type: "error",
     title,
-    description:
-      error instanceof Error
-        ? (thrownErrorMessage(error, m) ?? error.message)
-        : m(msg("The ACP operation failed.")),
+    description: thrownErrorMessage(error, m) ?? m(msg("The ACP operation failed.")),
   });
 }
 
@@ -92,7 +88,9 @@ function InstanceSessionManagement(
   const gt = useGT();
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
+  const messages = useMessages();
   const { projectId } = props;
+  const selectedProject = props.projects.find((project) => project.id === projectId);
   const projectGeneration = useRef(0);
   const deletionsDuringList = useRef<Set<string> | null>(null);
   const ownershipDuringList = useRef<Map<string, SessionOwnership> | null>(null);
@@ -128,15 +126,12 @@ function InstanceSessionManagement(
   const deleteSession = useAtomCommand(serverEnvironment.deleteAcpRegistrySession, {
     reportFailure: false,
   });
-  const canList = props.provider.nativeSessions?.canList === true;
   const canImport =
     props.provider.nativeSessions?.canLoad === true ||
     props.provider.nativeSessions?.canResume === true;
   const canDelete = props.provider.nativeSessions?.canDelete === true;
   const projectOperationPending =
     loading || importingSessionId !== null || deletingSessionId !== null;
-
-  if (!canList) return null;
 
   const loadSessions = async (cursor?: string) => {
     const generation = projectGeneration.current;
@@ -172,7 +167,7 @@ function InstanceSessionManagement(
       setNextCursor(result.value.nextCursor ?? result.value.longNextCursor ?? null);
       return;
     }
-    reportFailure(gt`Could not list ACP sessions`, result);
+    reportFailure(gt`Couldn't list ACP sessions`, result);
   };
 
   const recordOwnership = (sessionId: string, ownership: SessionOwnership) => {
@@ -225,7 +220,7 @@ function InstanceSessionManagement(
         nativeHistoryPending: true,
       });
     }
-    reportFailure(gt`Could not import ACP session`, result);
+    reportFailure(gt`Couldn't import ACP session`, result);
   };
 
   const deleteNativeSession = async (session: AcpRegistrySession) => {
@@ -233,8 +228,8 @@ function InstanceSessionManagement(
     if (projectId === null || deletingSessionId !== null || session.importedThreadId !== null)
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt`Permanently delete native ACP session "${{ session: session.title ?? session.sessionId }}"?`,
-      { variant: "destructive" },
+      gt`Permanently delete ACP session "${{ session: session.title ?? session.sessionId }}"?`,
+      { variant: "destructive", confirmLabel: gt({ context: "verb, deletes a session" })`Delete` },
     );
     if (
       generation !== projectGeneration.current ||
@@ -256,22 +251,19 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure(gt`Could not delete ACP session`, result);
+    reportFailure(gt`Couldn't delete ACP session`, result);
   };
 
   return (
-    <div className="grid gap-3">
+    <>
       <SettingsRow
-        title={gt`Native sessions`}
-        description={gt`Resume agent-owned conversations as z3code threads.`}
-        status={
-          canList && props.projects.length === 0
-            ? gt`Add a project before importing sessions.`
-            : undefined
-        }
+        title={gt`Conversations in this agent`}
+        description={gt`Import one to go on with it as a z3code thread.`}
+        status={props.projects.length === 0 ? gt`Add a project first.` : undefined}
+        wide
         control={
           <div className="flex flex-wrap items-center gap-2">
-            {canList && props.projects.length > 0 ? (
+            {props.projects.length > 0 ? (
               <>
                 <Select
                   value={projectId ?? ""}
@@ -283,17 +275,17 @@ function InstanceSessionManagement(
                 >
                   <SelectTrigger
                     aria-label={gt`Project for ACP sessions`}
-                    className="w-40"
+                    className="w-40 sm:w-48"
                     size="sm"
                   >
                     <SelectValue>
-                      {props.projects.find((project) => project.id === projectId)?.title}
+                      {selectedProject && projectDisplayName(selectedProject, messages)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
                     {props.projects.map((project) => (
                       <SelectItem key={project.id} value={project.id}>
-                        {project.title}
+                        {projectDisplayName(project, messages)}
                       </SelectItem>
                     ))}
                   </SelectPopup>
@@ -312,27 +304,27 @@ function InstanceSessionManagement(
           </div>
         }
       >
-        {canList && (sessions.length > 0 || nextCursor !== null) ? (
+        {sessions.length > 0 || nextCursor !== null ? (
           <>
             {sessions.length > 0 ? (
-              <div className="divide-y divide-border/60 border-y border-border/60">
+              <div className="mt-2">
                 {sessions.map((session) => (
                   <div
                     key={session.sessionId}
-                    className="flex min-w-0 items-center justify-between gap-3 py-2"
+                    className="flex min-h-11 min-w-0 items-center justify-between gap-3 py-1"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs text-foreground">
+                      <p className="truncate text-sm text-foreground">
                         {session.title ?? session.sessionId}
                       </p>
-                      <code className="block truncate text-3xs text-muted-foreground">
+                      <code className="block truncate text-xs text-muted-foreground">
                         {session.sessionId}
                       </code>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         variant="ghost-muted"
                         disabled={
                           !canOperate ||
@@ -351,7 +343,7 @@ function InstanceSessionManagement(
                       {canDelete ? (
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="ghost-muted"
                           disabled={
                             !canOperate ||
@@ -374,7 +366,7 @@ function InstanceSessionManagement(
             {nextCursor !== null ? (
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant="ghost-muted"
                 className="w-fit"
                 disabled={!canRead || loading}
@@ -386,6 +378,6 @@ function InstanceSessionManagement(
           </>
         ) : null}
       </SettingsRow>
-    </div>
+    </>
   );
 }

@@ -143,7 +143,7 @@ describe("threadRoutes", () => {
         ...route,
         unlistedThreadDetail: {
           ...EMPTY_ENVIRONMENT_THREAD_STATE,
-          error: Option.some("Connection interrupted"),
+          error: Option.some(["Connection interrupted"]),
         },
       }),
     ).toBe("failed");

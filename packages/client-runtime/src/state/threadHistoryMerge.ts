@@ -1,4 +1,5 @@
 import type {
+  OrchestrationV2Checkpoint,
   OrchestrationV2ConversationMessage,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2Subagent,
@@ -10,6 +11,8 @@ import { isOrchestrationV2TurnItemVisible } from "@t3tools/shared/orchestrationV
 import * as DateTime from "effect/DateTime";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
+
+import type { MarkedText } from "../errors/translatable.ts";
 
 export type ThreadHistoryGapSeam = {
   readonly seamItemId: string;
@@ -27,7 +30,7 @@ export type ThreadHistoryMeta = {
   readonly topSeam?: ThreadHistoryGapSeam;
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
-  readonly error: string | null;
+  readonly error: MarkedText | null;
   readonly expanded: boolean;
   readonly latestLocalTurnOrdinal: number | null;
   /** In timeline order. Only a thread of its own rows has any: their ordinals place a page. */
@@ -283,15 +286,30 @@ export function mergeOlderHistoryIntoProjection(
   };
 }
 
-/** Adds the records of older subagents; a record already held is newer and stays. */
+/** Puts older records first; a record already held is newer and stays. */
+function withOlderRecords<T extends { readonly id: string }>(
+  records: ReadonlyArray<T>,
+  older: ReadonlyArray<T> | undefined,
+): ReadonlyArray<T> {
+  const held = new Set(records.map((record) => record.id));
+  const added = older?.filter((record) => !held.has(record.id)) ?? [];
+  return added.length === 0 ? records : [...added, ...records];
+}
+
 export function mergeOlderSubagentsIntoProjection(
   projection: OrchestrationV2ThreadProjection,
   olderSubagents: ReadonlyArray<OrchestrationV2Subagent> | undefined,
 ): OrchestrationV2ThreadProjection {
-  const held = new Set(projection.subagents.map((agent) => agent.id));
-  const added = olderSubagents?.filter((agent) => !held.has(agent.id)) ?? [];
-  if (added.length === 0) return projection;
-  return { ...projection, subagents: [...added, ...projection.subagents] };
+  const subagents = withOlderRecords(projection.subagents, olderSubagents);
+  return subagents === projection.subagents ? projection : { ...projection, subagents };
+}
+
+export function mergeOlderCheckpointsIntoProjection(
+  projection: OrchestrationV2ThreadProjection,
+  olderCheckpoints: ReadonlyArray<OrchestrationV2Checkpoint> | undefined,
+): OrchestrationV2ThreadProjection {
+  const checkpoints = withOlderRecords(projection.checkpoints, olderCheckpoints);
+  return checkpoints === projection.checkpoints ? projection : { ...projection, checkpoints };
 }
 
 function messageFromHistoryTurnItem(
@@ -755,15 +773,17 @@ export const EMPTY_EARLIER_HISTORY_CONTINUATION_BUDGET: EarlierHistoryContinuati
 };
 
 /**
- * Advances the per-click continuation budget with `page` and returns the next budget when
- * "Load earlier" should fetch another page to reach the preceding user message (or, when none
- * exists earlier, a human steer, agent turn or notification boundary), or `null` when it should stop.
+ * Advances the per-click continuation budget with `page`, which arrived as `pageBytes`, and returns
+ * the next budget when "Load earlier" should fetch another page to reach the preceding user message
+ * (or, when none exists earlier, a human steer, agent turn or notification boundary), or `null` when
+ * it should stop.
  */
 export function nextEarlierHistoryContinuationBudget(
   page: Pick<
     OrchestrationV2ThreadHistoryPage,
     "items" | "hasMoreHistory" | "detached" | "hasEarlierUserMessage"
   >,
+  pageBytes: number,
   budget: EarlierHistoryContinuationBudget,
 ): EarlierHistoryContinuationBudget | null {
   if (page.detached === true || !page.hasMoreHistory) {
@@ -782,7 +802,7 @@ export function nextEarlierHistoryContinuationBudget(
   if (pages >= MAX_AUTO_CONTINUE_HISTORY_PAGES || items >= MAX_AUTO_CONTINUE_HISTORY_ITEMS) {
     return null;
   }
-  const bytes = budget.bytes + JSON.stringify(page.items).length;
+  const bytes = budget.bytes + pageBytes;
   if (bytes >= MAX_AUTO_CONTINUE_HISTORY_BYTES) {
     return null;
   }

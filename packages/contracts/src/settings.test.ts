@@ -163,6 +163,13 @@ describe("ClientSettings quit confirmation", () => {
   });
 });
 
+describe("ClientSettings language", () => {
+  it("follows the system until someone picks a language", () => {
+    expect(decodeClientSettings({}).language).toBe("system");
+    expect(decodeClientSettings({ language: "en" }).language).toBe("en");
+  });
+});
+
 describe("provider enabled defaults", () => {
   it("resolves instance enabled state with explicit false winning", () => {
     const cursor = ProviderDriverKind.make("cursor");

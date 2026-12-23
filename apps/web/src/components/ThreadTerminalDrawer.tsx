@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { serverFailureText, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -16,14 +16,7 @@ import {
   type TerminalOutputUpdate,
   type TerminalSessionState,
 } from "@t3tools/client-runtime/state/terminal";
-import {
-  Plus,
-  Square,
-  SquareSplitHorizontal,
-  SquareSplitVertical,
-  TerminalSquare,
-  Trash2,
-} from "lucide-react";
+import { Plus, SquareSplitHorizontal, SquareSplitVertical, TerminalSquare } from "lucide-react";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -37,6 +30,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
+import { TERMINAL_PALETTES } from "@t3tools/shared/terminalOutput";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -49,9 +43,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
-import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
+import { PanelTabCloseButton, panelTabClassName } from "~/components/ui/panel-tab-close-button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
@@ -92,6 +86,7 @@ import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
+import { TabStrip } from "./TabStrip";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { observeResize } from "../lib/observeResize";
@@ -110,6 +105,7 @@ import {
 
 const MIN_DRAWER_HEIGHT = 180;
 const MAX_DRAWER_HEIGHT_RATIO = 0.75;
+const KEYBOARD_RESIZE_STEP = 16;
 
 interface DrawerLayout {
   viewportHeight: number;
@@ -222,7 +218,7 @@ export function synchronizeTerminalSession(
       nextCursor.generation !== cursor.generation ||
       nextCursor.resetVersion !== cursor.resetVersion)
   ) {
-    writeSystemMessage(terminal, session.error);
+    writeSystemMessage(terminal, serverFailureText(session.error, m));
   }
   return nextCursor;
 }
@@ -254,43 +250,13 @@ function hexToGhosttyColor(hex: string): GhosttyColor {
   return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
 }
 
-const TERMINAL_PALETTES = {
-  light: [
-    "#000000",
-    "#cd3131",
-    "#107c10",
-    "#949800",
-    "#0451a5",
-    "#bc05bc",
-    "#0598bc",
-    "#555555",
-    "#666666",
-    "#cd3131",
-    "#14ce14",
-    "#b5ba00",
-    "#0451a5",
-    "#bc05bc",
-    "#0598bc",
-    "#a5a5a5",
-  ].map(hexToGhosttyColor),
-  dark: [
-    "#000000",
-    "#cd3131",
-    "#0dbc79",
-    "#e5e510",
-    "#2472c8",
-    "#bc3fbc",
-    "#11a8cd",
-    "#e5e5e5",
-    "#666666",
-    "#f14c4c",
-    "#23d18b",
-    "#f5f543",
-    "#3b8eea",
-    "#d670d6",
-    "#29b8db",
-    "#e5e5e5",
-  ].map(hexToGhosttyColor),
+const LIGHT_FALLBACK = {
+  background: hexToGhosttyColor("#ffffff"),
+  foreground: hexToGhosttyColor("#17181a"),
+};
+const DARK_FALLBACK = {
+  background: hexToGhosttyColor("#111214"),
+  foreground: hexToGhosttyColor("#ecedee"),
 };
 
 // Read visibility when WASM finishes loading, not when setup starts.
@@ -315,89 +281,29 @@ function runtimeEnvSignature(runtimeEnv: Record<string, string> | undefined): st
   );
 }
 
-function normalizeComputedColor(value: string | null | undefined, fallback: string): string {
-  const normalizedValue = value?.trim().toLowerCase();
-  if (
-    !normalizedValue ||
-    normalizedValue === "transparent" ||
-    normalizedValue === "rgba(0, 0, 0, 0)" ||
-    normalizedValue === "rgba(0 0 0 / 0)"
-  ) {
-    return fallback;
-  }
-  return value ?? fallback;
-}
-
-function readThemeColor(styles: CSSStyleDeclaration, variable: string, fallback: string): string {
-  return normalizeComputedColor(styles.getPropertyValue(variable), fallback);
-}
-
 function terminalFontOptions(family: string, size: number): { family?: string; size: number } {
   const trimmed = family.trim();
   return trimmed.length > 0 ? { family: trimmed, size } : { size };
 }
 
 export function terminalThemeFromApp(mountElement?: HTMLElement | null): GhosttyTheme {
-  const drawerSurface =
-    mountElement?.closest("[data-thread-terminal-drawer]") ??
-    document.querySelector("[data-thread-terminal-drawer]") ??
-    document.body;
-  const drawerStyles = getComputedStyle(drawerSurface);
-  const themeStyles = mountElement ? getComputedStyle(mountElement) : drawerStyles;
-  const colorScheme = themeStyles.colorScheme;
+  const styles = getComputedStyle(mountElement ?? document.documentElement);
   const isDark =
-    colorScheme === "dark"
-      ? true
-      : colorScheme === "light"
-        ? false
-        : document.documentElement.classList.contains("dark");
-  const fallbackBackground = isDark ? "rgb(14, 18, 24)" : "rgb(255, 255, 255)";
-  const fallbackForeground = isDark ? "rgb(237, 241, 247)" : "rgb(28, 33, 41)";
-  const bodyStyles = getComputedStyle(document.body);
-  const rootThemeStyles = getComputedStyle(document.documentElement);
-  const background = normalizeComputedColor(
-    drawerStyles.backgroundColor,
-    normalizeComputedColor(bodyStyles.backgroundColor, fallbackBackground),
-  );
-  const foreground = normalizeComputedColor(
-    drawerStyles.color,
-    normalizeComputedColor(bodyStyles.color, fallbackForeground),
-  );
-  const terminalBackground = readThemeColor(
-    themeStyles,
-    "--terminal-background",
-    readThemeColor(rootThemeStyles, "--terminal-background", background),
-  );
-  const terminalForeground = readThemeColor(
-    themeStyles,
-    "--terminal-foreground",
-    readThemeColor(rootThemeStyles, "--terminal-foreground", foreground),
-  );
-  const terminalCursor = readThemeColor(
-    themeStyles,
-    "--terminal-cursor",
-    isDark ? "rgb(180, 203, 255)" : "rgb(38, 56, 78)",
-  );
-  const terminalSelection = readThemeColor(
-    themeStyles,
-    "--terminal-selection-background",
-    isDark ? "rgba(180, 203, 255, 0.25)" : "rgba(37, 63, 99, 0.2)",
-  );
+    styles.colorScheme === "dark" ||
+    (styles.colorScheme !== "light" && document.documentElement.classList.contains("dark"));
+  const fallback = isDark ? DARK_FALLBACK : LIGHT_FALLBACK;
   return {
     background: parseTerminalColor(
-      terminalBackground,
-      isDark ? { r: 14, g: 18, b: 24 } : { r: 255, g: 255, b: 255 },
+      styles.getPropertyValue("--terminal-background"),
+      fallback.background,
     ),
     foreground: parseTerminalColor(
-      terminalForeground,
-      isDark ? { r: 237, g: 241, b: 247 } : { r: 28, g: 33, b: 41 },
+      styles.getPropertyValue("--terminal-foreground"),
+      fallback.foreground,
     ),
-    cursor: parseTerminalColor(
-      terminalCursor,
-      isDark ? { r: 180, g: 203, b: 255 } : { r: 38, g: 56, b: 78 },
-    ),
-    palette: TERMINAL_PALETTES[isDark ? "dark" : "light"],
-    selectionBackground: terminalSelection,
+    cursor: parseTerminalColor(styles.getPropertyValue("--terminal-cursor"), fallback.foreground),
+    palette: TERMINAL_PALETTES[isDark ? "dark" : "light"].map(hexToGhosttyColor),
+    selectionBackground: styles.getPropertyValue("--terminal-selection-background").trim(),
   };
 }
 
@@ -801,7 +707,9 @@ function TerminalSessionViewport({
         writeTerminalOutputUpdate(terminal, initialOutput);
       }
       outputCursorRef.current = initialOutput.cursor;
-      if (latestSession.error !== null) writeSystemMessage(terminal, latestSession.error);
+      if (latestSession.error !== null) {
+        writeSystemMessage(terminal, serverFailureText(latestSession.error, m));
+      }
       synchronizedStatusRef.current = null;
       synchronizeTerminalStatus(terminal, latestSession.status, latestSession.version);
       // Read and subscribe in one synchronous step so no output lands between them.
@@ -907,13 +815,10 @@ function TerminalSessionViewport({
         try {
           await writeTextToClipboard(text, {
             target: "terminal selection",
-            unavailableMessage: msg(
-              "Clipboard API is unavailable while copying terminal selection.",
-            ),
-            failureMessage: msg("Failed to copy terminal selection to the clipboard."),
+            failureMessage: msg("Couldn't copy the selected terminal text."),
           });
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to copy terminal selection")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't copy terminal selection")));
         }
         focusIfCurrent(requestId);
       };
@@ -928,15 +833,12 @@ function TerminalSessionViewport({
             () =>
               readTextFromClipboard({
                 target: "terminal input",
-                unavailableMessage: msg(
-                  "Clipboard API is unavailable while reading terminal input.",
-                ),
-                failureMessage: msg("Failed to read terminal input from the clipboard."),
+                failureMessage: msg("Couldn't read the clipboard."),
               }),
             () => requestId === selectionActionRequestIdRef.current,
           );
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to read the clipboard")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't read the clipboard.")));
           return;
         }
         focusIfCurrent(requestId);
@@ -961,7 +863,7 @@ function TerminalSessionViewport({
             contextMenuSourceOf(event),
           );
         } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to open the terminal context menu")));
+          reportIfCurrent(requestId, error, m(msg("Couldn't open the terminal context menu")));
           focusIfCurrent(requestId);
           return;
         }
@@ -1114,7 +1016,7 @@ function TerminalSessionViewport({
             const error = squashAtomCommandFailure(result);
             if (isTerminalProcessChanged(error)) return true;
             if (!isAtomCommandInterrupted(result)) {
-              report(thrownErrorMessage(error, m) ?? m(msg("Failed to close interrupted paste")));
+              report(thrownErrorMessage(error, m) ?? m(msg("Couldn't close interrupted paste")));
             }
             return false;
           },
@@ -1148,7 +1050,7 @@ function TerminalSessionViewport({
         if (navigationData !== null) {
           event.preventDefault();
           event.stopPropagation();
-          void sendTerminalInput(navigationData, m(msg("Failed to move cursor")));
+          void sendTerminalInput(navigationData, m(msg("Couldn't move cursor")));
           return false;
         }
 
@@ -1156,14 +1058,14 @@ function TerminalSessionViewport({
         if (deleteData !== null) {
           event.preventDefault();
           event.stopPropagation();
-          void sendTerminalInput(deleteData, m(msg("Failed to delete terminal input")));
+          void sendTerminalInput(deleteData, m(msg("Couldn't delete terminal input")));
           return false;
         }
 
         if (!isTerminalClearShortcut(event)) return true;
         event.preventDefault();
         event.stopPropagation();
-        void sendTerminalInput("\u000c", m(msg("Failed to clear terminal")));
+        void sendTerminalInput("\u000c", m(msg("Couldn't clear terminal")));
         return false;
       }
 
@@ -1186,7 +1088,7 @@ function TerminalSessionViewport({
           void openLinkInSystemBrowser(text).catch((error: unknown) => {
             writeSystemMessage(
               latestTerminal,
-              thrownErrorMessage(error, m) ?? m(msg("Unable to open link")),
+              thrownErrorMessage(error, m) ?? m(msg("Couldn't open link")),
             );
           });
           return;
@@ -1200,7 +1102,7 @@ function TerminalSessionViewport({
           const error = squashAtomCommandFailure(result);
           writeSystemMessage(
             latestTerminal,
-            thrownErrorMessage(error, m) ?? m(msg("Unable to open path")),
+            thrownErrorMessage(error, m) ?? m(msg("Couldn't open path")),
           );
         })();
       }
@@ -1256,8 +1158,7 @@ function TerminalSessionViewport({
         setupTerminal?.dispose();
         setupTerminal = null;
         if (cancelled) return;
-        const message =
-          thrownErrorMessage(error, m) ?? m(msg("Unable to initialize libghostty-vt"));
+        const message = thrownErrorMessage(error, m) ?? m(msg("Couldn't start the terminal"));
         mount.textContent = m(msg`${{ message }}. Close and reopen the terminal to retry.`);
       });
 
@@ -1338,47 +1239,28 @@ interface ThreadTerminalDrawerProps {
   terminalLaunchLocationsById?: ReadonlyMap<string, TerminalLaunchLocation>;
 }
 
-interface TerminalActionButtonProps {
+function TerminalActionButton(props: {
   label: string;
-  className: string;
   onClick: () => void;
   children: ReactNode;
-  disabled?: boolean;
-}
-
-function TerminalActionButton({
-  label,
-  className,
-  onClick,
-  children,
-  disabled,
-}: TerminalActionButtonProps) {
+  disabled: boolean;
+}) {
   return (
-    <Popover>
-      <PopoverTrigger
-        openOnHover
-        render={
-          <button
-            type="button"
-            className={cn(className, disabled && "opacity-64 cursor-not-allowed")}
-            onClick={disabled ? undefined : onClick}
-            aria-label={label}
-            aria-disabled={disabled}
-          />
-        }
-      >
-        {children}
-      </PopoverTrigger>
-      <PopoverPopup
-        tooltipStyle
-        side="bottom"
-        sideOffset={6}
-        align="center"
-        className="pointer-events-none select-none"
-      >
-        {label}
-      </PopoverPopup>
-    </Popover>
+    <SharedTooltipTrigger
+      label={props.label}
+      side="top"
+      render={
+        <Button
+          aria-label={props.label}
+          aria-disabled={props.disabled}
+          onClick={props.disabled ? undefined : props.onClick}
+          size="icon-sm"
+          variant="ghost-muted"
+        >
+          {props.children}
+        </Button>
+      }
+    />
   );
 }
 
@@ -1430,11 +1312,12 @@ function TerminalSplitPanes({
         return (
           <div
             key={terminalId}
-            className={`min-h-0 min-w-0 ${
+            className={cn(
+              "min-h-0 min-w-0 border-border",
               splitDirection === "vertical"
                 ? "border-t first:border-t-0"
-                : "border-l first:border-l-0"
-            } ${terminalId === activeTerminalId ? "border-border" : "border-border/70"}`}
+                : "border-l first:border-l-0",
+            )}
             onPointerDownCapture={() => {
               if (terminalId !== activeTerminalId) {
                 onActiveTerminalChange(terminalId);
@@ -1468,104 +1351,44 @@ function TerminalSplitPanes({
   );
 }
 
-function TerminalSidebarGroup({
-  terminalGroup,
-  activeTerminalId,
-  showHeader,
-  terminalLabelById,
-  closeShortcutLabel,
-  canOperateTerminal,
-  onActiveTerminalChange,
-  onCloseTerminal,
-}: {
-  terminalGroup: ThreadTerminalGroup;
-  activeTerminalId: string;
-  showHeader: boolean;
-  terminalLabelById: ReadonlyMap<string, string>;
+function TerminalTab(props: {
+  label: string;
+  active: boolean;
   closeShortcutLabel: string | undefined;
-  canOperateTerminal: boolean;
-  onActiveTerminalChange: (terminalId: string) => void;
-  onCloseTerminal: (terminalId: string) => void;
+  canClose: boolean;
+  onActivate: () => void;
+  onClose: () => void;
 }) {
   const gt = useGT();
-  const isGroupActive = terminalGroup.terminalIds.includes(activeTerminalId);
-  const groupActiveTerminalId = isGroupActive
-    ? activeTerminalId
-    : (terminalGroup.terminalIds[0] ?? activeTerminalId);
-  const terminalCount = terminalGroup.terminalIds.length;
-  const isSplitGroup = terminalCount > 1;
-  const groupLabel = !isSplitGroup
-    ? gt({ context: "terminal group with one terminal" })`Single`
-    : terminalGroup.splitDirection === "vertical"
-      ? gt({ context: "terminals split vertically" })`Stacked`
-      : gt({ context: "terminals split horizontally" })`Side by side`;
-  const GroupIcon = !isSplitGroup
-    ? Square
-    : terminalGroup.splitDirection === "vertical"
-      ? SquareSplitVertical
-      : SquareSplitHorizontal;
-
+  const { label, active, closeShortcutLabel } = props;
+  const closeLabel =
+    active && closeShortcutLabel
+      ? gt`Close ${{ terminal: label }} (${{ shortcut: closeShortcutLabel }})`
+      : gt`Close ${{ terminal: label }}`;
+  const icon = <TerminalSquare className="size-3 shrink-0" />;
   return (
-    <div className="pb-0.5">
-      {showHeader && (
-        <button
-          type="button"
-          className={`flex h-[22px] w-full cursor-pointer items-center gap-1 rounded px-1.5 text-2xs ${
-            isGroupActive
-              ? "bg-accent/50 text-foreground"
-              : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"
-          }`}
-          onClick={() => onActiveTerminalChange(groupActiveTerminalId)}
-        >
-          <GroupIcon className="size-3 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-left">{groupLabel}</span>
-          <span className="text-muted-foreground/70 text-3xs tabular-nums">{terminalCount}</span>
-        </button>
+    <div
+      data-active-tab={active}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) props.onActivate();
+      }}
+      className={panelTabClassName(active)}
+    >
+      {props.canClose ? (
+        <PanelTabCloseButton label={closeLabel} onClick={props.onClose} tooltip={closeLabel}>
+          {icon}
+        </PanelTabCloseButton>
+      ) : (
+        icon
       )}
-
-      <div className="flex flex-col gap-0.5">
-        {terminalGroup.terminalIds.map((terminalId) => {
-          const isActive = terminalId === activeTerminalId;
-          const terminalLabel = terminalLabelById.get(terminalId) ?? gt`Terminal`;
-          const closeTerminalLabel =
-            isActive && closeShortcutLabel
-              ? gt`Close ${{ terminal: terminalLabel }} (${{ shortcut: closeShortcutLabel }})`
-              : gt`Close ${{ terminal: terminalLabel }}`;
-          return (
-            <div
-              key={terminalId}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) onActiveTerminalChange(terminalId);
-              }}
-              className={cn(
-                "group/tab flex h-6 w-full cursor-pointer items-center gap-0.5 rounded-md pl-1.5 text-xs",
-                isActive
-                  ? "bg-accent text-foreground"
-                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-              )}
-            >
-              {canOperateTerminal ? (
-                <PanelTabCloseButton
-                  label={closeTerminalLabel}
-                  onClick={() => onCloseTerminal(terminalId)}
-                  tooltip={closeTerminalLabel}
-                >
-                  <TerminalSquare className="size-3 shrink-0" />
-                </PanelTabCloseButton>
-              ) : (
-                <TerminalSquare className="size-3 shrink-0" />
-              )}
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 self-stretch pr-2 text-left"
-                onClick={() => onActiveTerminalChange(terminalId)}
-              >
-                <span className="truncate">{terminalLabel}</span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      <button
+        type="button"
+        aria-pressed={active}
+        className="flex min-w-0 flex-1 cursor-pointer items-center self-stretch rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        onClick={props.onActivate}
+      >
+        <span className="truncate">{label}</span>
+      </button>
     </div>
   );
 }
@@ -1745,10 +1568,8 @@ export default function ThreadTerminalDrawer({
     (normalizedTerminalIds.length > 0 ? [resolvedActiveTerminalId] : []);
   const splitDirection =
     resolvedTerminalGroups[resolvedActiveGroupIndex]?.splitDirection ?? "horizontal";
-  const hasTerminalSidebar = normalizedTerminalIds.length > 1;
-  const showGroupHeaders =
-    resolvedTerminalGroups.length > 1 ||
-    resolvedTerminalGroups.some((terminalGroup) => terminalGroup.terminalIds.length > 1);
+  // The right panel's own tab already names and closes a lone terminal.
+  const showTabs = !isPanel || normalizedTerminalIds.length > 1;
   const hasReachedSplitLimit = visibleTerminalIds.length >= MAX_TERMINALS_PER_GROUP;
   const resolveTerminalLaunchLocation = (terminalId: string): TerminalLaunchLocation =>
     terminalLaunchLocationsById?.get(terminalId) ?? {
@@ -1757,21 +1578,18 @@ export default function ThreadTerminalDrawer({
       ...(runtimeEnv ? { runtimeEnv } : {}),
     };
   const splitTerminalActionLabel = hasReachedSplitLimit
-    ? gt`Split Terminal Horizontally (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
+    ? gt`Split terminal horizontally (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
     : splitShortcutLabel
-      ? gt`Split Terminal Horizontally (${{ shortcut: splitShortcutLabel }})`
-      : gt`Split Terminal Horizontally`;
+      ? gt`Split terminal horizontally (${{ shortcut: splitShortcutLabel }})`
+      : gt`Split terminal horizontally`;
   const splitTerminalVerticalActionLabel = hasReachedSplitLimit
-    ? gt`Split Terminal Vertically (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
+    ? gt`Split terminal vertically (max ${{ max: MAX_TERMINALS_PER_GROUP }} per group)`
     : splitVerticalShortcutLabel
-      ? gt`Split Terminal Vertically (${{ shortcut: splitVerticalShortcutLabel }})`
-      : gt`Split Terminal Vertically`;
+      ? gt`Split terminal vertically (${{ shortcut: splitVerticalShortcutLabel }})`
+      : gt`Split terminal vertically`;
   const newTerminalActionLabel = newShortcutLabel
-    ? gt`New Terminal (${{ shortcut: newShortcutLabel }})`
-    : gt`New Terminal`;
-  const closeTerminalActionLabel = closeShortcutLabel
-    ? gt`Close Terminal (${{ shortcut: closeShortcutLabel }})`
-    : gt`Close Terminal`;
+    ? gt`New terminal (${{ shortcut: newShortcutLabel }})`
+    : gt`New terminal`;
   const onSplitTerminalAction = () => {
     if (!canOperateTerminal || hasReachedSplitLimit) return;
     onSplitTerminal();
@@ -1888,13 +1706,36 @@ export default function ThreadTerminalDrawer({
 
   const resizeHandle = isPanel ? null : (
     <div
-      className="absolute inset-x-0 top-0 z-20 h-1.5 cursor-row-resize touch-none any-pointer-coarse:h-4"
+      role="separator"
+      aria-label={gt`Terminal height`}
+      aria-orientation="horizontal"
+      aria-valuenow={drawerHeight}
+      aria-valuemin={Math.min(MIN_DRAWER_HEIGHT, maxDrawerHeight)}
+      aria-valuemax={maxDrawerHeight}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        const next = {
+          ArrowUp: drawerHeight + KEYBOARD_RESIZE_STEP,
+          ArrowDown: drawerHeight - KEYBOARD_RESIZE_STEP,
+          Home: MIN_DRAWER_HEIGHT,
+          End: maxDrawerHeight,
+        }[event.key];
+        if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        onHeightChange(clampDrawerHeight(next, maxDrawerHeight));
+      }}
+      className="group/resize absolute inset-x-0 top-0 z-20 h-1.5 cursor-row-resize touch-none outline-none any-pointer-coarse:h-3"
       onPointerDown={handleResizePointerDown}
       onPointerMove={handleResizePointerMove}
       onPointerUp={handleResizePointerEnd}
       onPointerCancel={handleResizePointerEnd}
       onLostPointerCapture={handleResizePointerEnd}
-    />
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-transparent transition-colors duration-120 group-hover/resize:bg-input group-focus-visible/resize:bg-ring group-active/resize:bg-ring"
+      />
+    </div>
   );
 
   if (normalizedTerminalIds.length === 0) {
@@ -1906,7 +1747,7 @@ export default function ThreadTerminalDrawer({
         data-terminal-owner={isPanel ? "right-panel" : "drawer"}
         className={cn(
           "relative flex min-w-0 flex-col overflow-hidden bg-background",
-          isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
+          isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border",
         )}
         style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
       >
@@ -1936,153 +1777,86 @@ export default function ThreadTerminalDrawer({
       data-terminal-owner={isPanel ? "right-panel" : "drawer"}
       className={cn(
         "relative flex min-w-0 flex-col overflow-hidden bg-background",
-        isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
+        isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border",
       )}
       style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
     >
       {resizeHandle}
 
-      {!hasTerminalSidebar && (
-        <div className="pointer-events-none absolute right-2 top-2 z-20">
-          <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className={`p-1 text-foreground/90 transition-colors ${
-                hasReachedSplitLimit
-                  ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                  : "hover:bg-accent"
-              }`}
-              onClick={onSplitTerminalAction}
-              label={splitTerminalActionLabel}
-            >
-              <SquareSplitHorizontal className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className={`p-1 text-foreground/90 transition-colors ${
-                hasReachedSplitLimit
-                  ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                  : "hover:bg-accent"
-              }`}
-              onClick={onSplitTerminalVerticalAction}
-              label={splitTerminalVerticalActionLabel}
-            >
-              <SquareSplitVertical className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className="p-1 text-foreground/90 transition-colors hover:bg-accent"
-              onClick={onNewTerminalAction}
-              label={newTerminalActionLabel}
-            >
-              <Plus className="size-3.25" />
-            </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
-            <TerminalActionButton
-              disabled={!canOperateTerminal}
-              className="p-1 text-foreground/90 transition-colors hover:bg-accent"
-              onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-              label={closeTerminalActionLabel}
-            >
-              <Trash2 className="size-3.25" />
-            </TerminalActionButton>
-          </div>
-        </div>
-      )}
+      <div className="flex h-9 shrink-0 items-center bg-(--terminal-background) pr-1.5 pl-2 pointer-coarse:h-12">
+        <TabStrip
+          activeTabId={resolvedActiveTerminalId}
+          scrollLabel={gt`Scroll terminal tabs`}
+          actions={
+            // Sits above the taller touch resize handle so its buttons keep their taps.
+            <div className="relative z-30 ms-auto flex shrink-0 items-center gap-0.5 ps-1 pointer-coarse:gap-3">
+              <TerminalActionButton
+                disabled={!canOperateTerminal || hasReachedSplitLimit}
+                onClick={onSplitTerminalAction}
+                label={splitTerminalActionLabel}
+              >
+                <SquareSplitHorizontal />
+              </TerminalActionButton>
+              <TerminalActionButton
+                disabled={!canOperateTerminal || hasReachedSplitLimit}
+                onClick={onSplitTerminalVerticalAction}
+                label={splitTerminalVerticalActionLabel}
+              >
+                <SquareSplitVertical />
+              </TerminalActionButton>
+              <TerminalActionButton
+                disabled={!canOperateTerminal}
+                onClick={onNewTerminalAction}
+                label={newTerminalActionLabel}
+              >
+                <Plus />
+              </TerminalActionButton>
+            </div>
+          }
+        >
+          {showTabs &&
+            resolvedTerminalGroups.map((terminalGroup) => {
+              const isSplit = terminalGroup.terminalIds.length > 1;
+              return (
+                <div
+                  key={terminalGroup.id}
+                  role={isSplit ? "group" : undefined}
+                  aria-label={isSplit ? gt`Split terminals` : undefined}
+                  className={cn("flex shrink-0 items-center", isSplit && "rounded-md bg-muted")}
+                >
+                  {terminalGroup.terminalIds.map((terminalId) => (
+                    <TerminalTab
+                      key={terminalId}
+                      label={terminalLabelById.get(terminalId) ?? gt`Terminal`}
+                      active={terminalId === resolvedActiveTerminalId}
+                      closeShortcutLabel={closeShortcutLabel}
+                      canClose={canOperateTerminal}
+                      onActivate={() => onActiveTerminalChange(terminalId)}
+                      onClose={() => confirmCloseTerminal(terminalId)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+        </TabStrip>
+      </div>
 
       <div className="min-h-0 w-full flex-1">
-        <div
-          className={cn(
-            "flex h-full min-h-0 bg-(--terminal-background)",
-            hasTerminalSidebar && "gap-1.5",
-          )}
-        >
-          <div className="min-w-0 flex-1">
-            <TerminalSplitPanes
-              terminalIds={visibleTerminalIds}
-              splitDirection={splitDirection}
-              activeTerminalId={resolvedActiveTerminalId}
-              terminalLabelById={terminalLabelById}
-              resolveLaunchLocation={resolveTerminalLaunchLocation}
-              onActiveTerminalChange={onActiveTerminalChange}
-              onCloseTerminal={onCloseTerminal}
-              advancedTypography={advancedTypography}
-              threadRef={threadRef}
-              threadId={threadId}
-              onAddTerminalContext={onAddTerminalContext}
-              visible={visible}
-              keybindings={keybindings}
-            />
-          </div>
-
-          {hasTerminalSidebar && (
-            <aside className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10">
-              <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
-                {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
-                <div className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30">
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className={`inline-flex h-full items-center px-1 text-foreground/90 transition-colors ${
-                      hasReachedSplitLimit
-                        ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                        : "hover:bg-accent/70"
-                    }`}
-                    onClick={onSplitTerminalAction}
-                    label={splitTerminalActionLabel}
-                  >
-                    <SquareSplitHorizontal className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className={`inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors ${
-                      hasReachedSplitLimit
-                        ? "cursor-not-allowed opacity-64 hover:bg-transparent"
-                        : "hover:bg-accent/70"
-                    }`}
-                    onClick={onSplitTerminalVerticalAction}
-                    label={splitTerminalVerticalActionLabel}
-                  >
-                    <SquareSplitVertical className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
-                    onClick={onNewTerminalAction}
-                    label={newTerminalActionLabel}
-                  >
-                    <Plus className="size-3.25" />
-                  </TerminalActionButton>
-                  <TerminalActionButton
-                    disabled={!canOperateTerminal}
-                    className="inline-flex h-full items-center border-l border-border/70 px-1 text-foreground/90 transition-colors hover:bg-accent/70"
-                    onClick={() => confirmCloseTerminal(resolvedActiveTerminalId)}
-                    label={closeTerminalActionLabel}
-                  >
-                    <Trash2 className="size-3.25" />
-                  </TerminalActionButton>
-                </div>
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1">
-                {resolvedTerminalGroups.map((terminalGroup) => (
-                  <TerminalSidebarGroup
-                    key={terminalGroup.id}
-                    terminalGroup={terminalGroup}
-                    activeTerminalId={resolvedActiveTerminalId}
-                    showHeader={showGroupHeaders}
-                    terminalLabelById={terminalLabelById}
-                    closeShortcutLabel={closeShortcutLabel}
-                    canOperateTerminal={canOperateTerminal}
-                    onActiveTerminalChange={onActiveTerminalChange}
-                    onCloseTerminal={confirmCloseTerminal}
-                  />
-                ))}
-              </div>
-            </aside>
-          )}
-        </div>
+        <TerminalSplitPanes
+          terminalIds={visibleTerminalIds}
+          splitDirection={splitDirection}
+          activeTerminalId={resolvedActiveTerminalId}
+          terminalLabelById={terminalLabelById}
+          resolveLaunchLocation={resolveTerminalLaunchLocation}
+          onActiveTerminalChange={onActiveTerminalChange}
+          onCloseTerminal={onCloseTerminal}
+          advancedTypography={advancedTypography}
+          threadRef={threadRef}
+          threadId={threadId}
+          onAddTerminalContext={onAddTerminalContext}
+          visible={visible}
+          keybindings={keybindings}
+        />
       </div>
     </aside>
   );

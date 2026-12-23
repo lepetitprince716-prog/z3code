@@ -70,7 +70,7 @@ test(
       };
     });
     await t3.open(thread);
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const terminal = screen.getByLabel("Terminal input");
     await terminal.focus();
     await expect.poll(() => read("prompt")).toBe("Continue startup?");

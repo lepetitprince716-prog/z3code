@@ -1,6 +1,6 @@
 # Subagents and delegation
 
-z3code supports running parallel agents, either spawned natively by a provider or delegated through z3code's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
+z3code supports running parallel agents, either spawned natively by a provider or delegated through z3code's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or workstations.
 
 ## Two kinds of subagents
 
@@ -13,8 +13,8 @@ z3code supports running parallel agents, either spawned natively by a provider o
 
 ## Follow and manage subagents
 
-- **Inspect**: Click a subagent card in the conversation or open **Agents** in the thread to view its timeline.
-- **Side panel vs. main view**: Subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
+- **Inspect**: Click a subagent card in the conversation or open **Subagents** in the thread to view its timeline.
+- **Right panel or main view**: Subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **Workstations**: A [dispatch](./remote-access.md#send-work) starts a thread on the other workstation. The result wakes the parent. Pair your browser with that workstation if you also want to open its threads.

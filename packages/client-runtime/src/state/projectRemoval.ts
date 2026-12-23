@@ -63,7 +63,7 @@ export function planProjectRemoval<
       ? [
           resolve(msg`Path: ${{ path: singleMember.workspaceRoot }}`),
           ...(singleMember.environmentLabel
-            ? [resolve(msg`Environment: ${{ environment: singleMember.environmentLabel }}`)]
+            ? [resolve(msg`Workstation: ${{ environment: singleMember.environmentLabel }}`)]
             : []),
         ]
       : [resolve(msg`This removes ${{ count: members.length }} grouped project entries.`)]),

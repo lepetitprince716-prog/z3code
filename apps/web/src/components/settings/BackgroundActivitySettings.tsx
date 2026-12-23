@@ -1,5 +1,4 @@
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
-import { SettingsIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useRef, useState } from "react";
 import { type BackgroundActivityProfile } from "@t3tools/contracts";
@@ -15,23 +14,21 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { Button } from "../ui/button";
 import {
   Dialog,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
   resolveBackgroundActivityProfileOption,
 } from "./SettingsPanels.logic";
-import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SettingsSelect } from "./SettingsSelect";
 
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, string> = {
   balanced: msg("Balanced"),
@@ -46,15 +43,17 @@ const BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS: Record<
   string | Msg
 > = {
   ...BACKGROUND_ACTIVITY_PROFILE_LABELS,
-  advanced: msg({ context: "background activity power profile" })`Advanced`,
+  advanced: msg({ context: "background activity profile" })`Custom`,
 };
 
+const BACKGROUND_ACTIVITY_PROFILES = ["balanced", "performance", "battery-saver"] as const;
+
 const BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS: Record<BackgroundActivityProfile, string> = {
-  balanced: msg("Pauses probes for idle clients, locked hosts, or low power mode."),
-  performance: msg(
-    "Allows scoped background probes while any subscribed client remains connected.",
+  balanced: msg(
+    "Pauses when nobody is using z3code, the workstation is locked or a device is low on power.",
   ),
-  "battery-saver": msg("Pauses background probes when a client reports low power mode."),
+  performance: msg("Runs while any client that needs the result is connected."),
+  "battery-saver": msg("Pauses when a device is low on power."),
 };
 
 function resetBackgroundActivitySettings() {
@@ -94,75 +93,44 @@ function BackgroundActivityAdvancedDialog({
       <DialogPopup className="max-w-xl" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>
-            <T>Background Activity</T>
+            <T>Background activity</T>
           </DialogTitle>
-          <DialogDescription>
-            <T>Choose how power saving affects background activity.</T>
-          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <fieldset
-            disabled={!canWriteSettings}
-            className="min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground"
-          >
-            <div className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <div className="text-sm font-medium">
-                  <T>Shared policy</T>
-                </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  <T>Controls whether background work may run after a subscribed interval fires.</T>
-                </p>
-              </div>
-              <Select
-                value={activeProfile}
-                onValueChange={(value) => {
-                  if (
-                    value === "balanced" ||
-                    value === "performance" ||
-                    value === "battery-saver"
-                  ) {
+          <fieldset disabled={!canWriteSettings} className="min-w-0">
+            <SettingsRow
+              title={gt`Policy`}
+              description={m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[activeProfile])}
+              control={
+                <SettingsSelect
+                  label={gt`Shared background policy`}
+                  value={activeProfile}
+                  options={BACKGROUND_ACTIVITY_PROFILES.map((value) => ({
+                    value,
+                    label: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[value]),
+                  }))}
+                  onChange={(value) =>
                     updateSettings({
                       backgroundActivity: backgroundActivitySharedPolicySettings(settings, value),
-                    });
+                    })
                   }
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-40"
-                  aria-label={gt`Shared background policy`}
-                >
-                  <SelectValue>{m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeProfile])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem hideIndicator value="balanced">
-                    {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.balanced)}
-                  </SelectItem>
-                  <SelectItem hideIndicator value="performance">
-                    {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.performance)}
-                  </SelectItem>
-                  <SelectItem hideIndicator value="battery-saver">
-                    {m(BACKGROUND_ACTIVITY_PROFILE_LABELS["battery-saver"])}
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-
-            <label className="flex items-center justify-between gap-3 border-t px-4 py-3">
-              <span className="text-sm font-medium">
-                <T>Pause on client low power</T>
-              </span>
-              <Switch
-                checked={resolvedBackgroundActivity.pauseWhenClientLowPower}
-                onCheckedChange={(checked) =>
-                  updateSettings(
-                    backgroundActivityOverrideSettings(settings.backgroundActivity, checked),
-                  )
-                }
-                aria-label={gt`Pause on client low power`}
-              />
-            </label>
+                />
+              }
+            />
+            <SettingsRow
+              title={gt`Pause when a device is low on power`}
+              control={
+                <Switch
+                  checked={resolvedBackgroundActivity.pauseWhenClientLowPower}
+                  onCheckedChange={(checked) =>
+                    updateSettings(
+                      backgroundActivityOverrideSettings(settings.backgroundActivity, checked),
+                    )
+                  }
+                  aria-label={gt`Pause when a device is low on power`}
+                />
+              }
+            />
           </fieldset>
         </DialogPanel>
         <DialogFooter>
@@ -200,7 +168,7 @@ export function BackgroundActivitySettingsRow() {
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
   const backgroundActivityDescription =
     backgroundActivityProfileOption === "advanced"
-      ? gt`Custom power policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
+      ? gt`Based on ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
       : m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile]);
   const canResetBackgroundActivity = !Equal.equals(
     settings.backgroundActivity,
@@ -211,15 +179,8 @@ export function BackgroundActivitySettingsRow() {
     <SettingsRow
       serverScoped
       settingKeys={["backgroundActivity"]}
-      id={searchableSetting("background-activity").id}
-      title={
-        <span className="inline-flex items-center gap-1.5">
-          {searchableSetting("background-activity").title}
-          <PolicyTooltip>
-            {gt`Choose when to pause background activity across connected devices.`}
-          </PolicyTooltip>
-        </span>
-      }
+      {...searchableSetting("background-activity")}
+      title={gt`Policy`}
       description={backgroundActivityDescription}
       resetAction={
         canResetBackgroundActivity ? (
@@ -231,69 +192,39 @@ export function BackgroundActivitySettingsRow() {
       }
       control={
         <>
-          <Select
-            value={mixedBackgroundActivity ? null : backgroundActivityProfileOption}
-            onValueChange={(value) => {
-              if (value === "advanced") {
-                if (isEnvironmentScope) setBackgroundActivityDialogOpen(true);
-                return;
-              }
-              if (value === "balanced" || value === "performance" || value === "battery-saver") {
-                updateSettings(backgroundActivityProfileSettings(value));
-              }
-            }}
-          >
-            <SelectTrigger
-              ref={profileTriggerRef}
-              size="sm"
-              className="w-full sm:w-40"
-              aria-label={gt`Background activity profile`}
-            >
-              <SelectValue>
-                {(value: BackgroundActivityProfileOption | null) =>
-                  value === null
-                    ? gt({ context: "values differ across targets" })`Mixed`
-                    : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[value])
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              <SelectItem hideIndicator value="balanced">
-                {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.balanced)}
-              </SelectItem>
-              <SelectItem hideIndicator value="performance">
-                {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.performance)}
-              </SelectItem>
-              <SelectItem hideIndicator value="battery-saver">
-                {m(BACKGROUND_ACTIVITY_PROFILE_LABELS["battery-saver"])}
-              </SelectItem>
-              <SelectItem hideIndicator value="advanced" disabled={!isEnvironmentScope}>
-                {isEnvironmentScope
-                  ? m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS.advanced)
-                  : gt`Advanced (one environment)`}
-              </SelectItem>
-            </SelectPopup>
-          </Select>
           {backgroundActivityProfileOption === "advanced" && isEnvironmentScope ? (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  ref={configureButtonRef}
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label={gt`Configure advanced background activity`}
-                  onClick={() => setBackgroundActivityDialogOpen(true)}
-                >
-                  <SettingsIcon className="size-4" />
-                </Button>
-              }
-              label={
-                <>
-                  <T>Configure background activity</T>
-                </>
-              }
-            />
+            <Button
+              ref={configureButtonRef}
+              size="sm"
+              variant="ghost"
+              aria-label={gt`Customize background activity`}
+              onClick={() => setBackgroundActivityDialogOpen(true)}
+            >
+              <T>Edit</T>
+            </Button>
           ) : null}
+          <SettingsSelect<BackgroundActivityProfileOption>
+            label={gt`Background activity profile`}
+            triggerRef={profileTriggerRef}
+            value={mixedBackgroundActivity ? null : backgroundActivityProfileOption}
+            options={[
+              ...BACKGROUND_ACTIVITY_PROFILES.map((value) => ({
+                value,
+                label: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[value]),
+              })),
+              {
+                value: "advanced",
+                label: isEnvironmentScope
+                  ? m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS.advanced)
+                  : gt`Custom (one workstation)`,
+                disabled: !isEnvironmentScope,
+              },
+            ]}
+            onChange={(value) => {
+              if (value === "advanced") setBackgroundActivityDialogOpen(true);
+              else updateSettings(backgroundActivityProfileSettings(value));
+            }}
+          />
           <BackgroundActivityAdvancedDialog
             open={backgroundActivityDialogOpen && isEnvironmentScope}
             onOpenChange={setBackgroundActivityDialogOpen}

@@ -17,7 +17,7 @@ describe("resolveUsageAccess", () => {
       ).toEqual({
         canReadDiagnostics: false,
         isPending: false,
-        error: "This environment is not connected.",
+        error: "This workstation is not connected.",
       });
     },
   );
@@ -54,7 +54,7 @@ describe("resolveUsageAccess", () => {
     expect(failed).toEqual({
       canReadDiagnostics: false,
       isPending: false,
-      error: "Could not check this connection's access to diagnostics and usage.",
+      error: "Couldn't check this connection's access to diagnostics and usage.",
     });
   });
 });

@@ -41,7 +41,10 @@ import {
   resolveSelectableModel,
   withLegacyUltracodeEffort,
 } from "@t3tools/shared/model";
-import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
+import {
+  runWasCutShort,
+  unsentManualContinuationSource,
+} from "@t3tools/shared/orchestrationV2ManualContinuation";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
@@ -55,7 +58,7 @@ import {
   type ThreadStructureRuntime,
   type ThreadStructureTurnItem,
 } from "./models.ts";
-import { commandDisplayText } from "../work-log/commandLabel.ts";
+import { commandDisplayText } from "@t3tools/shared/commandLabel";
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import { markedTextEnglish } from "../errors/translatable.ts";
@@ -434,8 +437,8 @@ const SUBAGENT_STATUS_LABELS: Record<OrchestrationV2ExecutionNode["status"], str
   completed: msg("Completed"),
   interrupted: msg("Interrupted"),
   failed: msg("Failed"),
-  cancelled: msg("Cancelled"),
-  rolled_back: msg("Cancelled"),
+  cancelled: msg("Canceled"),
+  rolled_back: msg("Canceled"),
 };
 
 export function formatProviderSubagentStatus(
@@ -472,9 +475,10 @@ export function deriveResumableRunId(
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
+  if (run === null) return null;
   const resumable =
-    run?.status === "interrupted" ||
-    (run?.status === "failed" &&
+    runWasCutShort(run) ||
+    (run.status === "failed" &&
       runtime?.lastErrorClass === "usage_limit" &&
       latestRootProviderFailure(run, projection.turnItems)?.class === "usage_limit");
   if (!resumable) return null;

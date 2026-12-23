@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { UsageSource } from "@t3tools/contracts";
 
-import { formatTokens, makeWindow, usageSourceMessages } from "./usageFormat.ts";
+import { formatHourShort, formatTokens, makeWindow, usageSourceMessages } from "./usageFormat.ts";
 
 function malformedSource(count: number, overrides: Partial<UsageSource> = {}): UsageSource {
   return {
@@ -53,6 +53,12 @@ describe("token formatting", () => {
 });
 
 describe("hourly usage formatting", () => {
+  it("names the hour of a 24-hour clock the way every language writes it", () => {
+    const hour = "2026-08-11T08:37:00.000Z";
+    expect(formatHourShort(hour, "UTC", false, "en")).toBe("08:00");
+    expect(formatHourShort(hour, "UTC", false, "zh")).toBe("08:00");
+  });
+
   it("builds an exact minute-aligned 24-hour request", () => {
     const window = makeWindow(1, new Date("2026-08-11T12:37:42.123Z"), "hour");
 

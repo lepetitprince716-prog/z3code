@@ -16,7 +16,7 @@ import {
 import { HighlightedTokens } from "./HighlightedTokens";
 
 export const SNAP_SHOT_ATTACHMENT_FRAME_CLASS =
-  "relative h-28 w-52 max-w-full overflow-hidden rounded-lg border border-border/80";
+  "relative h-28 w-52 max-w-full overflow-hidden rounded-lg border border-border";
 
 interface SnapShotAccessibilityDetails {
   content: string;
@@ -45,7 +45,7 @@ export function SnapShotAccessibilityData({
   return (
     <pre
       className={cn(
-        "overflow-auto whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        "overflow-auto whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         className,
       )}
       tabIndex={0}
@@ -115,7 +115,7 @@ export function SnapShotCopyButton({
         }
       >
         {copied ? (
-          <CheckIcon className="size-3 text-primary" aria-hidden="true" />
+          <CheckIcon className="size-3" aria-hidden="true" />
         ) : (
           <CopyIcon className="size-3" aria-hidden="true" />
         )}
@@ -158,7 +158,7 @@ export function SnapShotContentsButton({
                   className={className}
                   onClick={(event) => event.stopPropagation()}
                   size="icon-micro"
-                  variant="overlay"
+                  variant="ghost-muted"
                 />
               }
             />
@@ -183,17 +183,17 @@ export function SnapShotContentsButton({
           {accessibilityDetails ? (
             <SnapShotAccessibilityData
               details={accessibilityDetails}
-              className="max-h-64 rounded-md border border-border/70 bg-muted/45 p-2.5 text-2xs leading-4"
+              className="max-h-64 rounded-md bg-muted p-2.5 text-2xs leading-4"
             />
           ) : includesAccessibility ? (
-            <div className="rounded-md border border-border/70 bg-muted/45 p-2.5 text-muted-foreground text-xs leading-4">
+            <div className="rounded-md bg-muted p-2.5 text-muted-foreground text-xs">
               <T>
                 Structured accessibility elements were included, but they have no readable names or
                 values.
               </T>
             </div>
           ) : (
-            <div className="rounded-md border border-border/70 bg-muted/45 p-2.5 text-muted-foreground text-xs leading-4">
+            <div className="rounded-md bg-muted p-2.5 text-muted-foreground text-xs">
               <T>The app or capture backend did not provide verified accessibility data.</T>
             </div>
           )}
@@ -216,19 +216,19 @@ export function SnapShotAttachmentDetails({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-0 flex min-w-0 items-center gap-1.5 bg-linear-to-t from-black/85 via-black/55 to-transparent px-2.5 pb-2 pt-6",
+        "pointer-events-none absolute inset-x-0 bottom-0 flex min-w-0 items-center gap-2 border-t border-border bg-card px-2 py-1",
         className,
       )}
     >
       {source.appIconDataUrl ? (
         <img src={source.appIconDataUrl} alt="" className="size-7 shrink-0 rounded-md" />
       ) : (
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white/20 text-3xs font-medium text-white uppercase">
-          {source.appName.slice(0, 1)}
+        <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium text-muted-foreground">
+          {source.appName.slice(0, 1).toUpperCase()}
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5 text-2xs font-medium leading-3.5 text-white">
+        <div className="flex min-w-0 items-center gap-1.5 text-2xs font-medium">
           <span className="truncate">{source.appName}</span>
           <SnapShotContentsButton
             source={source}
@@ -236,7 +236,7 @@ export function SnapShotAttachmentDetails({
             onCopySnapshot={onCopySnapshot}
           />
         </div>
-        <div className="truncate text-3xs leading-3.5 text-white/70">
+        <div className="truncate text-2xs text-muted-foreground">
           {source.windowTitle || gt`Captured window`}
         </div>
       </div>

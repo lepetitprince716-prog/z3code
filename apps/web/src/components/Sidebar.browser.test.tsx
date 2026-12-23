@@ -6,7 +6,12 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { RegistryProvider } from "@effect/atom-react";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  type EnvironmentServerConfig,
+  type SupervisorConnectionState,
+} from "@t3tools/client-runtime/connection";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -25,16 +30,18 @@ import {
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
+import { resolveSidebarRowLayout, sidebarRowLineOf } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
 
+import { catalogState, LOCAL_ENVIRONMENT, shellState } from "../../test/fixtures/environmentShells";
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { environmentCatalog } from "../connection/catalog";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -49,6 +56,7 @@ import {
   useServerConfigs,
 } from "../state/entities";
 import { useEnvironmentIdentities } from "../state/environments";
+import { environmentShell } from "../state/shell";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -153,6 +161,65 @@ describe("sidebar header new thread", () => {
       expect(openCommandPalette).not.toHaveBeenCalled();
       expect(startThread).toHaveBeenCalledExactlyOnceWith(currentProjectRef);
     }
+  });
+});
+
+describe("empty sidebar", () => {
+  const REMOTE = EnvironmentId.make("remote");
+  it.each<{
+    name: string;
+    loaded: readonly EnvironmentId[];
+    remote?: SupervisorConnectionState["phase"];
+    empty: boolean;
+  }>([
+    { name: "projects are still loading", loaded: [], empty: false },
+    { name: "there is no project", loaded: [LOCAL_ENVIRONMENT], empty: true },
+    {
+      name: "another workstation is offline",
+      loaded: [LOCAL_ENVIRONMENT],
+      remote: "offline",
+      empty: true,
+    },
+    {
+      name: "another workstation is still connecting",
+      loaded: [LOCAL_ENVIRONMENT],
+      remote: "connecting",
+      empty: false,
+    },
+  ])("offers to add the first project when $name: $empty", async (scenario) => {
+    const { empty, loaded, remote } = scenario;
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const ids = remote ? [LOCAL_ENVIRONMENT, REMOTE] : [LOCAL_ENVIRONMENT];
+    await using screen = await render(
+      <RegistryProvider
+        initialValues={[
+          [environmentCatalog.catalogAtom, AsyncResult.success(catalogState(ids))],
+          ...ids.flatMap((id) => [
+            [
+              environmentCatalog.stateAtom(id),
+              AsyncResult.success({
+                ...AVAILABLE_CONNECTION_STATE,
+                desired: true,
+                phase: id === REMOTE && remote ? remote : "connecting",
+              }),
+            ] as const,
+            [
+              environmentShell.stateValueAtom(id),
+              shellState(loaded.includes(id) ? "live" : "empty"),
+            ] as const,
+          ]),
+        ]}
+      >
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </RegistryProvider>,
+    );
+    await expect.element(screen.getByRole("button", { name: "New thread" })).toBeVisible();
+    expect(screen.container.textContent.includes("No projects yet")).toBe(empty);
+    expect(screen.getByRole("button", { name: "Add project" }).query() !== null).toBe(empty);
   });
 });
 
@@ -306,7 +373,7 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -459,6 +526,58 @@ describe("sidebar thread click", () => {
   });
 });
 
+/** Two threads in one project, neither of them settled, with the first one open. */
+async function renderTwoThreads() {
+  const activeProject = project("active");
+  const threads = [threadShell(activeProject.id, 0), threadShell(activeProject.id, 1)] as const;
+  const routeThreadRef = scopeThreadRef(activeProject.environmentId, threads[0].id);
+  vi.mocked(useProjects).mockReturnValue([activeProject]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: scopeProjectRef(activeProject.environmentId, activeProject.id),
+    defaultProjectFallbackReady: true,
+    handleNewThread: vi.fn().mockResolvedValue(null),
+    routeDraftId: null,
+    routeThreadRef,
+  });
+  const screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+    { router: "/local/thread-0" },
+  );
+  return Object.assign(screen, { threads });
+}
+
+describe("sidebar without settled threads", () => {
+  it("ends its keys at the last thread, not at the empty section below", async () => {
+    await using screen = await renderTwoThreads();
+    const rows = [...screen.container.querySelectorAll<HTMLElement>("[data-sidebar-row]")].filter(
+      (row) => row.dataset.sidebarRow?.includes("thread-"),
+    );
+    expect(rows).toHaveLength(2);
+    rows[0]!.focus();
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(rows[1]);
+  });
+});
+
+describe("sidebar thread menu", () => {
+  it("discards what was typed in a thread and not sent", async () => {
+    await using screen = await renderTwoThreads();
+    const typedIn = scopeThreadRef(screen.threads[1].environmentId, screen.threads[1].id);
+    const store = useComposerDraftStore.getState();
+    await act(() => store.setPrompt(typedIn, "not sent yet"));
+
+    await screen.getByText("Thread 1").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Discard draft" }).click();
+    expect(store.getComposerDraft(typedIn)?.prompt ?? "").toBe("");
+  });
+});
+
 describe("sidebar settled pagination", () => {
   it("retries a failed page without revealing another one", async () => {
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
@@ -517,7 +636,7 @@ describe("sidebar settled pagination", () => {
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
     const retryButton = screen.getByRole("button", {
-      name: "Could not load older threads. Retry",
+      name: "Couldn't load older threads. Retry",
       exact: true,
     });
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
@@ -563,13 +682,13 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [58, 58, 58, 58, 58] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 58, 58, 58, 58],
     },
     {
       name: "title beside the project icon",
@@ -578,7 +697,7 @@ describe("sidebar thread card layout", () => {
         middle: ["projectName"],
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 76, 76, 76, 76],
     },
     {
       name: "everything on one line",
@@ -599,7 +718,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [36, 36, 36, 36, 36],
     },
     {
       name: "fixed height",
@@ -610,7 +729,7 @@ describe("sidebar thread card layout", () => {
         // An older layout that kept only one line still means a fixed height.
         keep: ["bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [76, 76, 76, 76, 76],
     },
     {
       // A kept line with nothing on it still folds.
@@ -640,10 +759,11 @@ describe("sidebar thread card layout", () => {
           "subagents",
           "pullRequest",
           "issues",
+          "time",
         ],
         keep: ["middle", "bottom"],
       },
-      heights: [64, 64, 64, 64, 64],
+      heights: [36, 36, 36, 36, 36],
     },
     {
       name: "fixed height with only agents under the title",
@@ -654,7 +774,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["branch", "terminals", "pullRequest", "issues", "time"],
         keep: ["middle", "bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [76, 76, 76, 76, 76],
     },
     {
       // The time keeps a sparse card's last line, so that line never folds.
@@ -664,20 +784,20 @@ describe("sidebar thread card layout", () => {
         middle: ["title"],
         bottom: ["branch", "spacer", "time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [76, 76, 76, 76, 76],
     },
     {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
       layout: { middle: ["title:wrap"] },
-      heights: [82, 102, 82, 82, 82],
-      reserved: [82, 82, 82, 82, 82],
+      heights: [58, 78, 58, 58, 58],
+      reserved: [58, 58, 58, 58, 58],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
       layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
-      heights: [102, 102, 102, 102, 102],
+      heights: [78, 78, 78, 78, 78],
     },
     {
       // On the top line hover controls narrow the title, so it reserves both lines to not jump.
@@ -688,10 +808,10 @@ describe("sidebar thread card layout", () => {
         bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
         hidden: ["projectName"],
       },
-      heights: [78, 78, 78, 78, 78],
+      heights: [60, 60, 78, 60, 60],
     },
     {
-      // With the time hidden, a status still shows, at the end of the top line.
+      // With the time hidden, a status still shows, at the end of the first line.
       name: "time hidden",
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
@@ -699,7 +819,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
         hidden: ["time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 76, 76, 76, 76],
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -710,7 +830,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "agents"],
         hidden: ["projectName", "terminals", "pullRequest", "issues", "environment"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [36, 58, 58, 58, 58],
     },
     {
       name: "compact forms",
@@ -719,7 +839,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title", "environment:compact"],
         bottom: ["terminals", "pullRequest", "issues", "spacer", "agents"],
       },
-      heights: [64, 64, 82, 64, 64],
+      heights: [58, 58, 76, 58, 58],
     },
     {
       name: "spacers in odd places",
@@ -728,7 +848,7 @@ describe("sidebar thread card layout", () => {
         middle: ["spacer", "title", "spacer", "agents"],
         bottom: ["spacer", "projectName", "spacer", "branch", "spacer"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [76, 76, 76, 76, 76],
     },
     {
       name: "empty middle, title on the bottom line",
@@ -737,13 +857,13 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["title", "branch", "pullRequest", "issues", "agents"],
       },
-      heights: [62, 62, 62, 62, 62],
+      heights: [58, 58, 58, 58, 58],
     },
     // Threads on two machines show the environment; the long thread lives on the second one.
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [58, 58, 58, 58, 58],
       environments: 2,
     },
     {
@@ -753,7 +873,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title"],
         bottom: ["environment:wide", "branch", "spacer", "pullRequest", "issues", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [76, 76, 76, 76, 76],
       environments: 2,
     },
     {
@@ -763,7 +883,7 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [58, 58, 58, 58, 58],
       environments: 2,
     },
   ])("$name: every card fits the height it reserves", async (row) => {
@@ -889,8 +1009,6 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
@@ -940,24 +1058,17 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working") {
-        // The status takes the time's place: on its line, or the top line when the time is hidden.
-        const timeLine =
-          (["middle", "bottom"] as const).find(
-            (line) =>
-              line in layout && (layout as Record<string, string[]>)[line]!.includes("time"),
-          ) ?? "top";
-        const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-        let working: Node | null = null;
-        while (working === null && walker.nextNode()) {
-          if (walker.currentNode.textContent === "Working") working = walker.currentNode;
-        }
+        // The status takes the time's place: on its line, or the first line when the time is hidden.
+        const timeLine = sidebarRowLineOf(resolveSidebarRowLayout(layout), "time") ?? "top";
         const lines = [...card.children];
-        const statusLine = lines.findIndex((line) => line.contains(working));
+        const statusLine = lines.findIndex((line) =>
+          line.querySelector('[data-thread-state="running"]'),
+        );
         expect(statusLine, "working: line holding the status").toBe(
           timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
         );
       }
-      // The environment shows wherever the layout places it, as on main, even with one machine.
+      // The machine shows wherever the layout places it, but one machine alone needs no name.
       const resolved = resolveSidebarRowLayout(layout);
       const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
         resolved[line].some((token) => token.id === "environment"),
@@ -966,7 +1077,9 @@ describe("sidebar thread card layout", () => {
       const showsEnvironment =
         card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
         card.textContent?.includes(environmentLabel) === true;
-      expect(showsEnvironment, `${state}: environment shown`).toBe(placesEnvironment);
+      expect(showsEnvironment, `${state}: environment shown`).toBe(
+        placesEnvironment && environments === 2,
+      );
       const title = screen.getByText(thread(state).title, { exact: true }).first().element();
       expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
       // Hover swaps the status label for the row's controls.
@@ -980,7 +1093,7 @@ describe("sidebar thread card layout", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: true });
     const proj = project("z3code");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
@@ -1054,10 +1167,10 @@ describe("sidebar thread card layout", () => {
       </SidebarProvider>,
     );
 
-    const workingToggle = screen.getByRole("button", { name: /^Working\s*2$/ });
-    if (workingToggle.element().getAttribute("aria-expanded") !== "true") {
-      await userEvent.click(workingToggle);
-    }
+    // The section starts open.
+    await expect
+      .element(screen.getByRole("button", { name: /^Working\s*2$/ }))
+      .toHaveAttribute("aria-expanded", "true");
 
     await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
     await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();

@@ -3,24 +3,25 @@ import { useState } from "react";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
-  handoffRunsSignature,
+  timelineRunsSignature,
   type MessagesTimelineRowsInput,
   sameRowsInput,
   deriveMessagesTimelineRowsWithState,
   type StableMessagesTimelineRowsState,
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
-import { type HandoffTimelineRun } from "./V2LifecycleRow";
+import * as DateTime from "effect/DateTime";
+import type { TimelineRun, TimelineRunInput } from "./timelineRowContext";
 
-const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
+const EMPTY_TIMELINE_RUNS: ReadonlyArray<TimelineRun> = [];
 
-function createHandoffRunsProjector() {
-  let source: ReadonlyArray<HandoffTimelineRun> | null = null;
+function createTimelineRunsProjector() {
+  let source: ReadonlyArray<TimelineRunInput> | null = null;
   let signature = "";
-  let value: ReadonlyArray<HandoffTimelineRun> = EMPTY_TIMELINE_RUNS;
-  return (runs: ReadonlyArray<HandoffTimelineRun>): ReadonlyArray<HandoffTimelineRun> => {
+  let value: ReadonlyArray<TimelineRun> = EMPTY_TIMELINE_RUNS;
+  return (runs: ReadonlyArray<TimelineRunInput>): ReadonlyArray<TimelineRun> => {
     if (source === runs) return value;
-    const nextSignature = handoffRunsSignature(runs);
+    const nextSignature = timelineRunsSignature(runs);
     if (nextSignature !== signature) {
       signature = nextSignature;
       value = runs.map((run) => ({
@@ -28,6 +29,10 @@ function createHandoffRunsProjector() {
         ordinal: run.ordinal,
         providerInstanceId: run.providerInstanceId,
         modelSelection: run.modelSelection,
+        durationMs:
+          run.startedAt && run.completedAt
+            ? DateTime.toEpochMillis(run.completedAt) - DateTime.toEpochMillis(run.startedAt)
+            : null,
       }));
     }
     source = runs;
@@ -35,10 +40,10 @@ function createHandoffRunsProjector() {
   };
 }
 
-export function useStableHandoffRuns(
-  runs: ReadonlyArray<HandoffTimelineRun>,
-): ReadonlyArray<HandoffTimelineRun> {
-  const [project] = useState(createHandoffRunsProjector);
+export function useStableTimelineRuns(
+  runs: ReadonlyArray<TimelineRunInput>,
+): ReadonlyArray<TimelineRun> {
+  const [project] = useState(createTimelineRunsProjector);
   return project(runs);
 }
 
@@ -69,10 +74,10 @@ function createRowsProjector() {
     }
     const previous =
       current?.identity === identity && current.locale === locale ? current.projection : null;
-    if (previous && sameRowsInput(previous.input, input)) return previous.rows;
+    if (previous && sameRowsInput(previous.input, input)) return previous;
     const projection = deriveMessagesTimelineRowsWithState(input, previous, resolve);
     current = { identity, locale, projection };
-    return projection.rows;
+    return projection;
   };
 }
 
@@ -83,7 +88,7 @@ function createRowsProjector() {
 export function useIncrementalTimelineRows(
   identity: string,
   input: MessagesTimelineRowsInput,
-): MessagesTimelineRow[] {
+): TimelineRowsEntry["projection"] {
   // Keyed on the locale: without a GTProvider, useMessages() returns a new function every render.
   const locale = useLocale();
   const resolve = useMessages();

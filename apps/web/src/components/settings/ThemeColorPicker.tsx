@@ -166,15 +166,15 @@ function ThemeColorPickerPanel({
 
   return (
     <div className="w-72">
-      <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+      <div className="flex items-center justify-between px-3 pt-3">
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-foreground">{label}</p>
-          <p className="text-2xs text-muted-foreground">
+          <p className="truncate text-sm font-medium text-foreground">{label}</p>
+          <p className="text-xs text-muted-foreground">
             <T>Choose a color</T>
           </p>
         </div>
         <span
-          className="size-7 shrink-0 rounded-full shadow-sm"
+          className="size-7 shrink-0 rounded-full border border-input"
           style={{ backgroundColor: currentColor }}
         />
       </div>
@@ -193,10 +193,8 @@ function ThemeColorPickerPanel({
         />
         <div className="grid grid-cols-[1fr_1.2fr] gap-2">
           <label className="grid min-w-0 gap-1">
-            <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
-              HEX
-            </span>
-            <span className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-2 focus-within:border-ring">
+            <span className="text-xs text-muted-foreground">HEX</span>
+            <span className="flex min-w-0 items-center gap-2 rounded-lg border border-input not-dark:bg-background px-2 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring focus-within:ring-inset">
               <span
                 className="size-3.5 shrink-0 rounded-full"
                 style={{ backgroundColor: currentColor }}
@@ -219,10 +217,8 @@ function ThemeColorPickerPanel({
             </span>
           </label>
           <label className="grid min-w-0 gap-1">
-            <span className="px-1 text-3xs font-semibold uppercase tracking-widest text-muted-foreground">
-              RGB
-            </span>
-            <span className="flex min-w-0 items-center rounded-lg border border-input bg-background px-2 focus-within:border-ring">
+            <span className="text-xs text-muted-foreground">RGB</span>
+            <span className="flex min-w-0 items-center rounded-lg border border-input not-dark:bg-background px-2 transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring focus-within:ring-inset">
               <input
                 aria-label={gt`${{ label }} picker RGB value`}
                 className="h-8 min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
@@ -296,13 +292,13 @@ function ThemeColorPicker({
             render={
               <button
                 aria-label={gt`Choose ${{ label }} color`}
-                className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-foreground/30 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="focus-ring relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 hover:border-foreground"
                 onFocus={onInteract}
                 onPointerDown={onInteract}
                 type="button"
               >
                 <span
-                  className="absolute inset-0 rounded-full shadow-sm"
+                  className="absolute inset-0.5 rounded-full"
                   style={{ backgroundColor: value }}
                 />
               </button>
@@ -368,8 +364,8 @@ export const ThemeColorField = memo(function ThemeColorField({
   return (
     <div
       className={cn(
-        "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 transition-[background-color,box-shadow]",
-        selected && "bg-accent/60 inset-ring inset-ring-ring",
+        "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors",
+        selected && "bg-accent",
       )}
       data-theme-color-role={role}
     >
@@ -378,7 +374,7 @@ export const ThemeColorField = memo(function ThemeColorField({
           <button
             aria-label={selected ? gt`Hide ${{ label }} usage` : gt`Show ${{ label }} usage`}
             aria-pressed={selected}
-            className="flex min-w-0 flex-1 cursor-pointer items-center rounded-md text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center rounded-sm text-left text-sm text-muted-foreground transition-colors hover:text-foreground"
             onClick={() => onToggleSelected?.(role)}
             type="button"
           >

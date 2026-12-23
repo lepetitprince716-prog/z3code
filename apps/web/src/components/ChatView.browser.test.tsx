@@ -26,6 +26,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { emulatePhone } from "../../test/phone";
 import { act, render } from "../../test/render";
 
 const PNG = Uint8Array.from(
@@ -549,6 +550,52 @@ it("/side sends the draft's attachments and context, and keeps them when it does
   );
 });
 
+it.each([
+  { pointer: "a mouse", touch: false },
+  { pointer: "touch", touch: true },
+])(
+  "goes back to the message box after a picker, except after a choice on touch: $pointer",
+  async ({ touch }) => {
+    using stack = new DisposableStack();
+    if (touch) stack.use(emulatePhone());
+    using _environment = installFakeEnvironment([]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const draftId = DraftId.make(`draft-picker-${touch ? "touch" : "mouse"}`);
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+        threadId: ThreadId.make(`thread-picker-${touch ? "touch" : "mouse"}`),
+      });
+    const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+    await router.load();
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    const editor = page.getByTestId("composer-editor");
+    const permissions = page.getByRole("button", { name: /^Permissions/ });
+    await expect.element(permissions).toBeVisible();
+
+    const choices = page.getByRole("menuitemradio");
+    const shortcut = "{ControlOrMeta>}{Shift>}a{/Shift}{/ControlOrMeta}";
+    await userEvent.keyboard(shortcut);
+    await expect.element(choices.first()).toBeVisible();
+    await userEvent.keyboard(shortcut);
+    await expect.element(choices.first()).not.toBeInTheDocument();
+    await expect.element(editor).toHaveFocus();
+
+    await permissions.click();
+    await choices.filter({ hasText: "Supervised" }).click();
+    await expect.element(choices.first()).not.toBeInTheDocument();
+    // On touch the focused message box would open the on-screen keyboard.
+    if (touch) await expect.element(editor).not.toHaveFocus();
+    else await expect.element(editor).toHaveFocus();
+  },
+);
+
 it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone composers", async () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {
@@ -614,6 +661,44 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
   await expect.element(editor).toHaveTextContent("Check the touch composer tests");
 });
 
+it("keeps the phone's message box folded until its button is pressed", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(390, 844);
+  const thread = threadWithHistory("thread-folded", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+
+  await page.getByText(`Answer 0 for ${thread.id}.`).click();
+  const expand = page.getByRole("button", { name: "Expand composer" });
+  await expect.element(expand).toBeVisible();
+  // Closing the list on a phone hands the focus to the message box.
+  (expand.element() as HTMLElement).focus();
+  await expect.element(expand).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+
+  await userEvent.keyboard("Ask this later");
+  await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
+  await page.getByText(`Answer 0 for ${thread.id}.`).click();
+  await expect.element(expand).toBeVisible();
+  await page.getByRole("button", { name: "Stashed prompts: 1. Open stash." }).click();
+  await expect.element(page.getByText("Ask this later")).toBeVisible();
+});
+
 it("shows the attachment limit when pasting an oversized file", async () => {
   const thread = threadWithHistory("oversized-paste", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
@@ -669,7 +754,7 @@ it("shows the attachment limit when pasting an oversized file", async () => {
     .not.toBeInTheDocument();
 });
 
-it("leaves a deleted thread's link when the environment has no other threads", async () => {
+it("says that a deleted thread's link leads nowhere, and leads home from it", async () => {
   const deleted = { ...threadWithHistory("thread-deleted", 1), deleted: true as const };
   using _environment = installFakeEnvironment([deleted]);
   __setClientSettingsForTests({
@@ -692,6 +777,9 @@ it("leaves a deleted thread's link when the environment has no other threads", a
     router: false,
   });
 
+  await expect.element(page.getByRole("heading", { name: "Thread not found" })).toBeVisible();
+  expect(router.history.location.pathname).toBe(deletedPath);
+  await page.getByRole("link", { name: "Go home" }).click();
   expect(await leftDeletedThread).toBe("/");
 });
 

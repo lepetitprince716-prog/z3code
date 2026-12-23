@@ -48,13 +48,15 @@ test(
     await browser.locator("#script-command").fill("echo checks");
     await browser.locator("#script-keybinding").press("ControlOrMeta+Shift+7");
     const editor = browser.locator('[data-slot="dialog-popup"][data-open]');
-    const save = editor.getByRole("button", "Save action", { exact: true });
+    const save = editor.getByRole("button", "Save script", { exact: true });
 
     let firstSettings;
     try {
       await writeKeybindings("{invalid JSON");
       await save.tap();
-      await editor.getByText(/Unable to parse keybindings config/).waitFor();
+      await editor
+        .getByText(/^Couldn't read the keyboard shortcuts because .* is not a valid list/)
+        .waitFor();
       firstSettings = (await readConfig(origin)).settings;
     } finally {
       await writeKeybindings(original);

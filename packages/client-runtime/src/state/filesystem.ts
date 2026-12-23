@@ -65,7 +65,7 @@ export function resolveFilesystemReadAccess(
       error: isPending
         ? null
         : ((input.connection === null ? null : connectionErrorText(input.connection, resolve)) ??
-          resolve(msg("This environment is not connected."))),
+          resolve(msg("This workstation is not connected."))),
     };
   }
   return {

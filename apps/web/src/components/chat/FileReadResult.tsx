@@ -2,7 +2,7 @@ import type { FileReadExcerpt } from "@t3tools/client-runtime/work-log/item-deta
 import { useGT } from "gt-react";
 import { memo } from "react";
 
-import { formatWorkspaceRelativePath } from "../../filePathDisplay";
+import { formatWorkspaceRelativePath } from "@t3tools/shared/filePathDisplay";
 import { cn } from "../../lib/utils";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -40,12 +40,12 @@ const FileReadCodeChunk = memo(function FileReadCodeChunk({
             {lineStart !== null ? (
               <span
                 aria-hidden
-                className={cn(fileToolResultLineNumberClassName, "text-muted-foreground/80")}
+                className={cn(fileToolResultLineNumberClassName, "text-secondary-label")}
               >
                 {lineStart + line}
               </span>
             ) : null}
-            <code className="block min-h-[1lh] font-mono whitespace-pre-wrap wrap-anywhere text-foreground/90">
+            <code className="block min-h-[1lh] font-mono whitespace-pre-wrap wrap-anywhere text-foreground">
               {tokens
                 ? tokens.map((token) => (
                     <span key={token.offset} style={{ color: token.color }}>
@@ -77,7 +77,7 @@ export function FileReadResult({
   const chunkCount = Math.ceil(excerpt.lines.length / chunkSize);
   return (
     <section className={cn(fileToolResultFrameClassName, fileToolResultTextClassName)}>
-      <div className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border/60 px-2.5 py-1.5">
+      <div className="flex min-w-0 items-baseline justify-between gap-2 px-3 pt-2">
         <SharedTooltipTrigger
           render={<span className="min-w-0" />}
           label={excerpt.path}
@@ -89,7 +89,7 @@ export function FileReadResult({
           />
         </SharedTooltipTrigger>
         {lineStart !== null && lineEnd !== null ? (
-          <span className="shrink-0 text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-secondary-label tabular-nums">
             <span aria-hidden>{isSingleLine ? `L${lineStart}` : `L${lineStart}-${lineEnd}`}</span>
             <span className="sr-only">
               {isSingleLine ? gt`Line ${{ lineStart }}` : gt`Lines ${{ lineStart }}–${{ lineEnd }}`}
@@ -103,7 +103,7 @@ export function FileReadResult({
         aria-label={gt`File contents`}
         tabIndex={0}
         dir="ltr"
-        className="max-h-64 cursor-text overflow-auto overscroll-contain rounded-b-md px-2.5 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="max-h-64 cursor-text overflow-auto overscroll-contain rounded-b-lg px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <div className={lineStart === null ? "grid grid-cols-1" : fileToolResultGridClassName}>
           {Array.from({ length: chunkCount }, (_, index) => (
@@ -118,7 +118,7 @@ export function FileReadResult({
         </div>
       </div>
       {excerpt.note ? (
-        <p className="wrap-anywhere whitespace-pre-wrap border-t border-border/60 px-2.5 py-1.5 text-muted-foreground">
+        <p className="wrap-anywhere whitespace-pre-wrap px-3 pb-2 text-muted-foreground">
           {excerpt.note}
         </p>
       ) : null}

@@ -52,7 +52,7 @@ export class RemoteEnvironmentAuthUndeclaredStatusError extends Schema.TaggedErr
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Remote environment endpoint ${{ url: this.requestUrl }} returned undeclared status ${{ status: String(this.status) }}.`,
+      msg`${{ url: this.requestUrl }} returned an unexpected status ${{ status: String(this.status) }}.`,
     ];
   }
 }
@@ -70,7 +70,7 @@ export class RemoteEnvironmentAuthTimeoutError extends Schema.TaggedError<Remote
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Remote environment endpoint ${{ url: this.requestUrl }} timed out after ${{ timeoutMs: String(this.timeoutMs) }}ms.`,
+      msg`${{ url: this.requestUrl }} did not answer within ${{ timeoutMs: String(this.timeoutMs) }} ms.`,
     ];
   }
 }
@@ -172,7 +172,7 @@ const failRemoteRequest = (
     return Effect.fail(
       new RemoteEnvironmentAuthInvalidJsonError({
         ...translatableMessage(
-          msg`Remote environment endpoint returned an invalid response from ${{ url: requestUrl }}.`,
+          msg`${{ url: requestUrl }} returned a response this app can't read.`,
         ),
         cause,
       }),
@@ -188,7 +188,7 @@ const failRemoteRequest = (
     return Effect.fail(
       new RemoteEnvironmentAuthInvalidJsonError({
         ...translatableMessage(
-          msg`Remote environment endpoint returned an invalid response from ${{ url: requestUrl }}.`,
+          msg`${{ url: requestUrl }} returned a response this app can't read.`,
         ),
         cause,
       }),
@@ -197,7 +197,7 @@ const failRemoteRequest = (
   return Effect.fail(
     new RemoteEnvironmentAuthFetchError({
       ...translatableMessage(
-        msg`Failed to fetch remote environment endpoint ${{ url: requestUrl }} (${{ cause: String(cause) }}).`,
+        msg`Couldn't reach ${{ url: requestUrl }} (${{ cause: String(cause) }}).`,
       ),
       cause,
     }),

@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
+import { restoreOnEscape } from "../../lib/restoreOnEscape";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -17,7 +18,6 @@ import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
 import { SettingsSection } from "./settingsLayout";
-import { SettingsScopeNotice } from "./SettingsScopeNotice";
 
 const SIGNALS = [
   {
@@ -52,11 +52,11 @@ function endpointStatus(
   if (url === "") {
     return {
       label: resolve(msg({ context: "export disabled" })`Off`),
-      dot: "bg-muted-foreground/40",
+      dot: "bg-secondary-label",
     };
   }
   if (check?.url !== url) {
-    return { label: resolve(msg("Not checked")), dot: "bg-muted-foreground/40" };
+    return { label: resolve(msg("Not checked")), dot: "bg-secondary-label" };
   }
   const { result } = check;
   if (result === null) return { label: resolve(msg("Checking…")), dot: "bg-warning" };
@@ -80,21 +80,6 @@ function endpointStatus(
 }
 
 export function TelemetryExportSettings() {
-  const gt = useGT();
-  const { environment, scope } = useSettingsScope();
-  if (scope.kind !== "environment" || !environment) {
-    return (
-      <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
-        <SettingsScopeNotice target="environment">
-          {gt`Choose one environment to configure its telemetry exports.`}
-        </SettingsScopeNotice>
-      </SettingsSection>
-    );
-  }
-  return <TelemetryExportForm key={environment.environmentId} />;
-}
-
-function TelemetryExportForm() {
   const messages = useMessages();
   const gt = useGT();
   const { environment } = useSettingsScope();
@@ -157,7 +142,7 @@ function TelemetryExportForm() {
   return (
     <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
       <form
-        className="grid gap-4 px-4 py-4 sm:px-5"
+        className="grid gap-4 px-3 py-2"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!environment || saving) return;
@@ -188,15 +173,15 @@ function TelemetryExportForm() {
       >
         <p className="text-xs text-muted-foreground">
           <T>
-            Send traces, metrics, and logs to an OTLP HTTP receiver. Use environment variable names
-            for query values, for example ?api_key=$OTLP_KEY. Restart the server to apply.
+            Applies after the server restarts. Keep keys out of the address: ?api_key=$OTLP_KEY
+            reads an environment variable.
           </T>
         </p>
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {environment
               ? gt`This connection lacks permission to change settings on ${{ environment: environment.label }}.`
-              : gt`This connection lacks permission to change settings on the selected environment.`}
+              : gt`This connection lacks permission to change settings on the selected workstation.`}
           </p>
         )}
         {SIGNALS.map(({ key, label, signal }) => {
@@ -231,6 +216,16 @@ function TelemetryExportForm() {
                     });
                     setMessage(null);
                   }}
+                  onKeyDown={(event) =>
+                    restoreOnEscape(event, values[key] !== saved[key], () => {
+                      setDraft((previous) => {
+                        const next = { ...previous };
+                        delete next[key];
+                        return next;
+                      });
+                      setMessage(null);
+                    })
+                  }
                 />
                 {canCheck && isHttpUrl(saved[key]) && (
                   <Button
@@ -249,7 +244,7 @@ function TelemetryExportForm() {
               </div>
               {saved[key] !== (running?.[key] ?? "") && (
                 <p className="break-all text-xs text-muted-foreground">
-                  {running?.[key] ? gt`Running: ${{ url: running[key] }}` : gt`Running: Disabled`}
+                  {running?.[key] ? gt`Current: ${{ url: running[key] }}` : gt`Current: Disabled`}
                 </p>
               )}
             </div>
@@ -262,7 +257,7 @@ function TelemetryExportForm() {
           <div className="flex shrink-0 gap-2">
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               disabled={!changed || saving || !canEdit}
               onClick={() => {
@@ -276,7 +271,7 @@ function TelemetryExportForm() {
             >
               <T>Discard</T>
             </Button>
-            <Button type="submit" size="xs" disabled={!changed || saving || !canEdit}>
+            <Button type="submit" size="sm" disabled={!changed || saving || !canEdit}>
               {saving ? gt`Saving…` : gt`Save`}
             </Button>
           </div>

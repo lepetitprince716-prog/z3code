@@ -1,10 +1,14 @@
 import * as DateTime from "effect/DateTime";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { msg, plural, part as gtPart } from "gt-react";
+import { msg } from "gt-react";
 
-import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import { m, type MessageResolver } from "../../i18n/messages";
-import { formatDateTimeTimestamp } from "../../timestampFormat";
+import {
+  formatDateTimeTimestamp,
+  formatElapsedDurationLabel,
+  formatRelativeTimeLabel,
+} from "../../timestampFormat";
 import {
   isLoopbackHostname,
   type ServerClientSessionRecord,
@@ -14,11 +18,27 @@ import {
   type AuthClientSession,
   type AuthGrantScope,
   type AuthPairingLink,
+  AuthDiagnosticsReadScope,
+  AuthFilesystemReadScope,
+  AuthOrchestrationReadScope,
+  AuthStandardClientScopes,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   type EnvironmentId,
   type ServerAuthPolicy,
 } from "@t3tools/contracts";
+
+export const PAIRING_PRESETS = {
+  standard: AuthStandardClientScopes,
+  "read-only": [
+    AuthOrchestrationReadScope,
+    AuthFilesystemReadScope,
+    AuthDiagnosticsReadScope,
+    AuthTerminalReadScope,
+  ],
+} as const satisfies Record<string, ReadonlyArray<AuthGrantScope>>;
+
+export type PairingPreset = keyof typeof PAIRING_PRESETS;
 
 /** Keep terminal:read with terminal:operate to avoid creating unseen shells on every script run. */
 export function togglePairingScopeSelection(
@@ -45,31 +65,29 @@ export function canRevokeOtherClients(
   return clientSessions === null || clientSessions.some((session) => !session.current);
 }
 
-export function formatAccessTimestamp(value: string, timestampFormat: TimestampFormat): string {
-  return formatDateTimeTimestamp(value, timestampFormat) || value;
+/** One short line; the full date belongs to the expanded row. */
+export function clientSessionStatus(
+  session: Pick<ServerClientSessionRecord, "current" | "connected" | "lastConnectedAt">,
+  nowMs: number,
+  resolve: MessageResolver = m,
+): string {
+  const { lastConnectedAt } = session;
+  if (session.current || session.connected) {
+    if (!lastConnectedAt) return resolve(msg("Connected"));
+    // Below this the duration itself reads "just now".
+    if (nowMs - Date.parse(lastConnectedAt) < 5_000) return resolve(msg("Connected just now"));
+    return resolve(
+      msg`Connected for ${{ duration: formatElapsedDurationLabel(lastConnectedAt, nowMs, resolve) }}`,
+    );
+  }
+  if (!lastConnectedAt) return resolve(msg("Not connected yet."));
+  return resolve(
+    msg`Last connected ${{ ago: formatRelativeTimeLabel(lastConnectedAt, nowMs, resolve) }}`,
+  );
 }
 
-export function parsePairingUrlFields(
-  input: string,
-): { readonly host: string; readonly pairingCode: string } | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-
-  try {
-    const urlLikeInput =
-      /^[a-zA-Z][a-zA-Z\d+.-]*:\/\//u.test(trimmed) || trimmed.startsWith("//")
-        ? trimmed
-        : `https://${trimmed}`;
-    const url = new URL(urlLikeInput, window.location.origin);
-    const pairingCode = getPairingTokenFromUrl(url);
-    if (!pairingCode) return null;
-    return {
-      host: url.origin,
-      pairingCode,
-    };
-  } catch {
-    return null;
-  }
+export function formatAccessTimestamp(value: string, timestampFormat: TimestampFormat): string {
+  return formatDateTimeTimestamp(value, timestampFormat) || value;
 }
 
 export function parseRemotePairingFields(
@@ -82,13 +100,10 @@ export function parseRemotePairingFields(
   readonly host: string;
   readonly pairingCode: string;
 } {
-  const parsedPairingUrl = parsePairingUrlFields(input.host);
-  if (parsedPairingUrl) return parsedPairingUrl;
-
   const host = input.host.trim();
   const pairingCode = input.pairingCode.trim();
   if (!host) {
-    throw new Error(resolve(msg("Enter a backend host.")));
+    throw new Error(resolve(msg("Enter the address of the workstation.")));
   }
   if (!pairingCode) {
     throw new Error(resolve(msg("Enter a pairing code.")));
@@ -100,36 +115,6 @@ export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRe
   return [...links].toSorted(
     (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
   );
-}
-
-export function summarizeAuthorizedClients(
-  sessions: ReadonlyArray<ServerClientSessionRecord>,
-  links: ReadonlyArray<ServerPairingLinkRecord>,
-  resolve: MessageResolver = m,
-): string {
-  const parts = [
-    resolve(
-      msg`${plural(
-        { count: sessions.length },
-        {
-          one: gtPart`${{ count: sessions.length }} client`,
-          other: gtPart`${{ count: sessions.length }} clients`,
-        },
-      )}`,
-    ),
-    links.length > 0
-      ? resolve(
-          msg`${plural(
-            { count: links.length },
-            {
-              one: gtPart`${{ count: links.length }} pairing link`,
-              other: gtPart`${{ count: links.length }} pairing links`,
-            },
-          )}`,
-        )
-      : null,
-  ];
-  return parts.filter((part): part is string => part !== null).join(" · ");
 }
 
 export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {

@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { LegendListRef } from "@legendapp/list/react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -31,6 +39,33 @@ interface ThreadFindBarProps {
 }
 
 export const THREAD_FIND_BAR_RESERVED_HEIGHT = 36 + THREAD_DETAILS_CARD_GAP;
+
+/** Lets a thread shorter than the window scroll the room for the bar out of view. */
+export const THREAD_FIND_BAR_SPACE_CONTENT_STYLE = {
+  minHeight: `calc(100% + ${THREAD_FIND_BAR_RESERVED_HEIGHT}px)`,
+} as const;
+
+/**
+ * Room at the head of the timeline, so the first message can scroll out from under the bar. The
+ * scroll position takes it up, and nothing on screen moves. When it goes, the list keeps the read
+ * position itself.
+ */
+export function ThreadFindBarSpace({
+  listRef,
+}: {
+  readonly listRef: RefObject<LegendListRef | null>;
+}) {
+  const placed = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the read position when the space above it appears
+  useLayoutEffect(() => {
+    const scroller = listRef.current?.getScrollableNode();
+    // Strict mode runs an effect twice, and a cleanup here would add to the list's own correction.
+    if (!scroller || placed.current) return;
+    placed.current = true;
+    scroller.scrollTop += THREAD_FIND_BAR_RESERVED_HEIGHT;
+  }, [listRef]);
+  return <div aria-hidden style={{ height: THREAD_FIND_BAR_RESERVED_HEIGHT }} />;
+}
 
 export function ThreadFindBar(props: ThreadFindBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -113,7 +148,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
             aria-hidden
             className={cn(
               "min-w-10 text-center text-xs tabular-nums",
-              noResults ? "text-destructive" : "text-muted-foreground",
+              noResults ? "text-error-foreground" : "text-secondary-label",
             )}
           >
             {label}

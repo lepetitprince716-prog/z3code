@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { runPromise, test, WEB } from "./t3.ts";
+import { waitForShell } from "./terminal-shell.ts";
 
 // A raw-mode program turns on application cursor and keypad modes as ncurses keypad(TRUE) does,
 // asks for DECCKM so its reply marks when the terminal has applied them, and logs what it reads.
@@ -47,21 +48,10 @@ test(
       );
     await t3.open(thread);
 
-    await screen.getByRole("button", "Toggle terminal drawer").tap();
+    await screen.getByRole("button", "Toggle terminal").tap();
     const terminal = screen.getByLabel("Terminal input");
 
-    // Input sent before the shell runs is dropped, so retype until it lands.
-    await expect
-      .poll(
-        async () => {
-          await terminal.focus();
-          await browser.keyboard.type(`echo ready > '${project}/shell-ready'`);
-          await browser.keyboard.press("Enter");
-          return read("shell-ready");
-        },
-        { timeout: 30_000 },
-      )
-      .toBe("ready\n");
+    await waitForShell(browser, terminal, project);
 
     await terminal.focus();
     await browser.keyboard.type(`'${process.execPath}' '${project}/keypad-probe.mjs'`);

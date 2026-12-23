@@ -1086,7 +1086,7 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
       .getByRole("button", { name: /^Toggle right panel/ })
       .first()
       .click();
-    const launcher = page.locator('[aria-label="Open a surface"] button', {
+    const launcher = page.locator('[aria-label="Open a panel"] button', {
       hasText: new RegExp(`^${label}`),
     });
     await launcher.first().click({ timeout: 30_000 });

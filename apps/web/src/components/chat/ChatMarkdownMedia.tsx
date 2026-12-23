@@ -28,7 +28,7 @@ const CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME = cn(
   CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
 );
 const CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME = "inline-block!";
-const CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME = "rounded-lg border border-border/40";
+const CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME = "rounded-lg border border-border";
 const CHAT_MARKDOWN_IMAGE_SIZE_CLASS_NAME = cn(
   "h-auto w-auto object-contain",
   CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME,
@@ -85,7 +85,7 @@ export function authoredImageSizeStyle(
 }
 
 /**
- * A loading or unavailable file has no dimensions, so its `aspect-video w-full`
+ * A loading file has no dimensions, so its `aspect-video w-full`
  * frame would fill the row and `max-height` would squash it. Bound the width so
  * the frame stays 16:9 at the height cap.
  */
@@ -161,7 +161,7 @@ export function ChatMarkdownImageFallback(props: {
       data-markdown-copy={props.copyMarkdown}
       className={cn(
         CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME,
-        "rounded-md border border-border/40 bg-muted/40 px-2 py-1 text-xs text-muted-foreground",
+        "rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground",
       )}
     >
       <ChatMarkdownMediaUnavailableLabel alt={props.alt} kind={props.kind} detail={props.detail} />
@@ -175,7 +175,7 @@ export function ChatMarkdownImageFallback(props: {
 }
 
 const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
-  "aspect-video w-full overflow-hidden bg-muted/60",
+  "aspect-video w-full overflow-hidden bg-muted",
   CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
   CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME,
 );
@@ -194,7 +194,7 @@ export function ChatMarkdownImage(props: {
   readonly standalone: boolean;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
-  /** The loading or unavailable frame's size, when it differs from the image's. */
+  /** The loading frame's size, when it differs from the image's. */
   readonly frameStyle?: CSSProperties | undefined;
   readonly imageProps?:
     | Omit<ComponentProps<"img">, "src" | "alt" | "className" | "style">
@@ -253,15 +253,18 @@ export function ChatMarkdownImage(props: {
       </MediaActions>
     );
   }
-  if (!props.standalone) {
-    return failed ? (
+  if (failed) {
+    return (
       <ChatMarkdownImageFallback
         alt={props.alt}
         copyMarkdown={props.copyMarkdown}
         actionsSource={props.actionsSource}
         detail={props.unavailableDetail}
       />
-    ) : (
+    );
+  }
+  if (!props.standalone) {
+    return (
       <span
         id={props.imageProps?.id}
         data-markdown-copy={props.copyMarkdown}
@@ -282,15 +285,10 @@ export function ChatMarkdownImage(props: {
           "relative",
         )}
         style={props.frameStyle ?? props.style}
-        {...(failed
-          ? { role: "alert" as const }
-          : { role: "status" as const, "aria-label": gt`Loading image` })}
+        role="status"
+        aria-label={gt`Loading image`}
       >
-        {failed ? (
-          <span className="flex size-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
-            <ChatMarkdownMediaUnavailableLabel alt={props.alt} detail={props.unavailableDetail} />
-          </span>
-        ) : src !== null ? (
+        {src !== null ? (
           <img
             ref={markLoadedIfComplete}
             src={src}
@@ -431,7 +429,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   const missingFileAccess =
     assetUrl._tag === "Failure" && assetUrl.reason === "missing-file-access";
   const unavailableDetail = missingFileAccess
-    ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+    ? gt`This connection cannot read files on this workstation. Pair again with a new link to view it.`
     : undefined;
   const src = assetUrl._tag === "Success" ? assetUrl.url + (props.srcFragment ?? "") : null;
   const knownSize = assetUrl._tag === "Success" ? assetUrl.imageDimensions : undefined;

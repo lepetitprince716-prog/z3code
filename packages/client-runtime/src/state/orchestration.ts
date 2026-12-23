@@ -122,7 +122,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         if (Option.isNone(session)) {
           return yield* new EnvironmentRpcUnavailableError({
             environmentId: supervisor.target.environmentId,
-            ...translatableMessage(msg("The environment has no session.")),
+            ...translatableMessage(msg("You aren't signed in to this workstation.")),
           });
         }
         const config = yield* session.value.initialConfig;
@@ -148,7 +148,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         if (Option.isNone(prepared)) {
           return yield* new EnvironmentRpcUnavailableError({
             environmentId: supervisor.target.environmentId,
-            ...translatableMessage(msg("The source environment is not connected.")),
+            ...translatableMessage(msg("The source workstation is not connected.")),
           });
         }
         return yield* fetchEnvironmentThreadTranscript({
@@ -214,14 +214,17 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         });
         const runEnd = refreshOnRunEnd(target);
         if (!detail) return runEnd;
-        // Hibernation changes the provider session long after the run ended.
+        // Hibernation changes the provider session long after the run ended. A session counts as
+        // working from its provider turn, which begins a moment after the run does.
         return Atom.make((get) => {
-          const sessions = get(detail)?.projection.providerSessions;
-          const statuses = sessions?.map((session) => session.status).join(",");
-          return `${runEnd ? get(runEnd) : ""}:${statuses ?? ""}`;
+          const projection = get(detail)?.projection;
+          const statuses = projection?.providerSessions.map((session) => session.status).join(",");
+          const turn = projection?.providerTurns.at(-1);
+          return [runEnd ? get(runEnd) : "", statuses, turn?.id, turn?.status].join(":");
         });
       },
-      idleTtlMs: 0,
+      // The details card keeps its last row while a visit asks again, so it opens at its height.
+      staleTimeMs: 0,
     }),
     threadMeters: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:meters:thread",

@@ -7,6 +7,7 @@ import type {
   ServerSettings as ServerSettingsValue,
   ThreadGroup,
 } from "@t3tools/contracts";
+import { runWasCutShort } from "@t3tools/shared/orchestrationV2ManualContinuation";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
@@ -6785,7 +6786,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (
         command.dispatchMode.type !== "start_immediately" ||
         source === undefined ||
-        (source.status !== "interrupted" &&
+        (!runWasCutShort(source) &&
           !(source.status === "failed" && limited?.class === "usage_limit")) ||
         latestExecutedRun(projection.runs)?.id !== source.id ||
         projection.thread.archivedAt !== null ||

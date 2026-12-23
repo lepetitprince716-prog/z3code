@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { act, fakeTimers, render } from "../../../test/render";
+import { render } from "../../../test/render";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { TypographySection } from "./TypographySettings";
 
+vi.hoisted(() => vi.stubGlobal("queryLocalFonts", async () => [{ family: "Workbench Sans" }]));
 const state = vi.hoisted(() => ({
   searchTargetId: null as string | null,
   settings: null as UnifiedSettings | null,
@@ -55,59 +56,53 @@ function setup(searchTargetId: string | null) {
   };
 }
 
-async function dispatchEscape(input: { element(): Element }) {
-  const event = new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-  });
-  let propagated = false;
-  const onDocumentKeyDown = (received: KeyboardEvent) => {
-    if (received === event) propagated = true;
-  };
-  document.addEventListener("keydown", onDocumentKeyDown);
-  try {
-    await act(() => input.element().dispatchEvent(event));
-  } finally {
-    document.removeEventListener("keydown", onDocumentKeyDown);
-  }
-  return { defaultPrevented: event.defaultPrevented, propagated };
-}
+const interfaceFont = { role: "combobox", name: "Interface font family" } as const;
 
 describe("TypographySection", () => {
-  it("trims whitespace from font family input before saving", async () => {
+  it("switches between the bundled font and the system's", async () => {
     using _storage = setup(null);
     await using screen = await render(<TypographySection />);
-    using _timers = fakeTimers();
-    const input = screen.getByRole("textbox", { name: "Interface font family" });
+    const picker = screen.getByRole(interfaceFont.role, { name: interfaceFont.name });
     const resetButton = screen.getByRole("button", { name: "Reset interface font to default" });
-
-    const initialSettings = state.settings;
-    await input.fill("   ");
-    await userEvent.keyboard("{Enter}");
-    await expect.element(input).toHaveValue("");
+    await expect.element(picker).toHaveTextContent("Geist");
     await expect.element(resetButton).not.toBeInTheDocument();
-    expect(state.settings).toBe(initialSettings);
 
-    await input.fill("  monospace  ");
+    await picker.click();
+    await screen.getByRole("option", { name: "System font" }).click();
+    expect(state.settings?.fontFamilySans).toBe("system-ui");
+    await expect.element(picker).toHaveTextContent("System font");
+
+    await resetButton.click();
+    expect(state.settings?.fontFamilySans).toBe("");
+    await expect.element(picker).toHaveTextContent("Geist");
+  });
+
+  it("takes a typed name only when the device has that font", async () => {
+    using _storage = setup(null);
+    await using screen = await render(<TypographySection />);
+    await screen.getByRole(interfaceFont.role, { name: interfaceFont.name }).click();
+    const search = screen.getByPlaceholder("Type a font name…");
+
+    await search.fill("NoSuchFont");
+    await expect.element(screen.getByText("This device has no font with that name.")).toBeVisible();
     await userEvent.keyboard("{Enter}");
-    await expect.element(input).toHaveValue("monospace");
+    expect(state.settings).toBe(DEFAULT_UNIFIED_SETTINGS);
+
+    await search.fill("  monospace  ");
+    await expect.element(screen.getByRole("option", { name: "System monospace" })).toBeVisible();
+    await userEvent.keyboard("{Enter}");
     expect(state.settings?.fontFamilySans).toBe("monospace");
+  });
 
-    // A debounced save of the trimmed value must not strip the space the user is typing.
-    const savedSettings = state.settings;
-    await userEvent.keyboard(" ");
-    await act(() => vi.advanceTimersByTime(400));
-    expect(state.settings).toBe(savedSettings);
-    await expect.element(input).toHaveValue("monospace ");
-    expect(await dispatchEscape(input)).toEqual({ defaultPrevented: false, propagated: true });
-    await userEvent.tab();
-    await expect.element(input).toHaveValue("monospace");
+  it("lists the installed fonts once asked for them", async () => {
+    using _storage = setup(null);
+    await using screen = await render(<TypographySection />);
+    await screen.getByRole(interfaceFont.role, { name: interfaceFont.name }).click();
+    const installed = screen.getByRole("option", { name: "Workbench Sans" });
+    await expect.element(installed).not.toBeInTheDocument();
 
-    await input.fill("  NoSuchFont  ");
-    await userEvent.tab();
-    await expect.element(input).toHaveValue("  NoSuchFont  ");
-    await expect.element(input).toHaveAttribute("aria-invalid", "true");
-    expect(state.settings).toBe(savedSettings);
+    await screen.getByRole("button", { name: "Show installed fonts" }).click();
+    await installed.click();
+    expect(state.settings?.fontFamilySans).toBe("Workbench Sans");
   });
 });

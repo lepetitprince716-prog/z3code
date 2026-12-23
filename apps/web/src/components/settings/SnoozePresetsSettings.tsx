@@ -19,18 +19,12 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { reconcileSnoozeDraft, sortSnoozeRows } from "./SnoozePresetsSettings.logic";
+import { cn } from "../../lib/utils";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import {
-  NumberField,
-  NumberFieldDecrement,
-  NumberFieldGroup,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from "../ui/number-field";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { SettingsNumberField } from "./SettingsNumberField";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import {
@@ -108,7 +102,7 @@ function nextCandidate(presets: ReadonlyArray<SnoozePresetSetting>): SnoozePrese
 }
 
 // Row order is only display order, so it does not make a list differ from the defaults.
-export function sameSnoozePresets(
+function sameSnoozePresets(
   left: ReadonlyArray<SnoozePresetSetting>,
   right: ReadonlyArray<SnoozePresetSetting>,
 ) {
@@ -205,7 +199,7 @@ export function SnoozePresetsRow() {
       serverScoped
       settingKeys={["snoozePresets"]}
       {...searchableSetting("snooze-options")}
-      description={gt`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`}
+      description={gt`What every snooze menu offers, soonest first.`}
       resetAction={
         !mixed && sameSnoozePresets(presets, DEFAULT_SNOOZE_PRESETS) ? null : (
           <SettingResetButton
@@ -273,18 +267,10 @@ function SnoozePresetList(props: {
   });
 
   const menuPresets = resolveSnoozePresets(now, { presets: props.presets, formatTime, locale }, m);
-  const repeatedLabels = new Set(
-    menuPresets
-      .map((preset) => preset.label)
-      .filter((label, index, labels) => labels.indexOf(label) !== index),
-  );
-  const menuOrder = menuPresets.map((preset) =>
-    repeatedLabels.has(preset.label) ? `${preset.label} ${preset.whenLabel}` : preset.label,
-  );
 
   return (
     <div
-      className="flex flex-col gap-1.5 pt-3 pb-2"
+      className="flex flex-col gap-3 pt-2 pb-1 @min-[32rem]/settings-row:gap-1.5"
       onBlur={(event) => {
         const list = event.currentTarget;
         const next = event.relatedTarget;
@@ -307,7 +293,7 @@ function SnoozePresetList(props: {
             className="flex flex-wrap items-center gap-2"
           >
             <SnoozePresetFields preset={preset} onChange={(next) => props.onChange(index, next)} />
-            <div className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground @min-[32rem]/settings-row:ms-auto @min-[32rem]/settings-row:w-auto">
               {preview.tone === "menu" ? (
                 <span className="truncate">
                   <span className="text-foreground">{preview.label}</span>
@@ -328,15 +314,15 @@ function SnoozePresetList(props: {
           </div>
         );
       })}
-      <p className="text-xs text-muted-foreground">
-        {menuOrder.length === 0
-          ? gt`Menus offer only Custom…`
-          : gt`Menu now: ${{ options: menuOrder.join(" · ") }}`}
-      </p>
+      {menuPresets.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Menus offer only Custom…</T>
+        </p>
+      ) : null}
       <div>
         <Button
-          variant="ghost-muted"
-          size="compact"
+          variant="outline"
+          size="sm"
           // Not `disabled`: that drops focus, which the list would read as leaving it and sort.
           aria-disabled={props.presets.length >= MAX_SNOOZE_PRESETS || undefined}
           onClick={props.presets.length >= MAX_SNOOZE_PRESETS ? undefined : props.onAdd}
@@ -369,7 +355,8 @@ function SnoozePresetFields(props: {
   // misclick on "When" can be undone without retyping it.
   const [memory, setMemory] = useState<KindMemory>({ minutes: 60, time: "09:00" });
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    // Large text leaves no room for a readable unit or day on one line of a phone, so they wrap.
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:flex-nowrap">
       <Select
         value={when}
         items={Object.fromEntries(WHEN_VALUES.map((value) => [value, whenLabel(value, m, locale)]))}
@@ -386,12 +373,19 @@ function SnoozePresetFields(props: {
           onChange(next);
         }}
       >
-        <SelectTrigger size="sm" className="w-32" aria-label={gt`When`}>
+        <SelectTrigger
+          size="sm"
+          className={cn(
+            "w-0 grow @min-[32rem]/settings-row:w-36 @min-[32rem]/settings-row:grow-0",
+            preset.kind === "after" ? "min-w-20" : "min-w-32",
+          )}
+          aria-label={gt`When`}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
           {WHEN_VALUES.map((value) => (
-            <SelectItem hideIndicator key={value} value={value}>
+            <SelectItem key={value} value={value}>
               {whenLabel(value, m, locale)}
             </SelectItem>
           ))}
@@ -403,7 +397,7 @@ function SnoozePresetFields(props: {
           onChange={(minutes) => onChange({ ...preset, minutes })}
         />
       ) : (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">
             {gt({ context: "before a time of day, as in: Monday at 09:00" })`at`}
           </span>
@@ -420,7 +414,7 @@ function SnoozePresetFields(props: {
               }
             }}
           />
-        </div>
+        </span>
       )}
     </div>
   );
@@ -435,40 +429,20 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
     props.minutes % UNIT_MINUTES[chosenUnit] === 0 ? chosenUnit : splitMinutes(props.minutes).unit;
   const amount = props.minutes / UNIT_MINUTES[unit];
   const maxAmount = Math.floor(MAX_SNOOZE_PRESET_MINUTES / UNIT_MINUTES[unit]);
-  // Typing stays local until the field commits (blur, Enter, or a step), so half-typed
-  // values never reach the server.
-  const [draft, setDraft] = useState<number | null>(amount);
-  const [draftSource, setDraftSource] = useState(`${props.minutes}:${unit}`);
-  if (draftSource !== `${props.minutes}:${unit}`) {
-    setDraftSource(`${props.minutes}:${unit}`);
-    setDraft(amount);
-  }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <NumberField
-        size="sm"
-        className="w-32"
+    <>
+      <SettingsNumberField
+        // A new unit gives the same time another number.
+        key={unit}
+        label={gt`Amount`}
+        decreaseLabel={gt`Decrease`}
+        increaseLabel={gt`Increase`}
+        className="w-32 shrink-0"
+        value={amount}
         min={1}
         max={maxAmount}
-        step={1}
-        value={draft}
-        onValueChange={setDraft}
-        onValueCommitted={(value) => {
-          if (value === null) {
-            setDraft(amount);
-            return;
-          }
-          const next = Math.min(maxAmount, Math.max(1, Math.round(value)));
-          setDraft(next);
-          if (next !== amount) props.onChange(next * UNIT_MINUTES[unit]);
-        }}
-      >
-        <NumberFieldGroup>
-          <NumberFieldDecrement aria-label={gt`Decrease`} />
-          <NumberFieldInput aria-label={gt`Amount`} onKeyDown={commitNumberFieldOnEnter} />
-          <NumberFieldIncrement aria-label={gt`Increase`} />
-        </NumberFieldGroup>
-      </NumberField>
+        onCommit={(next) => props.onChange(next * UNIT_MINUTES[unit])}
+      />
       <Select
         value={unit}
         items={Object.fromEntries(
@@ -486,19 +460,19 @@ function DurationFields(props: { minutes: number; onChange: (minutes: number) =>
       >
         <SelectTrigger
           size="sm"
-          className="w-28"
+          className="w-0 min-w-20 grow @min-[32rem]/settings-row:w-28 @min-[32rem]/settings-row:grow-0"
           aria-label={gt({ context: "unit of time" })`Unit`}
         >
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
           {(Object.keys(UNIT_LABELS) as DurationUnit[]).map((value) => (
-            <SelectItem hideIndicator key={value} value={value}>
+            <SelectItem key={value} value={value}>
               {m(UNIT_LABELS[value]({ count: amount }))}
             </SelectItem>
           ))}
         </SelectPopup>
       </Select>
-    </div>
+    </>
   );
 }

@@ -37,7 +37,7 @@ vi.mock(import("../../state/threads"), async (original) => {
 });
 
 import { render } from "../../../test/render";
-import { queuedRunEditDraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { DraftId, queuedRunEditDraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { useComposerSelection } from "./useComposerSelection";
 
@@ -80,6 +80,7 @@ function Picker(props: {
   runtime: Parameters<typeof useComposerSelection>[0]["activeRuntime"];
   model?: string;
   draftTarget?: Parameters<typeof useComposerSelection>[0]["composerDraftTarget"];
+  isNewThread?: boolean;
 }) {
   const { onProviderModelSelectStable } = useComposerSelection({
     environmentId,
@@ -93,7 +94,7 @@ function Picker(props: {
     supportsProviderSwitchingViaHandoff: true,
     multipleModelSelections: null,
     runtimeMode: "full-access",
-    isLocalDraftThread: false,
+    isLocalDraftThread: props.isNewThread ?? false,
     canOverrideServerThreadEnvMode: false,
     setPendingServerThreadEnvModeEntry: () => {},
     scheduleComposerFocus: () => {},
@@ -149,4 +150,35 @@ it("keeps a queued edit's model pick in its own draft", async () => {
   );
   expect(store.getComposerDraft(threadRef)).toBeNull();
   expect(setModelSelection).not.toHaveBeenCalled();
+});
+
+it("starts the next new thread on the last new thread's model, not on an older thread's", async () => {
+  setup().setModelSelection.mockResolvedValue(AsyncResult.success(undefined));
+  useComposerDraftStore.setState({
+    stickyActiveProvider: null,
+    stickyModelSelectionByProvider: {},
+  });
+  const thread = cursorThread("thread-own-model");
+  appAtomRegistry.set(shellAtom(thread.id), thread);
+  await using screen = await render(
+    <AppAtomRegistryProvider>
+      <Picker thread={thread} runtime={null} model="auto-smart" />
+    </AppAtomRegistryProvider>,
+  );
+  await page.getByRole("button", { name: "Pick the model" }).click();
+  expect(useComposerDraftStore.getState().stickyActiveProvider).toBeNull();
+
+  await screen.rerender(
+    <AppAtomRegistryProvider>
+      <Picker
+        thread={thread}
+        runtime={null}
+        model="auto-smart"
+        draftTarget={DraftId.make("draft-own-model")}
+        isNewThread
+      />
+    </AppAtomRegistryProvider>,
+  );
+  await page.getByRole("button", { name: "Pick the model" }).click();
+  expect(useComposerDraftStore.getState().stickyActiveProvider).toBe(cursor);
 });

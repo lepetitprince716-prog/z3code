@@ -8,7 +8,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
+import {
+  useLocation,
+  useMatches,
+  useRouter,
+  type AnyRouter,
+  type RouterHistory,
+} from "@tanstack/react-router";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -33,15 +39,17 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { cn } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
-import {
-  PanelAnimationSuppressionProvider,
-  usePanelAnimationSettings,
-  usePanelNavigationSuppression,
-} from "../panelAnimations";
+import { PHONE_LAYOUT_QUERY } from "../hooks/useMediaQuery";
+import { usePanelAnimationSettings, usePanelNavigationSuppression } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import ThreadSidebar from "./Sidebar";
+import { WaitingCount } from "./sidebar/WaitingCount";
+import { InboxHost } from "./inbox/InboxHost";
+import { toggleInbox } from "./inbox/inboxStore";
+import { openNextWaitingThread, waitingThreadCountAtom } from "./sidebar/waitingThreads";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
+import { holdPageUnderList, releasePageUnderList } from "./sidebar/pageUnderList";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import { useSidebarStageBackdropVariant } from "./SidebarStageBackdrop";
 import {
@@ -57,7 +65,6 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  useMobileSidebarSheetMounted,
   useSidebar,
   useSidebarVisibility,
 } from "./ui/sidebar";
@@ -226,16 +233,82 @@ function registerThreadUndoCommands(
   };
 }
 
+function registerWaitingCommands(router: AnyRouter): () => void {
+  return registerCommands(
+    {
+      "thread.nextWaiting": (event) => {
+        if (isCommandPaletteOpen()) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        openNextWaitingThread(router);
+      },
+      "inbox.toggle": (event) => {
+        if (isCommandPaletteOpen()) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) toggleInbox();
+      },
+    },
+    {
+      capture: true,
+      when: (event) => !isKeybindingCaptureTarget(event),
+      context: () => readRoutePanelsOpen(router),
+    },
+  );
+}
+
+/**
+ * The provider mirrors the visibility it renders onto its wrapper, so the committed state is
+ * readable when an event arrives.
+ */
+function isSidebarShown(shellElement: Element): boolean {
+  return (
+    shellElement.closest('[data-slot="sidebar-wrapper"]')?.getAttribute("data-sidebar-state") ===
+    "expanded"
+  );
+}
+
+/**
+ * The phone's list covers the page, so whatever opens another page also uncovers it. Going back to
+ * a page that was left from the list shows the list again.
+ */
+function followNavigationWithPhoneList(
+  router: AnyRouter,
+  shellElement: Element,
+  setOpenMobile: (open: boolean) => void,
+): () => void {
+  const history: RouterHistory = router.history;
+  const leftFromList = new Set<number>();
+  // The page on screen: closing Settings passes through an older entry on its way. The router
+  // names it as resolved only once React is idle, which on a busy phone is well after it shows.
+  let left = router.state.location.state.__TSR_index;
+  const unsubscribeLoad = router.subscribe("onLoad", ({ toLocation }) => {
+    left = toLocation.state.__TSR_index;
+  });
+  const unsubscribeHistory = history.subscribe(({ location, action }) => {
+    if (action.type === "REPLACE" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
+    const entered = location.state.__TSR_index;
+    const wasShown = isSidebarShown(shellElement);
+    if (wasShown) leftFromList.add(left);
+    else leftFromList.delete(left);
+    if (entered > left) leftFromList.delete(entered);
+    const shows = leftFromList.has(entered);
+    if (shows && !wasShown) holdPageUnderList();
+    else releasePageUnderList();
+    setOpenMobile(shows);
+  });
+  return () => {
+    unsubscribeLoad();
+    unsubscribeHistory();
+  };
+}
+
 /** Keyboard and menu commands that live as long as the app shell. */
 function registerAppShellCommands(router: AnyRouter, shellElement: Element): () => void {
-  // The provider mirrors the visibility it renders onto its wrapper, so the
-  // committed state is readable when a key arrives.
-  const readSidebarVisible = () =>
-    shellElement.closest('[data-slot="sidebar-wrapper"]')?.getAttribute("data-sidebar-state") ===
-    "expanded";
   const disposers = [
-    registerThreadUndoCommands(router, readSidebarVisible),
+    registerThreadUndoCommands(router, () => isSidebarShown(shellElement)),
     registerNavigationHistoryCommands(router),
+    registerWaitingCommands(router),
     registerWorkspaceFocusCommands(router),
   ];
   return () => {
@@ -248,8 +321,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const router = useRouter();
   const usagePageOpen = useLocation({ select: (location) => location.pathname === "/usage" });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const { toggleSidebar } = useSidebar();
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
+  const { toggleSidebar, setOpenMobile } = useSidebar();
   const isSidebarVisible = useSidebarVisibility();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -303,18 +375,20 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
 
   // The control lives as long as the shell, so it carries the shell's commands. Created
   // once so re-renders never re-register them.
-  const [appShellCommandsRef] = useState(
-    () => (node: HTMLDivElement | null) =>
-      node === null ? undefined : registerAppShellCommands(router, node),
-  );
+  const [appShellCommandsRef] = useState(() => (node: HTMLDivElement | null) => {
+    if (node === null) return undefined;
+    const removeCommands = registerAppShellCommands(router, node);
+    const stopFollowing = followNavigationWithPhoneList(router, node, setOpenMobile);
+    return () => {
+      removeCommands();
+      stopFollowing();
+    };
+  });
 
   return (
     <div
       ref={appShellCommandsRef}
-      className={cn(
-        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
-        mobileSidebarSheetMounted && "hidden",
-      )}
+      className="pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center gap-1"
       data-sidebar-control=""
     >
       {showSidebar ? (
@@ -326,16 +400,20 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
                 "pointer-events-auto",
                 isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
               )}
-              aria-label={gt`Toggle main sidebar`}
+              aria-label={gt`Toggle sidebar`}
             />
           }
           label={
-            shortcutLabel
-              ? gt`Toggle main sidebar (${{ shortcut: shortcutLabel }})`
-              : gt`Toggle main sidebar`
+            shortcutLabel ? gt`Toggle sidebar (${{ shortcut: shortcutLabel }})` : gt`Toggle sidebar`
           }
           side="bottom"
         />
+      ) : null}
+      {showSidebar && !isSidebarVisible ? (
+        // Phones show it in the page's own header. The sidebar carries its own count out first.
+        <div className="pointer-events-auto flex transition-opacity delay-(--panel-animation-duration) duration-120 starting:opacity-0 in-data-[panel-animations=false]:transition-none phone:hidden">
+          <WaitingCount />
+        </div>
       ) : null}
     </div>
   );
@@ -349,6 +427,9 @@ export function AppSidebarLayout({
   showSidebar?: boolean;
 }) {
   const gt = useGT();
+  const router = useRouter();
+  const [startsOnThreadList] = useState(() => router.state.location.pathname === "/");
+  const someoneWaits = useAtomValue(waitingThreadCountAtom, (count) => count > 0);
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
     observedKey: null,
@@ -385,43 +466,48 @@ export function AppSidebarLayout({
   } as CSSProperties;
 
   return (
-    <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
-      <SidebarProvider
-        className="h-dvh! min-h-0!"
-        data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
-        storageKey="chat_thread_sidebar_open"
-        style={sidebarProviderStyle}
-      >
-        {showSidebar ? (
-          <>
-            <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
-            <Sidebar
-              side="left"
-              collapsible="offcanvas"
-              data-app-sidebar=""
-              {...sidebarArea}
-              role="navigation"
-              aria-label={gt`Threads`}
-              resizable={{
-                collapseOnResize: true,
-                maxWidth: sidebarMaximumWidth,
-                minWidth: sidebarMinimumWidth,
-                shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
-                  nextWidth <= currentWidth ||
-                  wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
-                storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
-                onResize: setSidebarWidth,
-              }}
-            >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
-              <SidebarRail onDoubleClick={resetSidebarWidth} />
-            </Sidebar>
-          </>
-        ) : null}
-        {children}
-        <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar} />
-      </SidebarProvider>
-    </PanelAnimationSuppressionProvider>
+    <SidebarProvider
+      className={cn(
+        "h-dvh! min-h-0!",
+        // Room beside the toggle in the header of a page whose sidebar is collapsed.
+        someoneWaits &&
+          "[--workspace-waiting-width:--spacing(11)] phone:[--workspace-waiting-width:0px]",
+      )}
+      defaultOpenMobile={startsOnThreadList}
+      data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
+      storageKey="chat_thread_sidebar_open"
+      style={sidebarProviderStyle}
+    >
+      {showSidebar ? (
+        <>
+          <SidebarBrandWidthProbe onWidthChange={setBrandWidth} />
+          <Sidebar
+            side="left"
+            collapsible="offcanvas"
+            data-app-sidebar=""
+            {...sidebarArea}
+            role="navigation"
+            aria-label={gt`Threads`}
+            resizable={{
+              collapseOnResize: true,
+              maxWidth: sidebarMaximumWidth,
+              minWidth: sidebarMinimumWidth,
+              shouldAcceptWidth: ({ currentWidth, nextWidth, wrapper }) =>
+                nextWidth <= currentWidth ||
+                wrapper.clientWidth - nextWidth >= THREAD_MAIN_CONTENT_MIN_WIDTH,
+              storageKey: THREAD_SIDEBAR_WIDTH_STORAGE_KEY,
+              onResize: setSidebarWidth,
+            }}
+          >
+            <ThreadSidebar routeReveal={sidebarRouteReveal} />
+            <SidebarRail onDoubleClick={resetSidebarWidth} />
+          </Sidebar>
+        </>
+      ) : null}
+      {children}
+      <BackgroundThreadAnnouncer />
+      <SidebarControl showSidebar={showSidebar} />
+      <InboxHost />
+    </SidebarProvider>
   );
 }

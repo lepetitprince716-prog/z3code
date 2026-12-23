@@ -16,7 +16,8 @@ test(
       title: "Workspace notes",
       messages: ["Start"],
     });
-    await browser.setViewport({ width: 1440, height: 900 });
+    // Wide enough for the panel to take every tab and still leave the conversation its minimum.
+    await browser.setViewport({ width: 1800, height: 900 });
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     for (const name of names) {
@@ -34,7 +35,7 @@ test(
         '[data-preview-panel-mode="inline"] > [role="separator"]',
       )!;
       const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
+        '[data-right-panel-tabbar] [data-slot="scroll-area-viewport"]',
       )!;
       const box = handle.getBoundingClientRect();
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]')!;
@@ -50,7 +51,7 @@ test(
     await app.screenshot("tabs-after-widening-panel");
     const clipped = await browser.evaluate(() => {
       const viewport = document.querySelector(
-        '[data-right-panel-tab-list] [data-slot="scroll-area-viewport"]',
+        '[data-right-panel-tabbar] [data-slot="scroll-area-viewport"]',
       )!;
       const arrows = document.querySelector('[aria-label="Scroll panel tabs"]');
       const strip = viewport.getBoundingClientRect();

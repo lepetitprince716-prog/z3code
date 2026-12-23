@@ -5,7 +5,10 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { useClosedViewStore } from "./closedViewStore";
 import { resolveStorage } from "./lib/storage";
-import type { ThreadPanelPresentation } from "./rightPanelLayout";
+import {
+  RIGHT_PANEL_FULL_SCREEN_MEDIA_QUERY,
+  type ThreadPanelPresentation,
+} from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
 
 const RIGHT_PANEL_KINDS = ["file", "terminal", "subagents", "thread"] as const;
@@ -73,6 +76,8 @@ export interface ThreadRightPanelState {
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
   popoverOpen: boolean;
+  /** The start screen begins with the card closed, whatever the default elsewhere. */
+  openOnStartScreen?: true;
 }
 
 interface RightPanelStoreState {
@@ -147,7 +152,11 @@ interface RightPanelStoreState {
     presentation: ThreadPanelPresentation,
     open: boolean,
   ) => void;
-  toggleThreadPanel: (ref: ScopedThreadRef, presentation: ThreadPanelPresentation) => void;
+  toggleThreadPanel: (
+    ref: ScopedThreadRef,
+    presentation: ThreadPanelPresentation,
+    onStartScreen: boolean,
+  ) => void;
   removeThread: (ref: ScopedThreadRef) => void;
 }
 
@@ -265,7 +274,7 @@ const updateThreadPanelVisibilityMap = (
 ): Record<string, ThreadPanelVisibility> => {
   const current = byThreadKey[threadKey] ?? DEFAULT_THREAD_PANEL_VISIBILITY;
   const next = updater(current);
-  if (next.inlineOpen && !next.popoverOpen) {
+  if (next.inlineOpen && !next.popoverOpen && !next.openOnStartScreen) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
     return rest;
@@ -273,6 +282,12 @@ const updateThreadPanelVisibilityMap = (
   if (next === current) return byThreadKey;
   return { ...byThreadKey, [threadKey]: next };
 };
+
+const toggleOnStartScreen = ({
+  openOnStartScreen,
+  ...visibility
+}: ThreadPanelVisibility): ThreadPanelVisibility =>
+  openOnStartScreen ? visibility : { ...visibility, openOnStartScreen: true };
 
 type RightPanelStoreData = Pick<
   RightPanelStoreState,
@@ -613,6 +628,11 @@ function mergeSubagentsKeys(seenKey: string | undefined, nextKey: string): strin
   const merged = new Set([...subagentsKeyIds(seenKey), ...subagentsKeyIds(nextKey)]);
   return [...merged].sort().join(",");
 }
+
+const panelCoversWindow = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(RIGHT_PANEL_FULL_SCREEN_MEDIA_QUERY).matches;
 
 export const useRightPanelStore = create<RightPanelStoreState>()(
   persist(
@@ -991,15 +1011,17 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             },
           ),
         })),
-      toggleThreadPanel: (ref, presentation) =>
+      toggleThreadPanel: (ref, presentation, onStartScreen) =>
         set((state) => ({
           threadPanelVisibilityByThreadKey: updateThreadPanelVisibilityMap(
             state.threadPanelVisibilityByThreadKey,
             scopedThreadKey(ref),
             (visibility) =>
-              presentation === "inline"
-                ? { ...visibility, inlineOpen: !visibility.inlineOpen }
-                : { ...visibility, popoverOpen: !visibility.popoverOpen },
+              presentation === "popover"
+                ? { ...visibility, popoverOpen: !visibility.popoverOpen }
+                : onStartScreen
+                  ? toggleOnStartScreen(visibility)
+                  : { ...visibility, inlineOpen: !visibility.inlineOpen },
           ),
         })),
       removeThread: (ref) =>
@@ -1057,6 +1079,21 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       }),
       migrate: migratePersistedRightPanelState,
+      merge: (persisted, current) => {
+        const state = { ...current, ...(persisted as Partial<RightPanelStoreState> | undefined) };
+        // Over the conversation, a panel would hide it from someone who comes back to read it.
+        return panelCoversWindow()
+          ? {
+              ...state,
+              byThreadKey: Object.fromEntries(
+                Object.entries(state.byThreadKey).map(([threadKey, threadState]) => [
+                  threadKey,
+                  { ...threadState, isOpen: false },
+                ]),
+              ),
+            }
+          : state;
+      },
       onRehydrateStorage: () => (state) => {
         for (const thread of Object.values(state?.byThreadKey ?? {})) {
           for (const surface of thread.surfaces) {
@@ -1116,9 +1153,11 @@ export function selectThreadPanelOpen(
   byThreadKey: Record<string, ThreadPanelVisibility>,
   ref: ScopedThreadRef | null | undefined,
   presentation: ThreadPanelPresentation,
+  onStartScreen: boolean,
 ): boolean {
   const visibility = selectThreadPanelVisibility(byThreadKey, ref);
-  return presentation === "inline" ? visibility.inlineOpen : visibility.popoverOpen;
+  if (presentation === "popover") return visibility.popoverOpen;
+  return onStartScreen ? visibility.openOnStartScreen === true : visibility.inlineOpen;
 }
 
 export function selectActiveRightPanel(

@@ -3,17 +3,9 @@ import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export type ThreadActivityStatus = "working" | "approval" | "input" | "idle";
+import { THREAD_STATES } from "./threadStatus.ts";
 
-/** Background threads say these too, so a status sounds the same wherever it's heard. */
-export const THREAD_STATUS_TEXT = {
-  working: msg("Working"),
-  approval: msg("Needs approval"),
-  input: msg("Needs your input"),
-  done: msg("Done"),
-  failed: msg("Failed"),
-  stopped: msg("Stopped"),
-} as const;
+export type ThreadActivityStatus = "working" | "approval" | "input" | "idle";
 
 export interface ThreadActivitySnapshot {
   readonly status: ThreadActivityStatus;
@@ -55,12 +47,12 @@ export function runOutcomeText(
 ): string | null {
   switch (status) {
     case "completed":
-      return resolve(THREAD_STATUS_TEXT.done);
+      return resolve(THREAD_STATES.unread.label);
     case "failed":
-      return resolve(THREAD_STATUS_TEXT.failed);
+      return resolve(THREAD_STATES.failed.label);
     case "interrupted":
     case "cancelled":
-      return resolve(THREAD_STATUS_TEXT.stopped);
+      return resolve(msg("Stopped"));
     default:
       return null;
   }
@@ -145,13 +137,13 @@ export function nextThreadAnnouncement(
       next.status === "approval"
         ? previous.snapshot.status === "approval" && previous.snapshot.requestId === next.requestId
           ? null
-          : resolve(THREAD_STATUS_TEXT.approval)
+          : resolve(THREAD_STATES.approval.label)
         : next.status === "input"
           ? previous.snapshot.status === "input" && previous.snapshot.requestId === next.requestId
             ? null
-            : resolve(THREAD_STATUS_TEXT.input)
+            : resolve(THREAD_STATES.input.label)
           : turnStarted
-            ? resolve(THREAD_STATUS_TEXT.working)
+            ? resolve(THREAD_STATES.running.label)
             : null;
     return { memory: { ...memory, turnRunId: nextTurnRunId }, announcement };
   }

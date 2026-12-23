@@ -1,6 +1,6 @@
 # Terminal
 
-z3code includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
+z3code includes integrated terminals running on the workstation, with persistent scrollback across reconnects.
 
 ## Choose a shell
 
@@ -13,6 +13,12 @@ Example for Git Bash on Windows (PowerShell, then restart the z3code server):
 ```
 
 > Note: Use `bin\bash.exe`, not `git-bash.exe`. Remove with `$null` to restore the default.
+
+## Tabs and splits
+
+Open the terminal drawer from the button at the top right of a conversation, or open a terminal in the right panel. Terminals in the drawer are tabs above the output. The buttons beside them split the current terminal side by side or one above the other (up to four per group), and **+** starts a new one. Terminals that share a split sit together in one filled group. When the tabs outgrow the row, scroll them with the wheel or the two arrows beside them. Drag the drawer's top edge to change its height, or focus it and press `Up` or `Down`.
+
+Close a terminal with the **×** on its tab.
 
 ## Scrollback and navigation
 

@@ -1,9 +1,8 @@
 import { DEFAULT_TASK_ACTOR_TEMPLATE, type TaskSettings } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { useGT } from "gt-react";
-import { useRef } from "react";
 
-import { Input } from "../ui/input";
+import { DraftInput } from "../ui/draft-input";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
@@ -20,24 +19,14 @@ import {
 
 export function TasksSettingsPanel() {
   const gt = useGT();
-  const { scope } = useSettingsScope();
-  if (scope.kind === "project" || scope.kind === "checkout") {
-    return (
-      <SettingsPageContainer>
-        <p className="text-sm text-muted-foreground">
-          {gt`Tasks are set for each machine, not for a project. Choose a machine to change them.`}
-        </p>
-      </SettingsPageContainer>
-    );
-  }
   return (
     <SettingsPageContainer>
-      <SettingsSection id="tasks" title={gt`Task database`}>
+      <SettingsSection id="tasks" title={gt`Task database`} hideTitle>
         <TaskTextRow
           searchId="tasks-directory"
           field="directory"
           label={gt`Task directory`}
-          description={gt`A project with its own .beads folder always uses it. Other projects show the tasks of this folder; leave it empty to turn tasks off for them.`}
+          description={gt`For projects without their own .beads folder. Empty turns tasks off for them.`}
           placeholder={gt`Off`}
           path
         />
@@ -45,14 +34,14 @@ export function TasksSettingsPanel() {
           searchId="tasks-actor-template"
           field="actorTemplate"
           label={gt`Actor name`}
-          description={gt`The name a claimed task is assigned to, built from {provider}, {model} and {thread}. Leave it empty to use the default.`}
+          description={gt`Claimed tasks are assigned to this name. {provider}, {model} and {thread} are filled in.`}
           placeholder={DEFAULT_TASK_ACTOR_TEMPLATE}
         />
         <TaskTextRow
           searchId="tasks-waiting-labels"
           field="waitingLabelPattern"
           label={gt`Waiting label filter`}
-          description={gt`Only blocked tasks with a matching label wait on you, for example wait:*. Leave it empty to show every blocked task.`}
+          description={gt`Only blocked tasks with a matching label wait for you, for example wait:*.`}
           placeholder={gt`All blocked tasks`}
         />
       </SettingsSection>
@@ -81,8 +70,7 @@ function TaskTextRow({
   const value = useScopedSettings((settings) => settings.tasks[field]);
   const updateSettings = useUpdateScopedSettings();
   const mixed = useScopedSettingsMixed(["tasks"]);
-  const edited = useRef(false);
-  const draft = useRef("");
+  const saved = mixed ? "" : value;
   const scopeKey = targets.map((target) => target.environmentId).join(",");
   const save = (next: string) => updateSettings({ tasks: { [field]: next } });
 
@@ -90,6 +78,7 @@ function TaskTextRow({
     <SettingsRow
       {...setting(searchId)}
       description={description}
+      wide
       serverScoped
       settingKeys={["tasks"]}
       resetAction={
@@ -101,27 +90,19 @@ function TaskTextRow({
         ) : null
       }
       control={
-        <Input
-          key={`${scopeKey}:${mixed}:${value}`}
+        <DraftInput
+          key={scopeKey}
           aria-label={label}
+          className="w-full @min-[32rem]/settings-row:w-64"
+          size="sm"
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : placeholder}
-          defaultValue={mixed ? "" : value}
-          onFocus={(event) => {
-            draft.current = event.target.value;
-          }}
-          onChange={(event) => {
-            edited.current = true;
-            if (path) {
-              draft.current = resolvePastedPath(draft.current, event.target.value);
-              event.target.value = draft.current;
-            }
-          }}
-          onBlur={(event) => {
-            const next = event.target.value.trim();
-            if (edited.current && (mixed || next !== value)) save(next);
-            edited.current = false;
+          value={saved}
+          {...(path ? { normalizeDraft: resolvePastedPath } : {})}
+          onCommit={(draft) => {
+            const next = draft.trim();
+            if (next !== saved) save(next);
           }}
         />
       }

@@ -66,16 +66,17 @@ test(
 
     await t3.open(decodeThread(started.stdout));
     await screen.getByRole("button", `Thread actions for ${title}`).tap();
+    await screen.getByRole("menuitem", "More").tap();
     await screen.getByRole("menuitem", "Delete", { exact: true }).tap();
     const dialog = screen.getByRole("alertdialog");
     await dialog.getByText(`Delete thread "${title}"?`, { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+    await dialog.getByRole("button", "Delete", { exact: true }).tap();
     await dialog.getByText("Delete the worktree too?", { exact: false }).waitFor();
-    await dialog.getByRole("button", "Confirm", { exact: true }).tap();
+    await dialog.getByRole("button", "Delete worktree", { exact: true }).tap();
 
     const worktreeExists = () =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(worktree)));
-    const failure = screen.getByText("Failed to delete worktree", { exact: true });
+    const failure = screen.getByText("Couldn't delete worktree", { exact: true });
     await expect
       .poll(async () => (await failure.isVisible()) || !(await worktreeExists()))
       .toBe(true);

@@ -15,6 +15,12 @@ const entities = vi.hoisted(() => ({
   projects: [] as ReadonlyArray<Project>,
   threads: [] as ReadonlyArray<Thread>,
   activeThread: undefined as Thread | undefined,
+  messageMatches: [] as ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly source: "user";
+    readonly snippet: string;
+  }>,
   handleNewThread: vi.fn(async () => undefined),
 }));
 vi.mock("../state/server", async (original) => {
@@ -48,6 +54,17 @@ vi.mock("../state/entities", async (original) => ({
   useVisibleThreadShells: () => entities.threads,
 }));
 
+vi.mock("../state/queries", async (original) => ({
+  ...(await original<typeof import("../state/queries")>()),
+  useThreadSearch: (_environmentIds: unknown, query: string) => ({
+    matches: entities.messageMatches,
+    query,
+    isPending: false,
+    isSettled: true,
+    failed: false,
+  }),
+}));
+
 function setup(state: Partial<typeof entities> = {}) {
   // Earlier browser test files share this origin's localStorage; a remembered project
   // that is not listed here hides the default "New thread in <project>" row.
@@ -56,6 +73,7 @@ function setup(state: Partial<typeof entities> = {}) {
   entities.projects = state.projects ?? [];
   entities.threads = state.threads ?? [];
   entities.activeThread = state.activeThread;
+  entities.messageMatches = state.messageMatches ?? [];
   entities.handleNewThread.mockClear();
 }
 
@@ -146,13 +164,13 @@ describe("CommandPalette open intents", () => {
     await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/parent"));
   });
 
-  it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {
+  it("numbers filtered New thread in… rows from 1 and jumps to them", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     setup({ projects: [makeProject("server"), makeProject("lima")] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
 
     openCommandPalette({ open: "new-thread-in" });
-    await userEvent.fill(page.getByPlaceholder("Search..."), "li");
+    await userEvent.fill(page.getByPlaceholder("Search…"), "li");
     await expect.element(page.getByRole("option", { name: /server/ })).not.toBeInTheDocument();
     await expect.element(page.getByRole("option", { name: /lima/ })).toMatchTextContent("Ctrl+1");
     await userEvent.keyboard("{Control>}1{/Control}");
@@ -163,6 +181,142 @@ describe("CommandPalette open intents", () => {
         projectId: ProjectId.make("lima"),
       }),
     );
+  });
+
+  it("takes what is typed on a touch screen, and raises no keyboard over a list", async () => {
+    setup({ projects: [makeProject("server")] });
+    const realMatchMedia = window.matchMedia.bind(window);
+    using _touch = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation((query) => realMatchMedia(query === "(pointer: coarse)" ? "all" : query));
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    const field = page.getByRole("combobox");
+
+    openCommandPalette({ query: "" });
+    await expect.element(field).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(field).not.toBeInTheDocument();
+
+    openCommandPalette({ open: "new-thread-in" });
+    await expect.element(page.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("marks the row Enter runs, and the first Down leaves it", async () => {
+    setup({ projects: [makeProject("server"), makeProject("lima")] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ open: "new-thread-in" });
+    const rows = page.getByRole("option");
+    await expect.element(rows.nth(0)).toHaveAttribute("data-active", "true");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(rows.nth(1)).toHaveAttribute("data-active", "true");
+    await expect.element(rows.nth(0)).not.toHaveAttribute("data-active");
+
+    await userEvent.keyboard("serv");
+    await expect.element(page.getByRole("option", { name: /lima/ })).not.toBeInTheDocument();
+    await expect.element(rows.nth(0)).toHaveAttribute("data-active", "true");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(entities.handleNewThread).toHaveBeenCalledWith({
+        environmentId: EnvironmentId.make("local"),
+        projectId: ProjectId.make("server"),
+      }),
+    );
+  });
+
+  it("starts another thread without a project from one", async () => {
+    const scratch: Project = { ...makeProject("No project"), isScratch: true };
+    const open = makeThreadFixture({
+      id: ThreadId.make("open"),
+      environmentId: scratch.environmentId,
+      projectId: scratch.id,
+      title: "Open now",
+    });
+    setup({ projects: [scratch, makeProject("server")], activeThread: open, threads: [open] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette();
+    await expect.element(page.getByRole("option", { name: "New thread in…" })).toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: "New thread in No project" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("offers no agent restart to a connection that may not run agents", async () => {
+    const project = makeProject("server");
+    const open = makeThreadFixture({
+      id: ThreadId.make("open"),
+      environmentId: project.environmentId,
+      projectId: project.id,
+    });
+    // The connection of these tests holds no permissions.
+    setup({ projects: [project], activeThread: open, threads: [open] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ query: "agent" });
+    await expect.element(page.getByRole("option").first()).toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: "Restart agent" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("says what a recent thread waits for and leaves the open one out", async () => {
+    const environmentId = EnvironmentId.make("local");
+    const open = makeThreadFixture({ id: ThreadId.make("open"), environmentId, title: "Open now" });
+    setup({
+      projects: [makeProject("server")],
+      activeThread: open,
+      threads: [
+        open,
+        makeThreadFixture({
+          id: ThreadId.make("waiting"),
+          environmentId,
+          projectId: ProjectId.make("server"),
+          title: "Archive old orders",
+          hasPendingApprovals: true,
+        }),
+      ],
+    });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette();
+    const waiting = page.getByRole("option", { name: /Archive old orders/ });
+    await expect.element(waiting).toMatchTextContent(/server.*Needs approval/);
+    await expect.element(page.getByRole("option", { name: /^Open now/ })).not.toBeInTheDocument();
+    // Nothing the open thread has no use for.
+    await expect
+      .element(page.getByRole("option", { name: "Show subagents" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("names the project of a thread found by a message, in the reader's words", async () => {
+    const scratch: Project = { ...makeProject("scratch"), isScratch: true };
+    const thread = (id: string, projectId: ProjectId) =>
+      makeThreadFixture({
+        id: ThreadId.make(id),
+        environmentId: scratch.environmentId,
+        projectId,
+        title: "Nightly job",
+      });
+    const server = makeProject("server");
+    const threads = [thread("one", server.id), thread("two", scratch.id)];
+    setup({
+      projects: [server, scratch],
+      threads,
+      messageMatches: threads.map(({ environmentId, id }) => ({
+        environmentId,
+        threadId: id,
+        source: "user",
+        snippet: "it runs out of memory",
+      })),
+    });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ query: "out of memory" });
+    const rows = page.getByRole("option", { name: /Nightly job/ });
+    await expect.element(rows).toHaveLength(2);
+    await expect.element(rows.nth(0)).toMatchTextContent(/out of memory.*server/);
+    await expect.element(rows.nth(1)).toMatchTextContent(/out of memory.*No project/);
   });
 
   it("shows the environment label on scratch threads without a project", async () => {

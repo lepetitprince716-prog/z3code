@@ -6,7 +6,6 @@ import {
   type ReactNode,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import {
   type PreviewPanelInlineSize,
@@ -80,7 +79,7 @@ function PreviewPanelShellFrame(
   props: PreviewPanelShellProps & { inlineSize: PreviewPanelInlineSize },
 ) {
   const gt = useGT();
-  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Workspace panel`);
+  const panelArea = workspaceAreaProps("panel", 4, props.workspaceLabel ?? gt`Right panel`);
   const isInline = props.mode === "inline";
   const collapsible = isInline && props.open !== undefined;
   const restoreFocusOnUnmount = props.restoreFocusOnUnmount ?? collapsible;
@@ -91,30 +90,7 @@ function PreviewPanelShellFrame(
   const focusOrigin = useRef<HTMLElement | null>(null);
   const lastBlurred = useRef<EventTarget | null>(null);
   const pressedToggle = useRef<HTMLElement | null>(null);
-  const { width, handlers, observeRow } = props.inlineSize;
-  // Width animates only for an open or close. Any other width change disables
-  // the transition in the same commit that changes the width, so the browser
-  // never starts one; the next open or close re-enables it in its own commit,
-  // so nothing waits for a paint.
-  const [widthTransition, setWidthTransition] = useState(() => ({
-    open,
-    width,
-    maximized,
-    enabled: true,
-  }));
-  if (
-    widthTransition.open !== open ||
-    widthTransition.width !== width ||
-    widthTransition.maximized !== maximized
-  ) {
-    setWidthTransition({
-      open,
-      width,
-      maximized,
-      enabled: widthTransition.open !== open,
-    });
-  }
-  const suppressWidthTransition = collapsible && !widthTransition.enabled;
+  const { width, observeRow } = props.inlineSize;
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -187,15 +163,7 @@ function PreviewPanelShellFrame(
       onMouseUp={props.onMouseUp}
       className={cn(
         "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
-        isInline
-          ? maximized
-            ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
-              "flex-1"
-            : "shrink-0 border-l border-border"
-          : "w-full",
-        collapsible &&
-          "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-        collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",
+        isInline ? (maximized ? "flex-1" : "shrink-0") : "w-full",
         collapsible && !open && "pointer-events-none",
       )}
       style={
@@ -207,33 +175,38 @@ function PreviewPanelShellFrame(
                 : collapsible && !open
                   ? "0px"
                   : `var(${RESIZABLE_WIDTH_PROPERTY})`,
-              transitionDuration: suppressWidthTransition ? "0ms" : undefined,
             } as CSSProperties)
           : undefined
       }
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
-      {/* Content stays pinned to the right edge, so closing uncovers the chat
-          instead of sliding the tab bar under the title bar controls. The width
-          is passed through explicitly because the property does not inherit. */}
+      {isInline && !maximized ? <RightPanelResizeHandle size={props.inlineSize} /> : null}
+      {/* The width is committed at once, so the conversation reflows once per open or close.
+          Only this layer moves; a closing one stays over the conversation until it is gone.
+          The width is passed through explicitly because the property does not inherit. */}
       <div
         className={cn(
           "h-full min-h-0 w-full",
-          collapsible && "overflow-clip",
+          collapsible && open && "overflow-clip",
+          collapsible && !open && "relative z-10",
           collapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
         )}
       >
         <div
           className={cn(
-            "flex h-full min-h-0 min-w-0 flex-col",
+            "flex h-full min-h-0 min-w-0 flex-col bg-background",
+            isInline && !maximized && "border-l border-border",
             collapsible && !maximized && "shrink-0 [--resizable-width:inherit]",
+            collapsible &&
+              "[[data-panel-animations=true]_&]:transition-[opacity,translate] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
+            collapsible &&
+              open &&
+              "[[data-panel-animations=true]_&]:starting:translate-x-4 [[data-panel-animations=true]_&]:starting:opacity-0",
+            collapsible && !open && "translate-x-4 opacity-0",
           )}
           style={
-            collapsible && !maximized
-              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
-              : undefined
+            collapsible && !maximized ? { width: `var(${RESIZABLE_WIDTH_PROPERTY})` } : undefined
           }
         >
           {props.children}

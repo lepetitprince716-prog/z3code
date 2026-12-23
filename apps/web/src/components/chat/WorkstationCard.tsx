@@ -7,7 +7,7 @@ import type {
   HandoffUpdate,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronDownIcon } from "lucide-react";
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useEnvironment } from "../../state/environments";
@@ -18,6 +18,7 @@ import {
 } from "../../state/peerLinks";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { DisclosureChevron, timelineCardClassName } from "./WorkLog";
 
 export function WorkstationCard({
   environmentId,
@@ -49,7 +50,7 @@ export function WorkstationCard({
     blocked: gt`Blocked`,
     returned: gt`Returned`,
     declined: gt`Declined`,
-    cancelled: gt`Cancelled`,
+    cancelled: gt`Canceled`,
   } satisfies Record<HandoffUpdate["status"], string>;
   const latest = updates.at(-1);
   const editable = direction === "draft" && local && allowed;
@@ -77,36 +78,34 @@ export function WorkstationCard({
     [gt`Next steps`, card.brief.nextSteps],
   ] as const;
   return (
-    <div
-      data-v2-item-type="workstation_handoff"
-      className="my-2 min-w-0 rounded-xl border border-border bg-card text-sm"
-    >
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+    <div data-v2-item-type="workstation_handoff" className={timelineCardClassName}>
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-w-48 flex-1 cursor-pointer items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-icon-muted" />
           <span className="min-w-0">
-            <span
-              className={
-                expanded
-                  ? "block whitespace-pre-wrap wrap-anywhere font-medium"
-                  : "block truncate font-medium"
-              }
-            >
-              {card.brief.goal}
+            <span className="flex min-w-0 items-start gap-1">
+              <span
+                className={
+                  expanded
+                    ? "min-w-0 whitespace-pre-wrap wrap-anywhere font-medium"
+                    : "min-w-0 truncate font-medium"
+                }
+              >
+                {card.brief.goal}
+              </span>
+              <span className="flex h-[1lh] items-center">
+                <DisclosureChevron expanded={expanded} />
+              </span>
             </span>
             <span className="block truncate text-xs text-muted-foreground">
               {name} · {status}
             </span>
           </span>
-          <ChevronDownIcon
-            aria-hidden
-            className={expanded ? "size-3.5 shrink-0 rotate-180" : "size-3.5 shrink-0"}
-          />
         </button>
         {editable ? (
           <>
@@ -131,7 +130,7 @@ export function WorkstationCard({
         ) : null}
       </div>
       {expanded ? (
-        <div className="space-y-2 border-t border-border px-3 py-3 wrap-anywhere">
+        <div className="ms-7 mt-3 space-y-3 wrap-anywhere">
           <div className="text-xs text-muted-foreground">
             {card.from.providerInstanceId} · {card.from.model} →{" "}
             {latest
@@ -166,7 +165,7 @@ export function WorkstationCard({
           )}
           <References record={card} />
           {updates.map((update) => (
-            <div key={update.revision} className="space-y-1 border-t border-border pt-2">
+            <div key={update.revision} className="space-y-0.5">
               <p className="text-xs text-muted-foreground">
                 {labels[update.status]} · {update.author.providerInstanceId} · {update.author.model}
               </p>
@@ -176,7 +175,7 @@ export function WorkstationCard({
           ))}
         </div>
       ) : latest?.note ? (
-        <p className="truncate px-3 pb-2 text-muted-foreground">{latest.note}</p>
+        <p className="ms-7 mt-1 truncate text-muted-foreground">{latest.note}</p>
       ) : null}
     </div>
   );

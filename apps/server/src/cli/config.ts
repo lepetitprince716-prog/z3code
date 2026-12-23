@@ -65,7 +65,7 @@ const logWebSocketEventsFlag = Flag.Boolean("log-websocket-events").pipe(
 );
 const lanFlag = Flag.Boolean("lan").pipe(
   Flag.withDescription(
-    "Accept connections from your local network and tailnet, not only this machine.",
+    "Accept connections from your local network and tailnet, not only this workstation.",
   ),
   Flag.optional,
 );

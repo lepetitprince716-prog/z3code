@@ -65,7 +65,7 @@ export function useOpenInSystemBrowser(
       reachable = resolveReachableExternalServerUrl(environmentId, url);
     } catch {
       throw new Error(
-        m(msg`localhost:${{ port }} runs on another machine that this browser can't reach.`),
+        m(msg`localhost:${{ port }} runs on another workstation that this browser can't reach.`),
       );
     }
     await api.shell.openExternal(reachable);

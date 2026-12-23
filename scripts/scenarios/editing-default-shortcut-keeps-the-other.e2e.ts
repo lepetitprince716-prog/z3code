@@ -32,19 +32,19 @@ test(
       const search = screen.getByLabel("Search keybindings");
       await search.fill("Command Palette");
       await screen
-        .getByRole("button", "Edit shortcut for Command Palette: Toggle: Enter")
+        .getByRole("button", "Edit shortcut for Command palette: Toggle: Enter")
         .waitFor();
 
-      await search.fill("Chat: New");
-      const unchanged = screen.getByRole("button", `Edit shortcut for Chat: New: ${newChat}`, {
+      await search.fill("Thread: New");
+      const unchanged = screen.getByRole("button", `Edit shortcut for Thread: New: ${newChat}`, {
         exact: true,
       });
       await unchanged.waitFor();
-      await screen.getByRole("button", `Edit shortcut for Chat: New: ${otherShortcut}`).tap();
-      await screen.getByRole("textbox", "Keybinding for Chat: New", { exact: true }).press("F8");
+      await screen.getByRole("button", `Edit shortcut for Thread: New: ${otherShortcut}`).tap();
+      await screen.getByRole("textbox", "Shortcut for Thread: New", { exact: true }).press("F8");
       await screen.getByRole("button", "Save", { exact: true }).tap();
       await screen
-        .getByRole("button", "Edit shortcut for Chat: New: F8", { exact: true })
+        .getByRole("button", "Edit shortcut for Thread: New: F8", { exact: true })
         .waitFor();
 
       try {

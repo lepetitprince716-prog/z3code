@@ -13,7 +13,7 @@ test("A response fork gets its title in the app's language", WEB, async ({ t3, a
   await t3.open(thread);
   await expect(screen.getByText("first fixture turn complete", { exact: false })).toBeVisible();
   await screen.getByRole("button", "从这条回复分叉").first().tap();
-  const forkActions = screen.getByRole("button", "笔记 的分叉 的会话操作");
+  const forkActions = screen.getByRole("button", "笔记（分叉） 的会话操作");
 
   await app.screenshot("chinese-fork-title");
   await expect(forkActions).toBeVisible();

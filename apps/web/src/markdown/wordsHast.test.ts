@@ -52,6 +52,10 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     '<p dir="ltr">© 😀 &#x26;bogus; � &#x26; <em>a <strong>b</strong> c</em></p>',
   ],
   [
+    "*强调的中文* and *use **`React`** 组件*, *plain*",
+    '<p dir="ltr"><em data-weighted="">强调的中文</em> and <em data-weighted="">use <strong><code data-inline-code="" dir="ltr">React</code></strong> 组件</em>, <em>plain</em></p>',
+  ],
+  [
     "Open [a.ts](./a.ts) and /Users/me/b.ts:3. Run `src/b.ts`.",
     '<p dir="ltr">Open <a href="./a.ts">a.ts</a> and <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><a href="/Users/me/b.ts:3">/Users/me/b.ts:3</a>.</span> Run <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><code data-inline-code="" dir="ltr">src/b.ts</code>.</span></p>',
   ],

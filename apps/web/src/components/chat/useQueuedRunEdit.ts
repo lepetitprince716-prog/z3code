@@ -201,9 +201,9 @@ async function submitQueuedRunEdit(input: {
         },
       },
     });
-    return result._tag === "Failure" ? m(msg("Could not save the edited queued message.")) : null;
+    return result._tag === "Failure" ? m(msg("Couldn't save the edited queued message.")) : null;
   } catch (error) {
-    return thrownErrorMessage(error, m) ?? m(msg("Could not save the edited queued message."));
+    return thrownErrorMessage(error, m) ?? m(msg("Couldn't save the edited queued message."));
   }
 }
 
@@ -431,7 +431,7 @@ export function useQueuedRunEdit(input: {
       finishRemoval(false);
       toastManager.add({
         type: "error",
-        title: m(msg("Could not move the queued message to the stash")),
+        title: m(msg("Couldn't move the queued message to the stash")),
         description: m(msg("The message is still queued.")),
       });
       return false;

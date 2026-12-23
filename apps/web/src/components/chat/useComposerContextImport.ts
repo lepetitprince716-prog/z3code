@@ -89,7 +89,6 @@ async function downloadAttachmentBlob(url: string): Promise<Blob | null> {
 export function useComposerContextImport(input: {
   readonly environmentId: EnvironmentId;
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
-  readonly activeThread: ChatComposerProps["activeThread"];
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
   readonly composerDraftTarget: ChatComposerProps["composerDraftTarget"];
   readonly attachmentDraftTarget: ChatComposerProps["composerDraftTarget"];
@@ -108,7 +107,6 @@ export function useComposerContextImport(input: {
   const {
     environmentId,
     linkedEnvironments,
-    activeThread,
     activeThreadId,
     composerDraftTarget,
     attachmentDraftTarget,
@@ -188,7 +186,7 @@ export function useComposerContextImport(input: {
     if (!file) {
       const sourceConnection = readPreparedConnection(sourceEnvironmentId);
       if (!sourceConnection) {
-        fail(m(msg("The environment it came from is not connected.")));
+        fail(m(msg("The workstation it came from is not connected.")));
         return;
       }
       const result = await createAssetUrl({
@@ -203,7 +201,7 @@ export function useComposerContextImport(input: {
         const cause = result._tag === "Failure" ? Cause.squash(result.cause) : null;
         fail(
           isUnreachable(cause)
-            ? m(msg("The environment it came from is not reachable right now."))
+            ? m(msg("The workstation it came from is not reachable right now."))
             : m(msg("The original attachment is no longer available.")),
         );
         return;
@@ -382,7 +380,7 @@ export function useComposerContextImport(input: {
       const conflicts = existing !== undefined;
       switch (record.kind) {
         case "terminal": {
-          const threadId = activeThread?.id ?? activeThreadId;
+          const threadId = activeThreadId;
           if (!threadId) break;
           const imported = terminalContextDraftFromRecord(record, threadId);
           const draft = conflicts ? { ...imported, id: randomUUID() } : imported;

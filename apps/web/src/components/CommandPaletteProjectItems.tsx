@@ -1,7 +1,7 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@t3tools/shared/paletteSearch";
-import { T, useGT } from "gt-react";
+import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
@@ -12,14 +12,12 @@ import {
   type CommandPaletteProject,
   ITEM_ICON_CLASS,
 } from "./CommandPalette.logic";
-import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { COMMAND_PALETTE_META_ICON_CLASS, CommandPaletteMetaDot } from "./ThreadCommandSubtitle";
+import { MiddleTruncate } from "./ui/middle-truncate";
 
 export interface CommandPaletteProjectLocation {
   readonly kind: "local" | "remote";
   readonly label: string;
-  readonly machine: EnvironmentMachineKind;
 }
 
 interface ProjectItemsInput {
@@ -28,6 +26,16 @@ interface ProjectItemsInput {
   readonly locationByEnvironmentId: ReadonlyMap<EnvironmentId, CommandPaletteProjectLocation>;
   readonly runProject: (project: CommandPaletteProject) => Promise<void>;
   readonly pin?: (project: CommandPaletteProject) => CommandPaletteItemPin | null;
+}
+
+/** Its folder, after the machine's name when there is more than this one. */
+function projectPlace(input: ProjectItemsInput, project: CommandPaletteProject) {
+  const location = input.locationByEnvironmentId.get(project.environmentId);
+  const place =
+    location && (input.locationByEnvironmentId.size > 1 || location.kind === "remote")
+      ? `${location.label} · ${project.workspaceRoot}`
+      : project.workspaceRoot;
+  return <MiddleTruncate value={place} showTitle={false} />;
 }
 
 /** A grouped project shows a nested checkout's icon when its own has none, as the sidebar does. */
@@ -62,23 +70,14 @@ export function buildProjectSearchItems(input: ProjectItemsInput, resolve: Messa
         },
         resolve,
       ).searchTerms,
-    renderDescription: (project) => {
+    describe: (project) => {
       const members = membersOf(project);
-      const metadata = buildCommandPaletteProjectMetadata(
-        {
-          projects: members,
-          locationByEnvironmentId: input.locationByEnvironmentId,
-        },
+      if (members.length === 1) return projectPlace(input, project);
+      const { environmentLabels } = buildCommandPaletteProjectMetadata(
+        { projects: members, locationByEnvironmentId: input.locationByEnvironmentId },
         resolve,
       );
-      return members.length > 1 ? (
-        <span className="truncate">{metadata.environmentLabels.join(" · ")}</span>
-      ) : (
-        <ProjectLocationDescription
-          location={input.locationByEnvironmentId.get(project.environmentId)}
-          workspaceRoot={project.workspaceRoot}
-        />
-      );
+      return environmentLabels.join(" · ");
     },
     icon: projectFaviconIcon(input),
     runProject: input.runProject,
@@ -86,13 +85,19 @@ export function buildProjectSearchItems(input: ProjectItemsInput, resolve: Messa
   });
 }
 
-/** Projects as targets of the "New thread in..." submenu. */
+const NEW_THREAD_IN_PREFIX = "new-thread-in";
+
+export const newThreadInValue = (project: Pick<CommandPaletteProject, "environmentId" | "id">) =>
+  `${NEW_THREAD_IN_PREFIX}:${project.environmentId}:${project.id}`;
+
+/** Projects as targets of the "New thread in…" submenu. */
 export function buildNewThreadInProjectItems(
   input: ProjectItemsInput & { readonly currentProjectKey: string | null },
+  resolve: MessageResolver = m,
 ) {
   return buildProjectActionItems({
     projects: input.projects,
-    valuePrefix: "new-thread-in",
+    valuePrefix: NEW_THREAD_IN_PREFIX,
     searchTerms: (project) => {
       const group = input.projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
       const location = input.locationByEnvironmentId.get(project.environmentId);
@@ -104,52 +109,13 @@ export function buildNewThreadInProjectItems(
         ...(location ? [location.label] : []),
       ];
     },
-    renderDescription: (project) => (
-      <ProjectLocationDescription
-        location={input.locationByEnvironmentId.get(project.environmentId)}
-        workspaceRoot={project.workspaceRoot}
-        current={input.currentProjectKey === `${project.environmentId}:${project.id}`}
-      />
-    ),
+    describe: (project) =>
+      input.currentProjectKey === `${project.environmentId}:${project.id}`
+        ? resolve(msg({ context: "this project is the current one" })`Current`)
+        : projectPlace(input, project),
     icon: projectFaviconIcon(input),
+    rootTitle: (project) => resolve(msg`New thread in ${{ project: project.displayName }}`),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
   });
-}
-
-function ProjectLocationDescription(props: {
-  readonly location: CommandPaletteProjectLocation | undefined;
-  readonly workspaceRoot: string;
-  readonly current?: boolean;
-}) {
-  const gt = useGT();
-  const location: CommandPaletteProjectLocation = props.location ?? {
-    kind: "remote",
-    label: gt({ context: "machine location" })`Remote`,
-    machine: "server",
-  };
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      {props.current ? (
-        <>
-          <span className="shrink-0">
-            <T context="this project is the current one">Current</T>
-          </span>
-          <CommandPaletteMetaDot />
-        </>
-      ) : null}
-      <span className="inline-flex min-w-0 items-center gap-1">
-        {location.kind === "remote" ? (
-          <EnvironmentMachineIcon
-            aria-hidden
-            kind={location.machine}
-            className={COMMAND_PALETTE_META_ICON_CLASS}
-          />
-        ) : null}
-        <span className="truncate">{location.label}</span>
-      </span>
-      <CommandPaletteMetaDot />
-      <span className="min-w-0 flex-1 truncate">{props.workspaceRoot}</span>
-    </span>
-  );
 }

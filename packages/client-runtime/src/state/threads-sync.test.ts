@@ -307,7 +307,7 @@ const makeHarness = Effect.fn("TestEnvironmentThreads.makeHarness")(function* (o
       historyController.loadEarlier(TARGET.environmentId, THREAD_ID, undefined, anchorId),
     loadEarlier: (
       throughEntryId?: string,
-      range?: { readonly detach?: boolean; readonly gapSeamItemId?: string },
+      range?: ThreadHistoryController.ThreadHistoryRangeRequest,
     ) =>
       historyController.loadEarlier(
         TARGET.environmentId,
@@ -844,6 +844,39 @@ describe("EnvironmentThreads", () => {
           ...(hasEarlierUserMessage ? { hasEarlierUserMessage: true } : {}),
         }),
       );
+    it.effect("leaves the browser a turn between receiving a page and applying it", () =>
+      Effect.gen(function* () {
+        const older = command("work-0", "completed", 0, 0);
+        const tail = command("work-1", "completed", 0, 1);
+        const rowsWhenBrowserRan: number[] = [];
+        const harness = yield* makeHarness({
+          cached: cachedItem(tail),
+          cachedHistory: { historyCursor: "1", hasMoreHistory: true },
+          historyHttpClient: HttpClient.make((request) =>
+            Effect.gen(function* () {
+              const response = historyPage(request, [localRow(older, 0)], null);
+              const body = yield* response.arrayBuffer.pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    setImmediate(() => {
+                      const { data } = SubscriptionRef.getUnsafe(harness.threadState);
+                      rowsWhenBrowserRan.push(Option.getOrThrow(data).visibleTurnItems.length);
+                    });
+                  }),
+                ),
+                Effect.cached,
+              );
+              Object.defineProperty(response, "arrayBuffer", { value: body });
+              return response;
+            }),
+          ),
+        });
+        expect(yield* harness.loadEarlier()).toEqual({ _tag: "loaded" });
+        const { data } = yield* SubscriptionRef.get(harness.threadState);
+        expect(Option.getOrThrow(data).visibleTurnItems).toHaveLength(2);
+        expect(rowsWhenBrowserRan).toEqual([1]);
+      }),
+    );
     it.effect("loads a long unwrapped turn through its user message and resumes failed pages", () =>
       Effect.gen(function* () {
         const prompt = {
@@ -903,8 +936,9 @@ describe("EnvironmentThreads", () => {
         expect(requests.slice(1, 3)).toEqual(["925", "925"]);
         expect(yield* harness.loadEarlier()).toEqual({
           _tag: "error",
-          message: "History did not advance.",
+          error: ["Couldn't load earlier activity."],
         });
+        expect(requests.at(-1)).toBe("before-user");
         expect((yield* SubscriptionRef.get(harness.threadState)).history.loading).toBe(false);
       }),
     );
@@ -1080,6 +1114,40 @@ describe("EnvironmentThreads", () => {
         ).toEqual([1, 2, 3]);
         expect(state.history.historyCursor).toBe("older");
         expect(requests).toEqual(["first", "second", "second"]);
+      }),
+    );
+
+    it.effect("jumps to a step in the deferred work of a known run", () =>
+      Effect.gen(function* () {
+        const runId = RunId.make("run-steps");
+        const anchor = {
+          ...command("anchor", "completed", 0, 1),
+          runId,
+          deferredWork: { cursor: "work", itemCount: 2, lastOrdinal: 3 },
+        };
+        const harness = yield* makeHarness({
+          cached: cachedItem(anchor),
+          cachedHistory: { historyCursor: "older", hasMoreHistory: true },
+          historyHttpClient: HttpClient.make((request, url) => {
+            expect(url.searchParams.get("cursor")).toBe("work");
+            return Effect.succeed(
+              historyPage(
+                request,
+                [2, 3].map((ordinal) =>
+                  localRow({ ...command(`step-${ordinal}`, "completed", 0, ordinal), runId }, 0),
+                ),
+                null,
+              ),
+            );
+          }),
+        });
+        expect(yield* harness.loadEarlier("step-2", { runId })).toEqual({ _tag: "loaded" });
+        const { data } = yield* SubscriptionRef.get(harness.threadState);
+        expect(Option.getOrThrow(data).visibleTurnItems.map((row) => row.sourceItemId)).toEqual([
+          "anchor",
+          "step-2",
+          "step-3",
+        ]);
       }),
     );
 
@@ -2184,7 +2252,7 @@ describe("EnvironmentThreads", () => {
       );
 
       expect(Option.getOrThrow(state.data)).toEqual(BASE_PROJECTION);
-      expect(Option.getOrThrow(state.error)).toBe("stream failed");
+      expect(Option.getOrThrow(state.error)).toEqual(["stream failed"]);
       expect(yield* Ref.get(harness.retryCount)).toBe(0);
 
       yield* harness.replaceSession;
@@ -2226,7 +2294,7 @@ describe("EnvironmentThreads", () => {
           Option.isSome(value.error),
         );
         expect(failed.status).toBe("empty");
-        expect(Option.getOrThrow(failed.error)).toBe("Could not synchronize the thread.");
+        expect(Option.getOrThrow(failed.error)).toEqual(["Couldn't synchronize the thread."]);
 
         yield* TestClock.adjust("60 seconds");
         expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(2);

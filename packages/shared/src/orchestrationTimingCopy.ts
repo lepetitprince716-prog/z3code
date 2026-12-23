@@ -3,10 +3,7 @@ import type { M } from "gt-i18n";
 
 /** @public */
 export function formatDuration(durationMs: number, resolve: M = mFallback): string {
-  if (!Number.isFinite(durationMs) || durationMs < 0) return resolve(msg`${{ ms: 0 }}ms`);
-  if (durationMs < 1_000) {
-    return resolve(msg`${{ ms: Math.max(1, Math.round(durationMs)) }}ms`);
-  }
+  if (!Number.isFinite(durationMs) || durationMs < 1_000) return resolve(msg("under 1s"));
   if (durationMs < 10_000) {
     return resolve(msg`${{ seconds: Math.round(durationMs / 100) / 10 }}s`);
   }

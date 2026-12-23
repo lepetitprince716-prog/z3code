@@ -35,8 +35,8 @@ export function useScopedModelDisabledReason(
         (entry) => entry.environmentId === candidate.environmentId,
       );
       const unavailable = environment
-        ? gt`This model is unavailable on ${{ environment: environment.label }}. Select that environment to choose its model separately.`
-        : gt`This model is unavailable on a selected environment. Select that environment to choose its model separately.`;
+        ? gt`This model is unavailable on ${{ environment: environment.label }}. Select that workstation to choose its model separately.`
+        : gt`This model is unavailable on a selected workstation. Select that workstation to choose its model separately.`;
       const generator = textGeneratorForSelection(candidate.settings, instanceId);
       if (shownGenerator !== undefined || generator !== undefined) {
         // Only the shown environment's model list is loaded; elsewhere it must reach the same API.

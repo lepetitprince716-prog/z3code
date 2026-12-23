@@ -60,8 +60,7 @@ export function DatabaseStorageNotice({
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "command",
-      unavailableMessage: msg("Clipboard API is unavailable while copying command."),
-      failureMessage: msg("Failed to copy command to the clipboard."),
+      failureMessage: msg("Couldn't copy command to the clipboard."),
     },
   });
   const visible = recommendations
@@ -84,14 +83,14 @@ export function DatabaseStorageNotice({
         description={
           visible.every((recommendation) => recommendation.reclaimable)
             ? gt`These databases still hold space freed by history cleanup.`
-            : gt`These databases still hold space freed by history cleanup. Stop the server on each machine before running the repair command.`
+            : gt`These databases still hold space freed by history cleanup. Stop z3code on each workstation before running the command.`
         }
       />
       {visible.map(({ environmentId, status, label, reclaimable }) => {
         const dismiss = (
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             onClick={() => setDismissed((current) => [...current, environmentId])}
           >
             <T>Dismiss</T>
@@ -114,7 +113,7 @@ export function DatabaseStorageNotice({
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   onClick={() => copyToClipboard(status.compactCommand, undefined)}
                 >
                   <T>Copy command</T>
@@ -165,11 +164,8 @@ function ReclaimRow({
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: gt`Could not reclaim space on ${{ environment: label }}`,
-      description:
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`An error occurred.`,
+      title: gt`Couldn't reclaim space on ${{ environment: label }}`,
+      description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
     });
   };
   return (
@@ -184,7 +180,7 @@ function ReclaimRow({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={restarting}
             onClick={() => setConfirming(true)}
           >

@@ -9,7 +9,8 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
-import { lazy, memo, Suspense, useEffect } from "react";
+import { type ComponentProps, type ComponentType, lazy, memo, Suspense, useEffect } from "react";
+import { create } from "zustand";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { preloadChunk, trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
@@ -26,11 +27,28 @@ import { useEnvironmentScope } from "../state/session";
 import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/terminalSessions";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
+import type ThreadTerminalDrawer from "./ThreadTerminalDrawer";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
-const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
+const loadThreadTerminalDrawer = async () => {
+  const module = await import("./ThreadTerminalDrawer");
+  useDrawerCode.setState({ Drawer: module.default, loaded: true });
+  return module;
+};
 
-const ThreadTerminalDrawer = lazy(() => trackRequiredChunkLoad(loadThreadTerminalDrawer));
+/**
+ * Suspense shows the drawer in a commit of its own, up to 300 ms after its code. Taken from a store
+ * once it is here, the drawer shows at once and in one commit with what it pushes aside.
+ */
+const useDrawerCode = create<{
+  readonly Drawer: ComponentType<ComponentProps<typeof ThreadTerminalDrawer>>;
+  readonly loaded: boolean;
+}>(() => ({
+  Drawer: lazy(() => trackRequiredChunkLoad(loadThreadTerminalDrawer)),
+  loaded: false,
+}));
+
+export const useThreadTerminalDrawerLoaded = () => useDrawerCode((state) => state.loaded);
 
 export function preloadThreadTerminalDrawer(): void {
   preloadChunk(loadThreadTerminalDrawer);
@@ -76,6 +94,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   onAddTerminalContext,
 }: PersistentThreadTerminalDrawerProps) {
   const messages = useMessages();
+  const code = useDrawerCode();
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalActions = useThreadTerminalActions(threadRef);
   const serverThread = useQuietThreadShell(threadRef);
@@ -209,16 +228,26 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   return (
     <Suspense fallback={null}>
       <div
+        // The height is committed at once, so the conversation reflows once per open or close.
+        // Only the inner layer moves; a closing one stays over the conversation until it is gone.
         className={cn(
-          "grid shrink-0 overflow-clip",
-          active ? (visible ? "grid-rows-[1fr]" : "grid-rows-[0fr]") : "hidden",
-          active &&
-            "[[data-panel-animations=true]_&]:transition-[grid-template-rows] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
-          active && visible && "[[data-panel-animations=true]_&]:starting:grid-rows-[0fr]!",
+          !active && "hidden",
+          active && (visible ? "shrink-0 overflow-clip" : "relative z-45 h-0"),
         )}
       >
-        <div className="min-h-0 overflow-clip">
-          <ThreadTerminalDrawer
+        <div
+          className={cn(
+            active &&
+              "[[data-panel-animations=true]_&]:transition-[opacity,translate,visibility] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
+            active &&
+              visible &&
+              "[[data-panel-animations=true]_&]:starting:translate-y-4 [[data-panel-animations=true]_&]:starting:opacity-0",
+            active &&
+              !visible &&
+              "pointer-events-none invisible absolute inset-x-0 bottom-0 opacity-0",
+          )}
+        >
+          <code.Drawer
             threadRef={threadRef}
             threadId={threadId}
             cwd={cwd}
@@ -291,6 +320,7 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
   closeShortcutLabel,
 }: PersistentThreadTerminalPanelProps) {
   const messages = useMessages();
+  const code = useDrawerCode();
   const serverThread = useQuietThreadShell(threadRef);
   const draftThread = useComposerDraftStore((store) => store.getDraftThreadByRef(threadRef));
   const projectRef = serverThread
@@ -352,7 +382,7 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
 
   return (
     <Suspense fallback={null}>
-      <ThreadTerminalDrawer
+      <code.Drawer
         mode="panel"
         visible={visible}
         threadRef={threadRef}

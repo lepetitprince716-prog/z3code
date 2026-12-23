@@ -25,7 +25,7 @@ const workstation = Effect.fn("workstations.start")(function* (host: string) {
     cwd: home,
     env: { PATH: (yield* HostProcess.Environment).PATH, HOME: home, TMPDIR: home },
     onLine: (line) => {
-      const value = /^Token:\s*(\S+)/.exec(line)?.[1];
+      const value = /^Pairing code:\s*(\S+)/.exec(line)?.[1];
       return value ? Deferred.succeed(token, value).pipe(Effect.asVoid) : Effect.void;
     },
   });
@@ -56,7 +56,7 @@ async function pair(home: URL, peer: URL) {
     await Promise.all([receive(home), page.goto(new URL("/settings/connections", home).href)]);
     await page.getByRole("button", { name: "Add workstation", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add workstation", exact: true });
-    await dialog.getByLabel("Pairing link or host").fill(peer.href);
+    await dialog.getByLabel("Pairing link or address").fill(peer.href);
     await dialog.getByLabel("Name on this device").fill("Build machine");
     // A browser session and a task link are independent. The latter is tested by drive.ts.
     await dialog.getByRole("checkbox", { name: /Send tasks from here/ }).uncheck();

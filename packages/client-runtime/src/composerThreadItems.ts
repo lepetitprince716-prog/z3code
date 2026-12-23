@@ -1,3 +1,4 @@
+import { sideChatTitle } from "./contractLabels.ts";
 import {
   isListedThreadLineage,
   type EnvironmentId,
@@ -111,7 +112,7 @@ export function matchComposerThreadItems(
         id: `thread:${shell.environmentId}:${shell.id}`,
         type: "thread",
         thread: { environmentId: shell.environmentId, threadId: shell.id },
-        label: shell.title,
+        label: isOwnSideChat(shell) ? sideChatTitle(shell.title, resolve) : shell.title,
         description: isOwnSideChat(shell)
           ? resolve(msg("Side chat"))
           : machine === undefined
@@ -171,6 +172,6 @@ export function matchComposerEnvironmentItems(
       environmentId: environment.environmentId,
       machine: environment.machine,
       label: environment.label,
-      description: resolve(msg({ context: "noun, search result type" })`Machine`),
+      description: resolve(msg({ context: "noun, search result type" })`Workstation`),
     }));
 }

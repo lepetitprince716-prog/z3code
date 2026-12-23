@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { ComposerContextLabel } from "./ComposerContextLabel";
+import { COMPOSER_CONTEXT_FIXED_CLASS, ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -43,7 +43,9 @@ import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
 import {
   type EnvMode,
   type EnvironmentOption,
-  resolveContextStripLabelsCompact,
+  CONTEXT_STRIP_YIELD_ORDER,
+  type ContextStripLabelKind,
+  resolveContextStripCollapsedKinds,
   resolveCurrentWorkspaceLabel,
   resolveEnvModeLabel,
   resolveLockedWorkspaceLabel,
@@ -64,6 +66,7 @@ import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
+  THREAD_DETAILS_PANEL_SELECT_ICON_CLASS,
 } from "./chat/threadDetailsPanelStyles";
 import { ComposerControl } from "./chat/ComposerControl";
 import {
@@ -76,7 +79,6 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "./ui/menu";
-import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -89,7 +91,7 @@ const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);
 
 export interface BranchToolbarHandle {
-  openBranchPicker: () => void;
+  toggleBranchPicker: () => void;
   usePreviousWorktree: () => void;
 }
 
@@ -136,17 +138,16 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string)
       const clipboardPath = formatFilePathForClipboard(workspacePath);
       void writeTextToClipboard(clipboardPath, {
         target: "workspace path",
-        unavailableMessage: msg("Clipboard API is unavailable while copying workspace path."),
-        failureMessage: msg("Failed to copy workspace path to the clipboard."),
+        failureMessage: msg("Couldn't copy workspace path to the clipboard."),
       }).then(undefined, (error: unknown) => {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: resolveMessage(msg("Failed to copy path")),
+            title: resolveMessage(msg("Couldn't copy path")),
             description: isClipboardApiUnavailableError(error)
-              ? resolveMessage(msg("Clipboard API is unavailable while copying workspace path."))
+              ? resolveMessage(msg("Your browser blocked clipboard access."))
               : isClipboardWriteError(error)
-                ? resolveMessage(msg("Failed to copy workspace path to the clipboard."))
+                ? resolveMessage(msg("Couldn't copy workspace path to the clipboard."))
                 : (thrownErrorMessage(error, resolveMessage) ??
                   resolveMessage(msg("An error occurred."))),
           }),
@@ -248,7 +249,7 @@ const RunContextSelector = memo(function RunContextSelector({
           : workspaceLabel
       }
     >
-      <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
+      <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5 shrink-0"} />
     </SharedTooltipTrigger>
   );
   const environmentIcon = (
@@ -260,31 +261,31 @@ const RunContextSelector = memo(function RunContextSelector({
         kind={activeEnvironment?.machine ?? "server"}
         // Wide machine glyphs need a little more box to match the square row icons.
         className={
-          isPanel ? cn(THREAD_DETAILS_PANEL_ICON_CLASS, "-mx-px size-4.5") : "size-3 shrink-0"
+          isPanel ? cn(THREAD_DETAILS_PANEL_ICON_CLASS, "-mx-px size-4.5") : "size-3.5 shrink-0"
         }
       />
     </SharedTooltipTrigger>
   );
   const icon = showEnvironmentIndicator ? environmentIcon : workspaceIcon;
-  const triggerContent = (
+  const content = (
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
         {showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel}
       </ComposerContextLabel>
-      {/* Trailing in the panel, so every row label starts on the same edge. */}
-      {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
     </>
   );
+  // Trailing in the panel, so every row label starts on the same edge.
+  const trailingIcon = isPanel && showEnvironmentIndicator ? workspaceIcon : null;
 
   if (isLocked) {
     return (
       <span
-        className={cn(
-          "inline-flex h-7 min-w-0 max-w-[48%] flex-initial items-center justify-start gap-1 rounded-md border border-transparent px-1.75 font-normal text-foreground/70 text-sm sm:h-6 sm:text-xs dark:text-muted-foreground",
-          isPanel && "max-w-full",
-          isPanel && THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
-        )}
+        className={
+          isPanel
+            ? cn("inline-flex items-center", THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS)
+            : cn(COMPOSER_CONTEXT_FIXED_CLASS, "max-w-1/2 flex-initial")
+        }
         onContextMenu={handleContextMenu}
         aria-label={
           isPanel
@@ -295,7 +296,12 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         data-composer-context-control
       >
-        {triggerContent}
+        {content}
+        {trailingIcon ? (
+          <span className={cn(THREAD_DETAILS_PANEL_SELECT_ICON_CLASS, "-mr-2.5")}>
+            {trailingIcon}
+          </span>
+        ) : null}
       </span>
     );
   }
@@ -303,8 +309,8 @@ const RunContextSelector = memo(function RunContextSelector({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger
-        render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
-        className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
+        render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="strip" />}
+        className={isPanel ? undefined : "min-w-0 max-w-1/2 flex-initial justify-start"}
         onContextMenu={handleContextMenu}
         onMouseDownCapture={
           isPanel
@@ -326,11 +332,12 @@ const RunContextSelector = memo(function RunContextSelector({
           !workspaceModesLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
-        {triggerContent}
+        {content}
+        {trailingIcon}
       </MenuTrigger>
       <MenuPopup
         align="start"
-        side={isPanel ? "bottom" : "top"}
+        side="bottom"
         className={
           isPanel
             ? "w-(--anchor-width)"
@@ -376,8 +383,8 @@ const RunContextSelector = memo(function RunContextSelector({
                         value={env.environmentId}
                         closeOnClick
                       >
-                        <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+                        <span className="flex w-full min-w-0 items-center gap-2">
+                          <EnvironmentMachineIcon kind={env.machine} className="shrink-0" />
                           <span className="min-w-0 flex-1 truncate">{env.label}</span>
                           <ProjectPinButton
                             name={env.label}
@@ -415,18 +422,14 @@ const RunContextSelector = memo(function RunContextSelector({
                 value="local"
                 closeOnClick
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {activeWorktreePath ? (
-                    <FolderGitIcon className="size-3" />
-                  ) : (
-                    <FolderIcon className="size-3" />
-                  )}
+                <span className="flex min-w-0 items-center gap-2">
+                  {activeWorktreePath ? <FolderGitIcon /> : <FolderIcon />}
                   <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-3" />
+                <span className="flex min-w-0 items-center gap-2">
+                  <FolderGit2Icon />
                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
                 </span>
               </MenuRadioItem>
@@ -446,6 +449,8 @@ const RunContextSelector = memo(function RunContextSelector({
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
 const COMPOSER_CONTEXT_MOTION_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
+// Room for the end of a branch name, which stays whole, and the start that tells it from others.
+const MIN_BRANCH_LABEL_WIDTH_PX = 88;
 
 /** A hidden or squeezed label's scrollWidth loses its tail, causing label/icon flapping. */
 function labelTextWidth(label: HTMLElement, range: Range): number {
@@ -496,15 +501,15 @@ function animateLabelWidths(
 }
 
 /**
- * Whether the strip's labels must collapse to icons. The strip is measured when
+ * How many kinds of the strip's labels collapse to icons. The strip is measured when
  * it, a control group or a hosted control resizes, when its text or children
  * change, and when fonts load, which covers everything the widths depend on.
  */
-function useLabelsOverflow(): readonly [
+function useCollapsedLabelKinds(): readonly [
   attach: (element: HTMLDivElement | null) => (() => void) | undefined,
-  overflows: boolean,
+  collapsed: number,
 ] {
-  const [overflows, setOverflows] = useState(false);
+  const [collapsed, setCollapsed] = useState(0);
 
   const attach = (current: HTMLDivElement | null) => {
     if (!current) return;
@@ -512,7 +517,7 @@ function useLabelsOverflow(): readonly [
 
     const measure = () => {
       // The committed attribute, not render state, so a stale closure cannot misread it.
-      const compact = current.hasAttribute("data-compact");
+      const committed = current.dataset.compact?.split(" ").length ?? 0;
       const stripWidth = current.clientWidth;
       if (stripWidth === 0) return;
       const stripStyle = getComputedStyle(current);
@@ -550,21 +555,30 @@ function useLabelsOverflow(): readonly [
       }
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
-      for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
-        needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
-      }
-      const nextOverflows = resolveContextStripLabelsCompact({
-        compact,
-        neededWidth: needed,
+      const labels = Array.from(
+        current.querySelectorAll<HTMLElement>(COMPOSER_CONTEXT_LABEL_SELECTOR),
+        (label) => {
+          needed -= label.getBoundingClientRect().width;
+          return {
+            kind: label.dataset.composerLabel as ContextStripLabelKind,
+            width: labelTextWidth(label, range),
+          };
+        },
+      );
+      const next = resolveContextStripCollapsedKinds({
+        collapsed: committed,
+        labels,
+        fixedWidth: needed,
+        minBranchWidth: MIN_BRANCH_LABEL_WIDTH_PX,
         availableWidth: available,
       });
-      if (nextOverflows === compact) return;
+      if (next === committed) return;
       const previousRects = new Map(
         Array.from(current.querySelectorAll<HTMLElement>(COMPOSER_CONTEXT_LABEL_SELECTOR)).map(
           (label) => [label, label.getBoundingClientRect()] as const,
         ),
       );
-      flushSync(() => setOverflows(nextOverflows));
+      flushSync(() => setCollapsed(next));
       animateLabelWidths(previousRects, labelAnimations);
     };
 
@@ -601,7 +615,7 @@ function useLabelsOverflow(): readonly [
     };
   };
 
-  return [attach, overflows] as const;
+  return [attach, collapsed] as const;
 }
 
 export const BranchToolbar = memo(function BranchToolbar({
@@ -663,7 +677,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   useImperativeHandle(
     ref,
     () => ({
-      openBranchPicker: () => branchSelectorRef.current?.open(),
+      toggleBranchPicker: () => branchSelectorRef.current?.toggle(),
       usePreviousWorktree: () => {
         if (!showGitControls || !canUsePreviousWorktree || !previousWorktreeSeed) return;
         onUsePreviousWorktree();
@@ -690,7 +704,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     activeEnvironment: activeEnvironmentOption,
     canPickEnvironment: hasMultipleEnvironments,
   });
-  const [attachStrip, labelsOverflow] = useLabelsOverflow();
+  const [attachStrip, collapsedKinds] = useCollapsedLabelKinds();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) return null;
@@ -749,8 +763,12 @@ export const BranchToolbar = memo(function BranchToolbar({
   return (
     <ComposerSurface.ContextStrip
       ref={attachStrip}
-      data-compact={labelsOverflow ? "" : undefined}
-      className={cn("gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground")}
+      data-compact={
+        collapsedKinds === 0
+          ? undefined
+          : CONTEXT_STRIP_YIELD_ORDER.slice(0, collapsedKinds).join(" ")
+      }
+      className="gap-1 text-sm max-sm:gap-0 max-sm:pe-1"
     >
       {showGitControls ? (
         <div className="contents @xl/composer-surface:hidden">
@@ -776,27 +794,17 @@ export const BranchToolbar = memo(function BranchToolbar({
       {showGitControls || showEnvironmentIndicator ? (
         <div
           className={cn(
-            "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
+            "min-w-0 items-center gap-1",
             showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
-            "flex-1",
           )}
         >
           {showEnvironmentIndicator && availableEnvironments && (
-            <>
-              <BranchToolbarEnvironmentSelector
-                envLocked={envLocked}
-                environmentId={environmentId}
-                availableEnvironments={availableEnvironments}
-                {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
-              />
-              {showGitControls ? (
-                <Separator
-                  orientation="vertical"
-                  className="mx-0.5 h-3.5!"
-                  data-composer-context-control
-                />
-              ) : null}
-            </>
+            <BranchToolbarEnvironmentSelector
+              envLocked={envLocked}
+              environmentId={environmentId}
+              availableEnvironments={availableEnvironments}
+              {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
+            />
           )}
           {showGitControls ? (
             <BranchToolbarEnvModeSelector
@@ -823,21 +831,24 @@ export const BranchToolbar = memo(function BranchToolbar({
       {!showGitControls ? null : !showBranchControls ? (
         startsNewWorktree ? (
           <span
-            className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"
+            className="min-w-0 truncate px-2 group-data-[compact~=note]/composer-context:px-0"
             data-composer-context-control
           >
-            {plainProjectBaseBranch === ""
-              ? m(msg("Each repository starts from its own default branch"))
-              : m(
-                  msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
-                )}
+            <ComposerContextLabel kind="note">
+              {plainProjectBaseBranch === ""
+                ? m(msg("Each repository starts from its own default branch"))
+                : m(
+                    msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
+                  )}
+            </ComposerContextLabel>
           </span>
         ) : null
       ) : (
         <BranchToolbarBranchSelector
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}
-          className="min-w-0 flex-initial justify-end @xl/composer-surface:ml-auto"
+          // Next to it, only this one is cut.
+          className="min-w-0 shrink-999"
           environmentId={environmentId}
           threadId={threadId}
           {...(draftId ? { draftId } : {})}

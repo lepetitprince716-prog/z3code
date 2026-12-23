@@ -1,7 +1,10 @@
 import type { OrchestrationV2Run, WorktreeSetupSnapshot } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;
+type SetupRun = Pick<
+  OrchestrationV2Run,
+  "startedAt" | "completedAt" | "status" | "userMessageId" | "requestedAt"
+>;
 
 export function resolveVisibleWorktreeSetup(input: {
   live: WorktreeSetupSnapshot | null;
@@ -27,7 +30,9 @@ export function resolveVisibleWorktreeSetup(input: {
     sentAt.size > 1 ? Math.max(...[...sentAt.values()].map((at) => Date.parse(at))) : null;
   if (latestFollowUp !== null && !worktreeSetupSettledAfter(snapshot, latestFollowUp)) return null;
   if (snapshot.phase !== "done") return snapshot;
-  if (!input.runs.some((run) => run.startedAt !== null)) return snapshot;
+  // It bridges the wait for the agent, which also ends when the agent could not start.
+  if (!input.runs.some((run) => run.startedAt !== null || run.completedAt !== null))
+    return snapshot;
   return snapshot.stages.some((stage) => stage.status === "failed") ? snapshot : null;
 }
 

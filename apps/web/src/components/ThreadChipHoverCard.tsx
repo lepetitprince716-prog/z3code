@@ -8,7 +8,7 @@ import { useEnvironmentProviders } from "~/state/environments";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { ThreadHoverCard } from "./ThreadHoverCard";
+import { ThreadHoverCard, ThreadHoverCardLine } from "./ThreadHoverCard";
 import { MiddleTruncate } from "./ui/middle-truncate";
 
 type ChipProject = NonNullable<ReturnType<typeof useProject>>;
@@ -39,34 +39,34 @@ export function ThreadChipHoverCard(props: {
   return (
     <ThreadHoverCard title={props.title}>
       {props.project ? (
-        <div className="flex min-w-0 items-center gap-2">
-          <ProjectFavicon project={props.project} className="size-3 shrink-0" />
-          <div className="min-w-0 truncate text-foreground/75">{props.project.title}</div>
-        </div>
+        <ThreadHoverCardLine
+          icon={<ProjectFavicon project={props.project} className="size-3.5 shrink-0" />}
+        >
+          {props.project.title}
+        </ThreadHoverCardLine>
       ) : null}
       {shell?.branch ? (
-        <div className="flex min-w-0 items-center gap-2">
-          <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />
+        <ThreadHoverCardLine icon={<GitBranchIcon aria-hidden />}>
           <MiddleTruncate value={shell.branch} className="flex" />
-        </div>
+        </ThreadHoverCardLine>
       ) : null}
       {provider && modelLabel ? (
-        <div className="flex min-w-0 items-center gap-2">
-          <ProviderInstanceIcon
-            driverKind={provider.driver}
-            displayName={resolveProviderInstanceDisplayName(provider)}
-            iconClassName="size-3 shrink-0 opacity-60"
-          />
-          <div className="min-w-0 truncate text-foreground/75">{modelLabel}</div>
-        </div>
+        <ThreadHoverCardLine
+          icon={
+            <ProviderInstanceIcon
+              driverKind={provider.driver}
+              displayName={resolveProviderInstanceDisplayName(provider)}
+              iconClassName="size-3.5 shrink-0"
+            />
+          }
+        >
+          {modelLabel}
+        </ThreadHoverCardLine>
       ) : null}
       {props.unreadable ? (
-        <div className="flex min-w-0 items-start gap-2 text-warning">
-          <CircleAlertIcon aria-hidden className="mt-0.5 size-3 shrink-0 stroke-current" />
-          <div className="min-w-0 flex-1 wrap-break-word">
-            {gt`On another machine, so this machine's agent can't read it. Remove it or switch back to send.`}
-          </div>
-        </div>
+        <ThreadHoverCardLine wraps icon={<CircleAlertIcon aria-hidden />}>
+          {gt`On another workstation, so this workstation's agent can't read it. Remove it or switch back to send.`}
+        </ThreadHoverCardLine>
       ) : null}
     </ThreadHoverCard>
   );

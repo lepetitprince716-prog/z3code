@@ -24,10 +24,7 @@ test(
           '{"defaultThreadEnvMode":"local"}',
         );
         yield* run("git", ["init", "--initial-branch=main"], { cwd: repository });
-        const { stdout } = yield* makeState(T3_HOME).cli(["project", "add", folder]);
-        const projectId = /Added project (\S+) /.exec(stdout)?.[1];
-        if (!projectId) throw new Error("The fixture project was not added");
-        t3.trackProject(projectId);
+        yield* makeState(T3_HOME).cli(["project", "add", folder]);
         return repository;
       }),
     );

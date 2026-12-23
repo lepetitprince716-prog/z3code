@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+
+import { emulatePhone } from "../../test/phone";
+import { fakeTimers } from "../../test/render";
 import { createWorkspaceFocusController } from "./workspaceFocus";
 
 function setup() {
@@ -120,6 +123,57 @@ describe("workspace area focus", () => {
     else control.remove();
     const expected = destination === "composer" ? composer.button : area.button;
     await vi.waitFor(() => expect(document.activeElement).toBe(expected));
+  });
+
+  it("keeps its place where a pressed control gives way to what it brought", async () => {
+    using fixture = setup();
+    const settings = fixture.area("settings", 1);
+    const place = document.createElement("div");
+    place.dataset.workspaceFocusPlace = "";
+    place.innerHTML = "<button>Reconnect</button>";
+    settings.element.append(place);
+    place.querySelector("button")!.focus();
+    using _timers = fakeTimers();
+    place.textContent = "Loading";
+    vi.advanceTimersToNextFrame();
+    expect(document.activeElement).toBe(document.body);
+    place.innerHTML = "<button>Refresh</button>";
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Refresh"));
+  });
+
+  it("stays in the dialog a popup was opened from, not behind it", async () => {
+    using fixture = setup();
+    fixture.area("composer", 2);
+    const list = fixture.append('<div role="dialog" tabindex="-1"></div>');
+    fixture.area("sidebar", 0, list);
+    const filter = fixture.append('<div role="listbox"><button>All projects</button></div>');
+    filter.querySelector("button")!.focus();
+    filter.remove();
+    await vi.waitFor(() => expect(document.activeElement).toBe(list));
+  });
+
+  it("leaves the message input alone when a popup closes under a finger", () => {
+    using fixture = setup();
+    using _phone = emulatePhone();
+    fixture.area("composer", 2);
+    const picker = fixture.append('<div role="listbox"><button>Model</button></div>');
+    picker.querySelector("button")!.focus();
+    using _timers = fakeTimers();
+    picker.remove();
+    vi.advanceTimersToNextFrame();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("returns focus to the conversation instead of the message input under a finger", async () => {
+    using fixture = setup();
+    using _phone = emulatePhone();
+    const conversation = fixture.area("conversation", 1);
+    const composer = fixture.area("composer", 2);
+    const approve = document.createElement("button");
+    composer.element.prepend(approve);
+    approve.focus();
+    approve.remove();
+    await vi.waitFor(() => expect(document.activeElement).toBe(conversation.element));
   });
 
   it("falls back to the main content when the whole area disappears", async () => {

@@ -11,7 +11,6 @@ import { useState } from "react";
 import { useEnvironmentQueryData } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
@@ -59,8 +58,8 @@ export function ThreadTaskActions({
         type: "error",
         title:
           action === "close"
-            ? gt`Could not close ${{ task: assignment.taskId }}`
-            : gt`Could not release ${{ task: assignment.taskId }}`,
+            ? gt`Couldn't close ${{ task: assignment.taskId }}`
+            : gt`Couldn't release ${{ task: assignment.taskId }}`,
         description:
           thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
           gt`Check the connection and try again.`,
@@ -71,13 +70,15 @@ export function ThreadTaskActions({
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5">
       <SharedTooltipTrigger
-        render={<Badge variant="outline" size="sm" />}
+        render={<span className="text-xs text-muted-foreground" />}
         label={assignment.taskTitle}
       >
         {assignment.state === "waiting" ? (
-          <T>
-            <Var>{assignment.taskId}</Var> waits on you
-          </T>
+          <span className="text-attention-foreground">
+            <T>
+              <Var>{assignment.taskId}</Var> waits on you
+            </T>
+          </span>
         ) : (
           assignment.taskId
         )}

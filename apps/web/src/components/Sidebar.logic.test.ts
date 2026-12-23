@@ -9,8 +9,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { AsyncResult } from "effect/reactivity";
 import {
   hasUnseenCompletion,
+  mostUrgentThreadState,
   resolveThreadListStatus,
-  shouldRecedeThreadListRow,
+  resolveThreadState,
+  THREAD_STATES,
+  type ThreadState,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   shouldCreateNewThreadInCurrentProject,
@@ -19,7 +22,7 @@ import {
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
-  resolveThreadStatusPill,
+  resolveWindowTitleThreadStatus,
   resolveSidebarDropTarget,
   sidebarMarkerId,
   planSidebarGroupMove,
@@ -111,7 +114,7 @@ describe("withoutRemovedCheckout", () => {
   });
 });
 
-describe("resolveThreadStatusPill", () => {
+describe("thread states", () => {
   const baseThread = {
     hasActionableProposedPlan: false,
     hasPendingApprovals: false,
@@ -130,31 +133,25 @@ describe("resolveThreadStatusPill", () => {
   };
 
   it.each([
-    ["connecting", "connecting", "Connecting"],
-    ["reconnecting", "reconnecting", "Reconnecting"],
-    ["offline", "offline", "Offline"],
-    ["connected", "working", "Working"],
+    ["connecting", "connecting", "connecting"],
+    ["reconnecting", "reconnecting", "reconnecting"],
+    ["offline", "offline", "offline"],
+    ["connected", "working", "running"],
   ] as const)(
     "presents cached running work with connection phase %s",
-    (connectionPhase, status, label) => {
+    (connectionPhase, status, state) => {
       const thread = { ...baseThread, connectionPhase };
       expect(resolveThreadListStatus(thread)).toBe(status);
-      expect(resolveThreadStatusPill({ thread })).toMatchObject({
-        label,
-        pulse: status === "working",
-      });
+      expect(resolveThreadState(thread)).toBe(state);
+      expect(THREAD_STATES[state].mark === "pulse").toBe(status === "working");
       expect(thread.runtime.status).toBe("running");
     },
   );
 
   it("keeps cached requests and terminal outcomes when the connection is lost", () => {
     const thread = { ...baseThread, connectionPhase: "reconnecting" as const };
-    expect(
-      resolveThreadStatusPill({ thread: { ...thread, hasPendingApprovals: true } })?.label,
-    ).toBe("Pending Approval");
-    expect(
-      resolveThreadStatusPill({ thread: { ...thread, hasPendingUserInput: true } })?.label,
-    ).toBe("Awaiting Input");
+    expect(resolveThreadState({ ...thread, hasPendingApprovals: true })).toBe("approval");
+    expect(resolveThreadState({ ...thread, hasPendingUserInput: true })).toBe("input");
     for (const status of ["failed", "completed", "cancelled", "interrupted", "idle"] as const) {
       const online = {
         ...baseThread,
@@ -162,45 +159,82 @@ describe("resolveThreadStatusPill", () => {
       };
       const disconnected = { ...online, connectionPhase: "reconnecting" as const };
       expect(resolveThreadListStatus(disconnected)).toBe(resolveThreadListStatus(online));
-      expect(resolveThreadStatusPill({ thread: disconnected })).toEqual(
-        resolveThreadStatusPill({ thread: online }),
-      );
+      expect(resolveThreadState(disconnected)).toBe(resolveThreadState(online));
     }
   });
 
   it("shows plan ready when a settled plan turn has a proposed plan ready for follow-up", () => {
-    expect(
-      resolveThreadStatusPill({
-        thread: {
-          ...baseThread,
-          hasActionableProposedPlan: true,
-          latestRun: makeLatestRun(),
-          runtime: {
-            ...baseThread.runtime,
-            status: "completed",
-            activeRunId: null,
-          },
-        },
-      }),
-    ).toMatchObject({ label: "Plan Ready", pulse: false });
+    const planned = {
+      ...baseThread,
+      hasActionableProposedPlan: true,
+      latestRun: makeLatestRun(),
+      runtime: {
+        ...baseThread.runtime,
+        status: "completed" as const,
+        activeRunId: null,
+      },
+    };
+    expect(resolveThreadState(planned)).toBe("plan");
+    // Settling the thread, or leaving plan mode, closes the plan.
+    expect(resolveThreadState({ ...planned, settledOverride: "settled" })).toBe("read");
+    expect(resolveThreadState({ ...planned, interactionMode: "default" })).toBe("read");
+    // The next turn is under way.
+    expect(resolveThreadState({ ...planned, runtime: baseThread.runtime })).toBe("running");
   });
 
   it("shows completed when there is an unseen completion and no active blocker", () => {
     expect(
-      resolveThreadStatusPill({
-        thread: {
-          ...baseThread,
-          interactionMode: "default",
-          latestRun: makeLatestRun(),
-          lastVisitedAt: "2026-03-09T10:04:00.000Z",
-          runtime: {
-            ...baseThread.runtime,
-            status: "completed",
-            activeRunId: null,
-          },
+      resolveThreadState({
+        ...baseThread,
+        interactionMode: "default",
+        latestRun: makeLatestRun(),
+        lastVisitedAt: "2026-03-09T10:04:00.000Z",
+        runtime: {
+          ...baseThread.runtime,
+          status: "completed",
+          activeRunId: null,
         },
       }),
-    ).toMatchObject({ label: "Completed", pulse: false });
+    ).toBe("unread");
+  });
+
+  it("never lets a thread that waits on the user step back", () => {
+    for (const request of [
+      { hasPendingApprovals: true },
+      { hasPendingUserInput: true },
+      { pendingSubagentRequest: "approval" as const },
+      { pendingSubagentRequest: "user_input" as const },
+    ]) {
+      // Even with older news, a lost connection or a snooze.
+      const thread = { ...baseThread, connectionPhase: "offline" as const, ...request };
+      const state = THREAD_STATES[resolveThreadState(thread, { snoozed: true })];
+      expect(state).toMatchObject({ needsYou: true, emphasized: true, tone: "attention" });
+    }
+    const attention = Object.entries(THREAD_STATES)
+      .filter(([, { tone }]) => tone === "attention")
+      .map(([state]) => state);
+    expect(attention).toEqual(["approval", "input", "plan"]);
+  });
+
+  it("shows the most urgent state on a heading, and nothing without news", () => {
+    const states: ThreadState[] = ["read", "offline", "snoozed", "running", "unread", "input"];
+    expect(mostUrgentThreadState(states)).toBe("input");
+    expect(mostUrgentThreadState(states.slice(0, 5))).toBe("unread");
+    expect(mostUrgentThreadState(states.slice(0, 4))).toBe("running");
+    expect(mostUrgentThreadState(states.slice(0, 3))).toBeNull();
+  });
+
+  it("names the open thread's state in the window title with the row's own words", () => {
+    expect(resolveWindowTitleThreadStatus({ ...baseThread, hasPendingApprovals: true })).toBe(
+      "Needs approval",
+    );
+    expect(resolveWindowTitleThreadStatus(baseThread)).toBe("Working");
+    expect(
+      resolveWindowTitleThreadStatus({
+        ...baseThread,
+        runtime: { ...baseThread.runtime, status: "idle", activeRunId: null },
+      }),
+    ).toBeNull();
   });
 
   it("shows failed, not completed, when the unseen run failed", () => {
@@ -216,11 +250,8 @@ describe("resolveThreadStatusPill", () => {
         lastError: "Provider turn failed.",
       },
     };
-    expect(resolveThreadStatusPill({ thread: failed })).toMatchObject({
-      label: "Failed",
-      pulse: false,
-    });
-    // The failure sends the thread to the inbox, so its pill must not say it is still waiting.
+    expect(resolveThreadState(failed)).toBe("failed");
+    // The failure sends the thread to the inbox, so its row must not say it is still waiting.
     const watching = {
       ...failed,
       pendingBackgroundTasks: [
@@ -233,7 +264,7 @@ describe("resolveThreadStatusPill", () => {
       ],
     };
     expect(isSidebarThreadWorking(watching)).toBe(false);
-    expect(resolveThreadStatusPill({ thread: watching })).toMatchObject({ label: "Failed" });
+    expect(resolveThreadState(watching)).toBe("failed");
     // A run blocked on another thread is still waiting, as its sidebar row says.
     const blocked = {
       ...watching,
@@ -241,7 +272,7 @@ describe("resolveThreadStatusPill", () => {
       blockedOnThreadWait: true,
     };
     expect(resolveThreadListStatus(blocked)).toBe("waiting");
-    expect(resolveThreadStatusPill({ thread: blocked })).toMatchObject({ label: "Waiting" });
+    expect(resolveThreadState(blocked)).toBe("waiting");
   });
 });
 
@@ -450,21 +481,36 @@ describe("navigation after parking a thread", () => {
   );
 });
 
+it.each([
+  { ended: "completed", startedAt: "2026-03-09T10:00:00.000Z", unseen: true },
+  { ended: "stopped by the user", status: "interrupted", unseen: false },
+  { ended: "called off before it started", status: "cancelled", startedAt: null, unseen: false },
+  { ended: "cut short by the server", status: "cancelled", unseen: true },
+] as const)("counts a turn as news when it was $ended: $unseen", ({ unseen, ...run }) => {
+  const latestRun = {
+    ...makeLatestRun("startedAt" in run ? { startedAt: run.startedAt } : {}),
+    ...("status" in run ? { status: run.status } : {}),
+  };
+  expect(hasUnseenCompletion({ latestRun, lastVisitedAt: "2026-03-09T10:01:00.000Z" })).toBe(
+    unseen,
+  );
+});
+
 describe("unseen completion with background work", () => {
   it.each([
     {
       roster: "dev server",
       task: { kind: "command" },
       status: "ready",
-      receded: false,
-      pill: "Completed",
+      working: false,
+      state: "unread",
     },
     {
       roster: "awaited command",
       task: { kind: "command", awaited: true },
       status: "waiting",
-      receded: true,
-      pill: "Waiting",
+      working: true,
+      state: "waiting",
     },
   ] as const)("presents a completed thread with a $roster roster", (expected) => {
     const thread = presentThreadShell(localEnvironmentId, {
@@ -475,22 +521,12 @@ describe("unseen completion with background work", () => {
       lastVisitedAt: DateTime.makeUnsafe("2026-06-20T00:59:00.000Z"),
       pendingBackgroundTasks: [{ taskId: "background-work", ...expected.task }],
     });
-    const status = resolveThreadListStatus(thread);
-    const isUnread = hasUnseenCompletion(thread);
 
-    expect(isUnread).toBe(true);
-    expect(status).toBe(expected.status);
-    expect(
-      shouldRecedeThreadListRow({
-        status,
-        isUnread,
-        isWoke: false,
-        isActive: false,
-        isSelected: false,
-      }),
-    ).toBe(expected.receded);
-    expect(isSidebarThreadWorking(thread)).toBe(expected.receded);
-    expect(resolveThreadStatusPill({ thread })).toMatchObject({ label: expected.pill });
+    expect(hasUnseenCompletion(thread)).toBe(true);
+    expect(resolveThreadListStatus(thread)).toBe(expected.status);
+    expect(isSidebarThreadWorking(thread)).toBe(expected.working);
+    expect(resolveThreadState(thread)).toBe(expected.state);
+    expect(THREAD_STATES[expected.state].emphasized).toBe(!expected.working);
   });
 });
 
@@ -899,7 +935,6 @@ describe("resolveSidebarRouteReveal", () => {
       resolveSidebarRouteReveal({
         reveal: { observedKey: "environment-test:other", pendingKey: null },
         routeKey: hiddenKey,
-        routeKeyInPlace: false,
         isSearching: false,
         scopedProjectKeys,
         delegatedUnderParent: new Set(),

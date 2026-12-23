@@ -7,7 +7,7 @@ The examples use `z3code` for the [built command](./install.md). Run commands on
 - `z3code` opens the browser. `z3code serve` prints pairing details and stays in the foreground.
 - `z3code pair --label "Work browser"` creates a one-time link for another browser. The default lifetime is five minutes.
 - `z3code auth pairing --help` and `z3code auth session --help` show how to manage links and active sessions.
-- `z3code environment name` shows the workstation name. `z3code environment list` checks the machines linked for [dispatch](./remote-access.md#send-work).
+- `z3code environment name` shows the workstation name. `z3code environment list` checks the workstations linked for [dispatch](./remote-access.md#send-work).
 
 If you run multiple servers, give each a separate `--base-dir` and `--port`. Specify the matching base directory for client commands.
 

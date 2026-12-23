@@ -319,7 +319,7 @@ function isWithdrawnAssistantItem(item: HistoryRow["item"]): boolean {
   );
 }
 
-const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
+export const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 
 function isWorkspacePreparationItem(item: HistoryRow["item"]): boolean {
   return (

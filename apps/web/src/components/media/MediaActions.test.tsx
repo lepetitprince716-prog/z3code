@@ -156,8 +156,12 @@ it.each(["workspace-file"] as const)(
       { x: 1, y: 1 },
       "mouse",
     );
-    await expect(useMediaActions(source).save()).rejects.toThrow("cannot read host files");
-    await expect(useMediaActions(source).copyImage()).rejects.toThrow("cannot read host files");
+    await expect(useMediaActions(source).save()).rejects.toThrow(
+      "cannot read files on this workstation",
+    );
+    await expect(useMediaActions(source).copyImage()).rejects.toThrow(
+      "cannot read files on this workstation",
+    );
     expect(state.mint).not.toHaveBeenCalled();
     expect(state.download).not.toHaveBeenCalled();
     expect(state.clipboard).not.toHaveBeenCalled();

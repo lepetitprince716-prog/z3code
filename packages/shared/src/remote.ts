@@ -1,10 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { parseUrl } from "./url.ts";
-
 const PAIRING_TOKEN_PARAM = "token";
-const PAIRING_APP_LINK_PARAM = "pairingUrl";
-const APP_LINK_PROTOCOL = /^z3code(?:-[a-z]+)?:$/;
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
 const readHashParams = (url: URL): URLSearchParams =>
@@ -73,7 +69,8 @@ export type RemotePairingTargetError = typeof RemotePairingTargetError.Type;
 const hasSupportedRemoteBackendProtocol = (url: URL): boolean =>
   SUPPORTED_REMOTE_BACKEND_PROTOCOLS.has(url.protocol);
 
-const normalizeRemoteBaseUrl = (rawValue: string): URL => {
+/** Reads an address as people write it, so its scheme may be missing. */
+const parseRemoteUrl = (rawValue: string): URL => {
   const trimmed = rawValue.trim();
   if (!trimmed) {
     throw new RemoteBackendUrlMissingError();
@@ -94,6 +91,11 @@ const normalizeRemoteBaseUrl = (rawValue: string): URL => {
       protocol: url.protocol,
     });
   }
+  return url;
+};
+
+const normalizeRemoteBaseUrl = (rawValue: string): URL => {
+  const url = parseRemoteUrl(rawValue);
   url.pathname = "/";
   url.search = "";
   url.hash = "";
@@ -142,6 +144,23 @@ export const getPairingTokenFromUrl = (url: URL): string | null => {
   return searchToken.length > 0 ? searchToken : null;
 };
 
+/** Splits a whole pairing link into its parts. Anything else, such as a bare code, is null. */
+export const parsePairingLink = (
+  value: string,
+): { readonly host: string; readonly pairingCode: string } | null => {
+  try {
+    const url = parseRemoteUrl(value);
+    const pairingCode = getPairingTokenFromUrl(url);
+    return pairingCode === null ? null : { host: url.origin, pairingCode };
+  } catch {
+    return null;
+  }
+};
+
+/** The code in a code field, where people also paste the whole link that carries it. */
+export const readPairingCode = (value: string): string =>
+  parsePairingLink(value)?.pairingCode ?? value;
+
 export const stripPairingTokenFromUrl = (url: URL): URL => {
   const next = new URL(url.toString());
   const hashParams = readHashParams(next);
@@ -158,19 +177,6 @@ export const setPairingTokenOnUrl = (url: URL, credential: string): URL => {
   next.searchParams.delete(PAIRING_TOKEN_PARAM);
   next.hash = new URLSearchParams([[PAIRING_TOKEN_PARAM, credential]]).toString();
   return next;
-};
-
-/** Wraps a pairing URL in the `z3code://pair` link that desktop opens and mobile scans. */
-export const buildPairingAppLink = (pairingUrl: string): string =>
-  `z3code://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
-
-/** Reads the pairing URL from a `z3code://pair` link on any app channel scheme. */
-export const readPairingAppLink = (value: string): string | null => {
-  const url = parseUrl(value);
-  if (!url) return null;
-  if (!APP_LINK_PROTOCOL.test(url.protocol) || url.host !== "pair") return null;
-  if (url.pathname !== "" && url.pathname !== "/") return null;
-  return url.searchParams.get(PAIRING_APP_LINK_PARAM)?.trim() || null;
 };
 
 export const resolveRemotePairingTarget = (input: {

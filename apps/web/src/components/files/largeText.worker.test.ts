@@ -19,8 +19,8 @@ async function openWorker(input: Omit<Extract<TextPreviewRequest, { type: "open"
     Object.assign(worker, {
       postMessage: (result: TextPreviewResult) => {
         if (result.type === "error") {
-          loaded.reject(new Error(result.code ?? result.message));
-          rejectPage(new Error(result.code ?? result.message));
+          loaded.reject(new Error(result.code));
+          rejectPage(new Error(result.code));
         }
         if (result.type === "meta") complete = result.complete;
         if (result.type === "page") {

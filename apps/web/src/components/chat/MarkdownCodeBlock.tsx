@@ -13,10 +13,6 @@ import {
 import { LRUCache } from "../../lib/lruCache";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { cn } from "../../lib/utils";
-import {
-  hasSpecificPierreIconForFileName,
-  syntheticFileNameForLanguageId,
-} from "../../pierre-icons";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { HighlightedCodeLines } from "./HighlightedCodeLines";
@@ -64,19 +60,19 @@ export function MarkdownCodeBlockFrame({
   return (
     <Wrapper
       dir="ltr"
-      className="chat-markdown-codeblock my-[0.65rem] text-start overflow-hidden rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32"
+      className="chat-markdown-codeblock chat-markdown-block group/codeblock text-start overflow-hidden rounded-lg"
       data-language={language}
       data-wrap={wrapped ? "true" : "false"}
     >
       <div
         {...headerProps}
         className={cn(
-          "chat-markdown-codeblock-header flex items-center justify-between gap-2 pt-1.5 pr-1.5 pb-0 pl-3 select-none",
+          "chat-markdown-codeblock-header flex min-h-8 items-center justify-between gap-2 pt-1 pr-1 pl-3 select-none",
           headerProps?.className,
         )}
       >
         {title ?? (
-          <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-2xs">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs">
             <MarkdownCodeBlockTitleContent
               fenceTitle={fenceTitle}
               language={language}
@@ -100,7 +96,6 @@ function MarkdownCodeBlockTitleContent({
   language: string;
   theme: "light" | "dark";
 }) {
-  const gt = useGT();
   if (fenceTitle) {
     return (
       <>
@@ -110,23 +105,7 @@ function MarkdownCodeBlockTitleContent({
     );
   }
 
-  const fileName = syntheticFileNameForLanguageId(language);
-  if (!hasSpecificPierreIconForFileName(fileName)) {
-    return <span className="truncate">{language}</span>;
-  }
-  return (
-    <SharedTooltipTrigger
-      label={language}
-      render={
-        <span
-          className="inline-flex shrink-0 rounded-sm"
-          aria-label={gt`Language: ${{ language }}`}
-        />
-      }
-    >
-      <PierreEntryIcon pathValue={fileName} kind="file" theme={theme} className="size-3.5" />
-    </SharedTooltipTrigger>
-  );
+  return <span className="truncate">{language}</span>;
 }
 
 export function MarkdownCodeBlock({
@@ -138,7 +117,6 @@ export function MarkdownCodeBlock({
   isStreaming,
   viewToggle,
   canWrap = true,
-  diagram = false,
   children,
 }: {
   code: string;
@@ -149,7 +127,6 @@ export function MarkdownCodeBlock({
   isStreaming: boolean;
   viewToggle?: ReactNode;
   canWrap?: boolean;
-  diagram?: boolean;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -197,21 +174,9 @@ export function MarkdownCodeBlock({
         />
       }
     >
-      {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+      {copied ? <CheckIcon /> : <CopyIcon />}
     </SharedTooltipTrigger>
   );
-
-  if (diagram) {
-    return (
-      <div className="my-[0.65rem] border border-transparent" data-language={language}>
-        <div className="flex items-center justify-end gap-0.5 pt-1.5 pr-1.5 select-none">
-          {viewToggle}
-          {copyButton}
-        </div>
-        {children}
-      </div>
-    );
-  }
 
   return (
     <MarkdownCodeBlockFrame
@@ -226,40 +191,42 @@ export function MarkdownCodeBlock({
           role="toolbar"
           aria-label={gt`Code block actions`}
         >
-          {canWrap ? (
-            <SharedTooltipTrigger
-              label={wrapLabel}
-              render={
-                <Button
-                  type="button"
-                  variant={wrapped ? "secondary" : "ghost-muted"}
-                  size="icon-xs"
-                  aria-pressed={wrapped}
-                  onClick={() => setWrapOverride(!wrapped)}
-                  aria-label={wrapLabel}
-                />
-              }
-            >
-              <WrapTextIcon className="size-3" />
-            </SharedTooltipTrigger>
-          ) : null}
-          {canRun ? (
-            <SharedTooltipTrigger
-              label={gt`Run in terminal`}
-              render={
-                <Button
-                  type="button"
-                  variant="ghost-muted"
-                  size="icon-xs"
-                  onClick={() => onRunShellCommand(command)}
-                  aria-label={gt`Run in terminal`}
-                />
-              }
-            >
-              <PlayIcon className="size-3" />
-            </SharedTooltipTrigger>
-          ) : null}
-          {viewToggle}
+          <span className="flex items-center gap-0.5 opacity-0 transition-opacity duration-120 group-hover/codeblock:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            {canWrap ? (
+              <SharedTooltipTrigger
+                label={wrapLabel}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    size="icon-xs"
+                    aria-pressed={wrapped}
+                    onClick={() => setWrapOverride(!wrapped)}
+                    aria-label={wrapLabel}
+                  />
+                }
+              >
+                <WrapTextIcon />
+              </SharedTooltipTrigger>
+            ) : null}
+            {canRun ? (
+              <SharedTooltipTrigger
+                label={gt`Run in terminal`}
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    size="icon-xs"
+                    onClick={() => onRunShellCommand(command)}
+                    aria-label={gt`Run in terminal`}
+                  />
+                }
+              >
+                <PlayIcon />
+              </SharedTooltipTrigger>
+            ) : null}
+            {viewToggle}
+          </span>
           {copyButton}
         </span>
       }

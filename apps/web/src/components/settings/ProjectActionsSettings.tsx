@@ -34,6 +34,7 @@ import {
 } from "../ui/menu";
 import { ProjectActionsList } from "./ProjectActionsList";
 import { useProjectScriptSettings } from "./useProjectScriptSettings";
+import { focusSettingsItem, SETTINGS_ADD_PROPS } from "./settingsItemFocus";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 
@@ -41,6 +42,7 @@ export function ProjectActionsSettings() {
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const representativeConfig = target
     ? environments.find((environment) => environment.environmentId === target.environmentId)
         ?.serverConfig
@@ -53,7 +55,7 @@ export function ProjectActionsSettings() {
   );
   const canWriteSettings = useScopedSettingsWriteAllowed();
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
-  const { saving, persist, submit } = useProjectScriptSettings(
+  const { persist, submit } = useProjectScriptSettings(
     targets.flatMap((candidate) => {
       const environment = environments.find(
         (entry) => entry.environmentId === candidate.environmentId,
@@ -105,49 +107,57 @@ export function ProjectActionsSettings() {
         scriptId: null,
         initial: payload,
         ...(createdScriptId ? { createdScriptId } : {}),
-        error:
-          error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt`Failed to import action.`,
+        error: thrownErrorMessage(error, m) ?? gt`Couldn't import script.`,
       });
     }
   };
 
+  const deleteScript = async (id: string) => {
+    const index = scripts.findIndex((script) => script.id === id);
+    const neighbor = scripts[index + 1] ?? scripts[index - 1];
+    const result = await persist(
+      (current) => current.filter((script) => script.id !== id),
+      id,
+      null,
+    );
+    if (result._tag === "Success") focusSettingsItem(neighbor?.id);
+  };
+
   return (
-    <SettingsSection id="project-actions" title={gt`Actions`}>
+    <SettingsSection
+      id="project-actions"
+      title={gt({ context: "commands a project can run" })`Scripts`}
+    >
       <SettingsRow
         serverScoped
         settingKeys={["defaultProjectScripts"]}
         mixed={mixed}
-        title={gt`Actions`}
-        description={gt`Commands that run in this project's checkout or its worktree, with optional shortcuts.`}
+        title={isProjectScope ? gt`Scripts for this project` : gt`Scripts for every project`}
+        description={gt`They run in the thread's folder and can have a shortcut.`}
         onResetOverride={() => void persist(() => null)}
         control={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             {importableScripts.length > 0 ? (
               <Menu>
                 <MenuTrigger
                   render={
                     <Button
                       id="import-scripts"
-                      size="xs"
+                      size="sm"
                       variant="ghost"
-                      disabled={saving || !canWriteSettings}
+                      disabled={!canWriteSettings}
                       type="button"
                     />
                   }
                 >
                   <T>Import scripts</T>
-                  <ChevronDownIcon className="size-3.5" />
+                  <ChevronDownIcon />
                 </MenuTrigger>
                 <MenuPopup align="end">
                   <MenuGroup>
                     <MenuGroupLabel>
                       <T>Import from z3code.json</T>
                     </MenuGroupLabel>
-                    <p className="px-2 pb-2 text-pretty text-sm text-muted-foreground">
-                      <T>Add actions declared by this checkout without editing them first.</T>
-                    </p>
                   </MenuGroup>
                   <MenuSeparator />
                   {importableScripts.map((fileScript) => (
@@ -168,35 +178,35 @@ export function ProjectActionsSettings() {
               </Menu>
             ) : null}
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
-              disabled={saving || !canWriteSettings || targets.length === 0}
+              disabled={!canWriteSettings || targets.length === 0}
+              {...SETTINGS_ADD_PROPS}
               onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
             >
-              <PlusIcon className="size-3.5" />
-              <T>Add action</T>
+              <PlusIcon />
+              <T>Add script</T>
             </Button>
           </div>
         }
       />
       {mixed ? (
         <SettingsRow
-          title={gt`Different actions across checkouts`}
-          description={gt`Narrow the selection above to one checkout to edit its list. Adding an action here adds it to every selected checkout.`}
+          title={gt`Different scripts across checkouts`}
+          description={gt`Choose one checkout above to edit its list. A script you add here goes to all of them.`}
         />
       ) : (
         <ProjectActionsList
           scripts={scripts}
           keybindings={keybindings}
-          disabled={saving || !canWriteSettings}
+          disabled={!canWriteSettings}
           onEdit={(script) => setRequest(editorRequestForScript(script, keybindings))}
         />
       )}
       {t3File.status === "invalid" ? (
         <SettingsRow
-          title={gt`z3code.json is invalid`}
-          description={gt`A z3code.json exists in this checkout but fails to parse, so every action and icon it declares is ignored. Check the JSON syntax and icon values.`}
-          className="text-warning"
+          title={<span className="text-destructive">{gt`z3code.json is invalid`}</span>}
+          description={gt`Its scripts and icons are ignored until the JSON is fixed.`}
         />
       ) : null}
       {target && (
@@ -206,9 +216,7 @@ export function ProjectActionsSettings() {
           request={request}
           scripts={scripts}
           onSubmit={submit}
-          onDelete={(id) =>
-            void persist((current) => current.filter((script) => script.id !== id), id, null)
-          }
+          onDelete={(id) => void deleteScript(id)}
           onClose={() => setRequest(null)}
         />
       )}

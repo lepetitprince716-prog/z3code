@@ -277,6 +277,6 @@ const sessionCommand = Command.make("session").pipe(
 );
 
 export const authCommand = Command.make("auth").pipe(
-  Command.withDescription("Manage the local auth control plane for headless deployments."),
+  Command.withDescription("Manage who can connect to this workstation."),
   Command.withSubcommands([pairingCommand, sessionCommand]),
 );

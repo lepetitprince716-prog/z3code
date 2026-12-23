@@ -4352,6 +4352,36 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           '$.childThreadId', json('null'), '$.prompt', 'Look', '$.result', 'Done')
         WHERE thread_id = ${threadId} AND ordinal = 580
       `;
+      // An answer lists its run's changed files, so the page carries that checkpoint too.
+      yield* sql`
+        UPDATE orchestration_v2_projection_turn_items
+        SET run_id = 'run:bounded-sql-history:581', type = 'assistant_message',
+          payload_json = json_set(payload_json, '$.type', 'assistant_message',
+            '$.runId', 'run:bounded-sql-history:581', '$.text', 'Done',
+            '$.messageId', 'message:bounded-sql-history:581', '$.streaming', json('false'))
+        WHERE thread_id = ${threadId} AND ordinal = 581
+      `;
+      const checkpointId = CheckpointId.make("checkpoint:bounded-sql-history:581");
+      yield* projectionStore.apply({
+        id: EventId.make("event:bounded-sql-history:checkpoint:581"),
+        type: "checkpoint.captured",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: checkpointId,
+          threadId,
+          scopeId,
+          runId: RunId.make("run:bounded-sql-history:581"),
+          nodeId: NodeId.make("node:bounded-sql-history:581"),
+          parentCheckpointId: null,
+          ordinalWithinScope: 581,
+          appRunOrdinal: 581,
+          ref: CheckpointRef.make("refs/t3/bounded-sql-history/581"),
+          status: "ready",
+          files: [{ path: "src/index.ts", kind: "modified", additions: 1, deletions: 0 }],
+          capturedAt: now,
+        },
+      });
       yield* projectionStore.apply({
         id: EventId.make("event:bounded-sql-history:subagent"),
         type: "subagent.updated",
@@ -4400,11 +4430,15 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         subagentPage.subagents?.map((agent) => [agent.id, agent.model]),
         [[subagentId, "claude-haiku-4-5-20251001"]],
       );
+      assert.deepEqual(
+        subagentPage.checkpoints?.map((checkpoint) => checkpoint.id),
+        [checkpointId],
+      );
       yield* sql`DELETE FROM orchestration_v2_projection_subagents WHERE subagent_id = ${subagentId}`;
       yield* sql`
         UPDATE orchestration_v2_projection_turn_items
         SET type = 'command_execution', payload_json = json_set(payload_json, '$.type', 'command_execution')
-        WHERE thread_id = ${threadId} AND ordinal = 580
+        WHERE thread_id = ${threadId} AND ordinal IN (580, 581)
       `;
 
       // Older pages and timeline pages read the rows near the page, not the whole history. A

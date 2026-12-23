@@ -23,7 +23,7 @@ export function resolveUsageAccess(
     return {
       canReadDiagnostics: false,
       isPending: false,
-      error: resolve(msg("Could not check this connection's access to diagnostics and usage.")),
+      error: resolve(msg("Couldn't check this connection's access to diagnostics and usage.")),
     };
   }
   if (input.session === null) {
@@ -36,7 +36,7 @@ export function resolveUsageAccess(
     return {
       canReadDiagnostics: false,
       isPending,
-      error: isPending ? null : resolve(msg("This environment is not connected.")),
+      error: isPending ? null : resolve(msg("This workstation is not connected.")),
     };
   }
   const canReadDiagnostics = sessionGrantsScope(input.session, AuthDiagnosticsReadScope);
@@ -73,5 +73,5 @@ export function unansweredUsageAccessRequests(input: {
 }
 
 export function usageAccessReadsLabel(resolve: M = mFallback): string {
-  return resolve(msg("Local conversation records"));
+  return resolve(msg("Conversation records on the workstation"));
 }

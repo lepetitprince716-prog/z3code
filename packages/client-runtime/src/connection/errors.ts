@@ -9,18 +9,24 @@ import {
   ConnectionTransientError,
 } from "./model.ts";
 
-export function profileMissingError(connectionId: string): ConnectionBlockedError {
+export function profileMissingError(): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(msg`Connection profile ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      msg(
+        "This device's saved connection to the workstation can't be used. Pair this device again.",
+      ),
+    ),
     hop: "device",
   });
 }
 
-export function credentialMissingError(connectionId: string): ConnectionBlockedError {
+export function credentialMissingError(): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "authentication",
-    ...translatableDetail(msg`Connection credential ${{ connectionId }} is unavailable.`),
+    ...translatableDetail(
+      msg("This device's sign-in to the workstation is missing. Pair this device again."),
+    ),
     hop: "device",
   });
 }
@@ -54,7 +60,7 @@ function mapEnvironmentAuthInvalidError(
   if (error.reason === "missing_credential") {
     return new ConnectionBlockedError({
       reason: "authentication",
-      ...translatableDetail(msg("The environment did not receive credentials for this request.")),
+      ...translatableDetail(msg("The workstation did not receive credentials for this request.")),
       traceId: error.traceId,
       hop: "server",
       failureCause: "missing_credential",
@@ -63,7 +69,7 @@ function mapEnvironmentAuthInvalidError(
   if (error.credentialFailureReason === "session_expired") {
     return new ConnectionBlockedError({
       reason: "authentication",
-      ...translatableDetail(msg("The environment session has expired.")),
+      ...translatableDetail(msg("The sign-in expired.")),
       traceId: error.traceId,
       hop: "server",
       failureCause: "session_expired",
@@ -72,7 +78,7 @@ function mapEnvironmentAuthInvalidError(
   if (error.credentialFailureReason === "session_revoked") {
     return new ConnectionBlockedError({
       reason: "authentication",
-      ...translatableDetail(msg("The environment session was revoked.")),
+      ...translatableDetail(msg("The sign-in was revoked.")),
       traceId: error.traceId,
       hop: "server",
       failureCause: "session_revoked",
@@ -88,8 +94,8 @@ function mapEnvironmentAuthInvalidError(
     reason: "authentication",
     ...translatableDetail(
       ...(dpop || error.dpopFailureReason !== undefined
-        ? dpopFailureText(msg("The environment credential is invalid."), error.dpopFailureReason)
-        : [msg("The environment credential is invalid.")]),
+        ? dpopFailureText(msg("The workstation credential is invalid."), error.dpopFailureReason)
+        : [msg("The workstation credential is invalid.")]),
     ),
     traceId: error.traceId,
     hop: "server",
@@ -108,7 +114,7 @@ export function mapRemoteEnvironmentError(
       return new ConnectionBlockedError({
         reason: "permission",
         ...translatableDetail(
-          msg("The environment credential does not grant the required access."),
+          msg("The workstation credential does not grant the required access."),
         ),
         traceId: error.traceId,
         hop: "server",
@@ -116,14 +122,14 @@ export function mapRemoteEnvironmentError(
     case "EnvironmentRequestInvalidError":
       return new ConnectionBlockedError({
         reason: "configuration",
-        ...translatableDetail(msg("The environment rejected the authentication request.")),
+        ...translatableDetail(msg("The workstation rejected the authentication request.")),
         traceId: error.traceId,
         hop: "server",
       });
     case "EnvironmentResourceNotFoundError":
       return new ConnectionBlockedError({
         reason: "configuration",
-        ...translatableDetail(msg("The environment endpoint could not be found.")),
+        ...translatableDetail(msg("The workstation endpoint could not be found.")),
         traceId: error.traceId,
         hop: "server",
       });
@@ -142,7 +148,7 @@ export function mapRemoteEnvironmentError(
     case "EnvironmentInternalError":
       return new ConnectionTransientError({
         reason: "remote-unavailable",
-        ...translatableDetail(msg("The environment could not authorize the connection.")),
+        ...translatableDetail(msg("The workstation could not authorize the connection.")),
         traceId: error.traceId,
         hop: "server",
       });

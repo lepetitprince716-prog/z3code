@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT, plural, part } from "gt-react";
 import { createContext, memo, type ReactNode, useRef, useState } from "react";
-import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -39,9 +38,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
   const shouldAllowOverlayScroll = (target: EventTarget | null) => {
     return (
       target instanceof Element &&
-      target.closest(
-        "[data-model-picker-content], [data-model-picker-effort], [data-model-picker-option-menu]",
-      )
+      target.closest("[data-model-picker-content], [data-model-picker-option-menu]")
     );
   };
   const preventBackgroundWheel = (event: WheelEvent) => {
@@ -72,8 +69,10 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
   };
 }
 
-/** What a docked effort column needs from its picker: the model it serves. */
-export const DockedPickerContext = createContext<{ modelLabel: string }>({ modelLabel: "" });
+/** Lets the effort column hand the keyboard back to its picker's search. */
+export const DockedPickerContext = createContext<{ focusSearch: () => void }>({
+  focusSearch: () => {},
+});
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   environmentId: EnvironmentId | null;
@@ -88,7 +87,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   keybindings?: ResolvedKeybindingsConfig;
   modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
   activeProviderIconClassName?: string;
-  instanceIndicatorBackground?: string;
   size?: ComposerControlSize;
   compact?: boolean;
   isComposerOwned?: boolean;
@@ -112,8 +110,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
   /**
-   * Docks an effort column beside the list and a footer under both. The popup then stays open
-   * until Escape or an outside press, and picking a model moves focus to its levels.
+   * Docks the selected model's levels beside the list and a footer under both. Picking a model
+   * with levels keeps the popup open and moves focus to them.
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
@@ -202,8 +200,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       setIsMenuOpen(false);
       return;
     }
-    // The column renders the new model's levels on commit.
-    window.requestAnimationFrame(() => focusEffort("levels"));
+    // The column renders the new model's levels on commit. Without any, the pick is complete.
+    window.requestAnimationFrame(() => {
+      if (!focusEffort("levels")) setIsMenuOpen(false);
+    });
   };
 
   const shortcutLabel = props.keybindings
@@ -312,7 +312,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       onInstanceModelChange={handleInstanceModelChange}
       {...(docked
         ? {
-            docked,
+            effortColumn: props.effortColumn,
             onFocusEffort: () => void focusEffort("any"),
           }
         : {})}
@@ -392,7 +392,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   ) : null,
                 )}
               {selectedEntries.length > 3 ? (
-                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-3xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
+                <span className="relative z-30 flex size-4 items-center justify-center rounded-full bg-(--chat-composer-glass-surface,var(--background)) text-2xs ring-2 ring-(--chat-composer-glass-surface,var(--background))">
                   +{selectedEntries.length - 3}
                 </span>
               ) : null}
@@ -407,11 +407,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 showBadge={showInstanceBadge}
                 className="size-4"
                 iconClassName={cn("size-4", props.activeProviderIconClassName)}
-                indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-                badgeClassName={cn(
-                  "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-                  size === "xs" && "shadow-none",
-                )}
               />
             </span>
           ) : null}
@@ -427,9 +422,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           )}
           {props.triggerSuffix}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
-            <Badge variant="outline" size="sm">
+            <span className="shrink-0 text-secondary-label text-xs">
               <T context="badge on a model that cannot be selected">Unavailable</T>
-            </Badge>
+            </span>
           ) : null}
         </span>
       </PopoverTrigger>
@@ -452,35 +447,26 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           : {})}
         className="before:hidden"
         padding="none"
-        touchBackdrop
+        sheet
       >
-        {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) flex-col">
-              {/* One fixed height, so a model with more options never resizes the popup. Short
-                  windows shrink it and keep the footer. */}
-              <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
-                {picker}
-                <div
-                  data-model-picker-effort
-                  className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey)
-                      return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    searchInputRef.current?.focus();
-                  }}
-                >
-                  {props.effortColumn}
-                </div>
-              </div>
-              {props.footer}
-            </div>
-          </DockedPickerContext>
-        ) : (
-          picker
-        )}
+        {/* The height sits inside the cap: on the capped box itself Base UI measures a collapsed popup
+            and places it outside a short window. */}
+        <div
+          className={cn(
+            "flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col phone:max-w-none",
+            docked ? "w-130 phone:w-auto" : "w-90 phone:w-auto",
+          )}
+        >
+          {/* One size for every provider, model and search, so nothing moves under the pointer. */}
+          <div className="flex h-92 min-h-0 flex-col phone:h-[max(60dvh,min(18rem,75dvh))]">
+            <DockedPickerContext
+              value={{ focusSearch: () => searchInputRef.current?.focus({ preventScroll: true }) }}
+            >
+              {picker}
+            </DockedPickerContext>
+            {props.footer}
+          </div>
+        </div>
       </PopoverPopup>
     </Popover>
   );

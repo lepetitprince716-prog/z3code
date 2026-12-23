@@ -12,7 +12,7 @@ export function MiddleTruncate({
   ...props
 }: Omit<ComponentProps<"span">, "children"> & {
   value: string;
-  tail?: number;
+  tail?: number | undefined;
   showTitle?: boolean;
   variant?: "default" | "cap-aligned";
 }) {
@@ -92,8 +92,8 @@ function fitPendingHeads() {
 function measureSlack(head: HTMLElement) {
   const text = head.firstChild as Text;
   const range = document.createRange();
-  const left = head.getBoundingClientRect().left;
-  const width = head.clientWidth;
+  // Both from the box as painted: a dialog that is still growing scales the text too.
+  const { left, width } = head.getBoundingClientRect();
   const widthTo = (end: number) => {
     range.setStart(text, 0);
     range.setEnd(text, end);

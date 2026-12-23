@@ -1,9 +1,6 @@
-import { PickerRowContent } from "./ui/picker-row-content";
-import { FolderGit2Icon } from "lucide-react";
 import { type ReactNode } from "react";
 import { useGT } from "gt-react";
 
-import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -24,8 +21,7 @@ export function CommandPaletteSubmitButton(props: {
         <Button
           id={props.id}
           variant="outline"
-          size="xs"
-          className="absolute inset-e-2.5 top-1/2 -translate-y-1/2"
+          size="sm"
           aria-label={props.ariaLabel}
           disabled={props.disabled}
           onMouseDown={(event) => {
@@ -37,7 +33,7 @@ export function CommandPaletteSubmitButton(props: {
       label={props.tooltip}
     >
       <span>{props.label}</span>
-      <KbdGroup className="pointer-events-none -me-0.5">
+      <KbdGroup className="pointer-events-none -me-0.5 pointer-coarse:hidden">
         <Kbd>{props.shortcutLabel}</Kbd>
       </KbdGroup>
     </SharedTooltipTrigger>
@@ -52,28 +48,16 @@ export function NewProjectSummary(props: {
 }) {
   const gt = useGT();
   const environment = props.environmentLabel;
+  const root = String(props.projectsRoot);
   return (
-    <div className="p-2 pb-0">
-      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
-        <PickerRowContent
-          variant="palette"
-          icon={<FolderGit2Icon className={ITEM_ICON_CLASS} />}
-          title={
-            <span className="truncate">{props.name.length > 0 ? props.name : gt`New project`}</span>
-          }
-          description={
-            <span className="truncate text-muted-foreground/85 text-xs">
-              {props.name.length > 0
-                ? environment === null
-                  ? gt`Creates ${{ path: props.pathPreview }}`
-                  : gt`Creates ${{ path: props.pathPreview }} on ${{ environment }}`
-                : environment === null
-                  ? gt`Goes in ${{ root: String(props.projectsRoot) }}`
-                  : gt`Goes in ${{ root: String(props.projectsRoot) }} on ${{ environment }}`}
-            </span>
-          }
-        />
-      </div>
-    </div>
+    <p className="px-4 pt-1 pb-2 text-muted-foreground text-sm wrap-anywhere">
+      {props.name.length > 0
+        ? environment === null
+          ? gt`Creates ${{ path: props.pathPreview }}`
+          : gt`Creates ${{ path: props.pathPreview }} on ${{ environment }}`
+        : environment === null
+          ? gt`Goes in ${{ root }}`
+          : gt`Goes in ${{ root }} on ${{ environment }}`}
+    </p>
   );
 }

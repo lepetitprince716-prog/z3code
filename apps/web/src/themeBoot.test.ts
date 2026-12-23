@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
+  getStandardThemeColors,
   getThemeColorsForMode,
   invalidateCustomThemes,
   isKnownThemePreference,
@@ -14,6 +15,7 @@ import {
   OCEAN_THEME,
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
+  themeColorToHex,
   toCanonicalThemeColor,
 } from "./themePalette";
 
@@ -151,12 +153,12 @@ describe("index.html boot script", () => {
   }> = [
     { name: "no stored preference on a dark OS", storage: {}, prefersDark: true },
     {
-      name: "z3code follows a dark OS",
+      name: "a built-in theme follows a dark OS",
       storage: { [THEME_STORAGE_KEY]: "t3-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
       prefersDark: true,
     },
     {
-      name: "an explicit global dark mode applies to z3code",
+      name: "an explicit global dark mode applies to a built-in theme",
       storage: {
         [THEME_STORAGE_KEY]: "t3-chat",
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "dark",
@@ -197,6 +199,27 @@ describe("index.html boot script", () => {
   it.each(parityCases)("matches the runtime appearance: $name", ({ storage, prefersDark }) => {
     const boot = runBootScript({ storage, prefersDark });
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
+  });
+
+  it("paints the default theme before the app loads", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const colors = getStandardThemeColors(mode);
+      const canvas = themeColorToHex(colors.canvas);
+      const foreground = themeColorToHex(colors.text);
+      const first = runBootScript({ prefersDark: mode === "dark" });
+      expect(first.backgroundColor).toBe(canvas);
+      expect(first.metaContent).toBe(canvas);
+      const chosen = runBootScript({
+        storage: { [THEME_STORAGE_KEY]: mode },
+        prefersDark: mode !== "dark",
+      });
+      expect(chosen.bootVariables["--boot-background"]).toBe(canvas);
+      expect(chosen.bootVariables["--boot-foreground"]).toBe(foreground);
+      const body = mode === "dark" ? "html.dark body" : "body";
+      expect(indexHtml).toMatch(
+        new RegExp(`\\n {6}${body} \\{\\s+background: ${canvas};\\s+color: ${foreground};`),
+      );
+    }
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {

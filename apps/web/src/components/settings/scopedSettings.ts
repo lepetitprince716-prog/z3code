@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   ClientSettingsSchema,
   type ClientSettingsPatch,
@@ -136,11 +136,16 @@ export function selectScopedSettingsEnvironments<T extends ScopedSettingsEnviron
     selectedIds.has(environment.environmentId),
   );
   const connectedEnvironments = environments.filter(isConnectedWithConfig);
+  // While none is connected, a page keeps showing what it last read.
+  const settingsEnvironments =
+    connectedEnvironments.length > 0
+      ? connectedEnvironments
+      : environments.filter(({ serverConfig }) => serverConfig !== null);
   const environment =
     connectedEnvironments.find((candidate) => candidate.environmentId === primaryEnvironmentId) ??
     connectedEnvironments[0] ??
     null;
-  return { environments, connectedEnvironments, environment };
+  return { environments, connectedEnvironments, settingsEnvironments, environment };
 }
 
 export interface ScopedSettingsTarget {
@@ -416,16 +421,16 @@ export function planScopedSettingsPatch(
       : scope.kind === "unavailable"
         ? scope.message
         : unscopableKeys.length > 0
-          ? m(msg("This setting is environment-wide and cannot be overridden by a project."))
+          ? m(msg("This setting is workstation-wide and cannot be overridden by a project."))
           : isProjectScope
             ? m(
                 msg(
-                  "Connect the selected checkouts, or update their environments, to save a project override.",
+                  "Connect the selected checkouts, or update their workstations, to save a project override.",
                 ),
               )
             : scope.kind === "environment"
               ? m(msg`Connect ${{ environment: scope.label }} to save this setting.`)
-              : m(msg("Connect an environment to save this setting."));
+              : m(msg("Connect a workstation to save this setting."));
   return { clientPatch, hasClientWrite, serverWrites, unavailableReason };
 }
 
@@ -449,7 +454,7 @@ export function planScopedSettingsClear(
         ? null
         : m(
             msg(
-              "Connect the selected checkouts, or update their environments, to reset this override.",
+              "Connect the selected checkouts, or update their workstations, to reset this override.",
             ),
           ),
   };
@@ -507,7 +512,7 @@ export function planProjectOverridesClear(
     hasClientWrite: false,
     serverWrites,
     unavailableReason:
-      serverWrites.length > 0 ? null : m(msg("Connect the environments to reset these overrides.")),
+      serverWrites.length > 0 ? null : m(msg("Connect the workstations to reset these overrides.")),
   };
 }
 
@@ -707,7 +712,7 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(msg("This environment does not support this setting. Update z3code on it.")),
+          message: m(msg("This workstation does not support this setting. Update z3code on it.")),
         },
       ];
     }
@@ -721,9 +726,8 @@ async function persistScopedSettingsPlan(
       {
         ...environment,
         message:
-          error instanceof Error
-            ? (errorDisplayMessage(error, m) ?? error.message)
-            : m(msg("The save failed. Try reconnecting and saving again.")),
+          thrownErrorMessage(error, m) ??
+          m(msg("The save failed. Try reconnecting and saving again.")),
       },
     ];
   });

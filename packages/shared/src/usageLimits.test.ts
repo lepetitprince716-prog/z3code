@@ -19,6 +19,7 @@ import {
   paceRemainingPercent,
   resolveNewThreadModelSelection,
 } from "./usageLimits.ts";
+import { limitWindowLabel } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -667,5 +668,13 @@ describe("/usage-limits", () => {
     ]);
     expect(mixed[2]).toBe(unrelated);
     expect(mixed[3]).toBe(disabled);
+  });
+});
+
+describe("limitWindowLabel", () => {
+  it("names a session window by its length and keeps names it does not know", () => {
+    expect(limitWindowLabel({ ...window, kind: "session" })).toBe("5-hour limit");
+    expect(limitWindowLabel({ ...window, kind: "weekly", label: "Weekly" })).toBe("Weekly");
+    expect(limitWindowLabel({ ...window, kind: "other", label: "Fable only" })).toBe("Fable only");
   });
 });

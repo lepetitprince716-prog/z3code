@@ -14,20 +14,16 @@ import {
 export interface SidebarRouteReveal {
   observedKey: string | null;
   pendingKey: string | null;
-  // A draft's first send names its thread without navigating; the user is not looking for it.
-  pendingInPlace?: boolean;
 }
 
 function pendingSidebarRouteReveal(
   reveal: SidebarRouteReveal,
   routeKey: string | null,
-  inPlace = false,
 ): string | null {
   if (routeKey === null) return null;
   if (reveal.observedKey !== routeKey) {
     reveal.observedKey = routeKey;
     reveal.pendingKey = routeKey;
-    reveal.pendingInPlace = inPlace;
   }
   return reveal.pendingKey;
 }
@@ -39,25 +35,13 @@ function completeSidebarRouteReveal(reveal: SidebarRouteReveal): void {
 // Each route change and each mount scroll to the open thread once. Render records
 // the route, so a thread left before its row mounted still counts as a change.
 // The row can mount after the route, once its shells arrive, so its ref scrolls.
-export function useActiveRowReveal(
-  reveal: SidebarRouteReveal,
-  routeKey: string | null,
-  inPlace = false,
-) {
+export function useActiveRowReveal(reveal: SidebarRouteReveal, routeKey: string | null) {
   const mountRevealOwed = useRef(true);
-  pendingSidebarRouteReveal(reveal, routeKey, inPlace);
+  pendingSidebarRouteReveal(reveal, routeKey);
   // Returns a ref cleanup while it waits on a hidden row, so an unmount releases the wait.
   const revealRow = (row: HTMLElement | null, rowKey: string): (() => void) | undefined => {
     if (row === null) return undefined;
     if (reveal.pendingKey !== rowKey && !mountRevealOwed.current) return undefined;
-    const revealInPlace = reveal.pendingKey === rowKey && reveal.pendingInPlace === true;
-    // A row under the pointer was just clicked, so it is in view. Both cases skip the scroll,
-    // so settle them before measuring: this runs mid-commit, where a measure forces layout.
-    if (revealInPlace || row.matches(":hover")) {
-      completeSidebarRouteReveal(reveal);
-      mountRevealOwed.current = false;
-      return undefined;
-    }
     let frameId: number | null = null;
     let stopWaiting: (() => void) | null = null;
     const cancel = () => {
@@ -72,11 +56,6 @@ export function useActiveRowReveal(
       frameId = null;
       if (!row.isConnected) return;
       if (reveal.pendingKey !== rowKey && !mountRevealOwed.current) return;
-      if (row.matches(":hover")) {
-        completeSidebarRouteReveal(reveal);
-        mountRevealOwed.current = false;
-        return;
-      }
       // The closed narrow sheet keeps rows mounted but hidden, and opening it does not
       // re-render them, so wait for the row's outer box (outside content-visibility:auto
       // skipped descendants) to appear before spending the reveal.
@@ -94,7 +73,7 @@ export function useActiveRowReveal(
       }
       completeSidebarRouteReveal(reveal);
       mountRevealOwed.current = false;
-      // Keyboard activation can come from a focused row scrolled out of view.
+      // Also for a row that was just clicked: it can lie in the fade at the list's edge.
       row.scrollIntoView({ block: "nearest" });
     };
     // Defer out of React's commit phase so layout runs once before paint rather than forcing
@@ -113,7 +92,6 @@ type RevealableThread = VisibleThreadListThread;
 export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
   readonly reveal: SidebarRouteReveal;
   readonly routeKey: string | null;
-  readonly routeKeyInPlace: boolean;
   readonly isSearching: boolean;
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly delegatedUnderParent: ReadonlySet<string>;
@@ -121,7 +99,7 @@ export function resolveSidebarRouteReveal<T extends RevealableThread>(input: {
 }): { readonly pendingKey: string | null; readonly widensScope: boolean } {
   const { reveal, routeKey, isSearching, scopedProjectKeys, delegatedUnderParent, findThread } =
     input;
-  const pendingKey = pendingSidebarRouteReveal(reveal, routeKey, input.routeKeyInPlace);
+  const pendingKey = pendingSidebarRouteReveal(reveal, routeKey);
   // Search results replace the thread list; the reveal waits for it to return.
   const thread = pendingKey === null || isSearching ? undefined : findThread(pendingKey);
   const widensScope =

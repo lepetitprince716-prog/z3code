@@ -100,7 +100,7 @@ const encodeLinks = Schema.encodeEffect(
 
 const formatLinks = (links: ReadonlyArray<PeerLinkSummary>) =>
   links.length === 0
-    ? "No linked environments.\n"
+    ? "No linked workstations.\n"
     : `${links
         .map(
           (link) =>
@@ -122,7 +122,7 @@ export class EnvironmentLinkBatchError extends Schema.TaggedError<EnvironmentLin
   { failed: Schema.Number, total: Schema.Number },
 ) {
   override get message(): string {
-    return `${this.failed} of ${this.total} environments were not linked.`;
+    return `${this.failed} of ${this.total} workstations were not linked.`;
   }
 }
 
@@ -132,7 +132,7 @@ const LINK_BATCH_CONCURRENCY = 4;
 const FAILURE_KIND_LABELS = {
   unreachable: "unreachable",
   code_refused: "code refused",
-  wrong_environment: "wrong environment answered",
+  wrong_environment: "wrong workstation answered",
   other: "failed",
 } as const;
 
@@ -219,33 +219,33 @@ const environmentLinkCommand = Command.make("link", {
   ...authLocationFlags,
   url: Argument.String("url").pipe(
     Argument.withDescription(
-      "Where the other environment answers: its LAN, loopback or other direct address.",
+      "Where the other workstation answers: its LAN, loopback or other direct address.",
     ),
     Argument.optional,
   ),
   alternateUrl: Flag.String("url").pipe(
-    Flag.withDescription("Another address for the same environment, tried after the first."),
+    Flag.withDescription("Another address for the same workstation, tried after the first."),
     Flag.atLeast(0),
   ),
   pairingCode: Flag.String("pairing-code").pipe(
-    Flag.withDescription("A pairing code from the other environment (`z3code pair` there)."),
+    Flag.withDescription("A pairing code from the other workstation (`z3code pair` there)."),
     Flag.optional,
   ),
   from: Flag.String("from").pipe(
     Flag.withDescription(
-      "Link several environments: a file with one `<url> <pairing-code>` per line, or - for stdin. Environments already linked are left as they are.",
+      "Link several workstations: a file with one `<url> <pairing-code>` per line, or - for stdin. Workstations already linked are left as they are.",
     ),
     Flag.optional,
   ),
   access: Flag.Literals("access", AuthMcpClientAccess.literals).pipe(
     Flag.withDescription(
-      "What this environment's agents may do there: read-only, or the broadest runtime mode.",
+      "What this workstation's agents may do there: read-only, or the broadest runtime mode.",
     ),
     Flag.withDefault("approval-required" as const),
   ),
 }).pipe(
   Command.withDescription(
-    "Link another z3code environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
+    "Link another z3code workstation, so agents here can work there. It shows up there under Authorized devices in Settings → Sharing & access, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -287,7 +287,7 @@ const environmentLinkCommand = Command.make("link", {
 );
 
 const environmentListCommand = Command.make("list", { ...authLocationFlags, json: jsonFlag }).pipe(
-  Command.withDescription("List linked environments and whether each answers now."),
+  Command.withDescription("List linked workstations and whether each answers now."),
   Command.withHandler((flags) =>
     runWithPeerLinks(
       flags,
@@ -304,12 +304,12 @@ const environmentListCommand = Command.make("list", { ...authLocationFlags, json
 const environmentUnlinkCommand = Command.make("unlink", {
   ...authLocationFlags,
   environmentId: Argument.String("environment-id").pipe(
-    Argument.withDescription("The linked environment's id, from `z3code environment list`."),
+    Argument.withDescription("The linked workstation's id, from `z3code environment list`."),
     Argument.withSchema(Schema.String.pipe(Schema.decodeTo(Schema.toType(EnvironmentId)))),
   ),
 }).pipe(
   Command.withDescription(
-    "Forget a linked environment here, and end its session there when that environment answers.",
+    "Forget a linked workstation here, and end its session there when that workstation answers.",
   ),
   Command.withHandler((flags) =>
     runWithPeerLinks(flags, (links) =>
@@ -317,10 +317,10 @@ const environmentUnlinkCommand = Command.make("unlink", {
         const { removed, endedThere } = yield* links.unlink(flags.environmentId);
         yield* Console.log(
           !removed
-            ? `No linked environment ${flags.environmentId}.\n`
+            ? `No linked workstation ${flags.environmentId}.\n`
             : endedThere
               ? `Forgot ${flags.environmentId} and ended its session there.\n`
-              : `Forgot ${flags.environmentId}. It did not answer, so revoke it in that environment's Sharing & access to end its session there.\n`,
+              : `Forgot ${flags.environmentId}. It did not answer, so revoke it in that workstation's Sharing & access to end its session there.\n`,
         );
       }),
     ),
@@ -343,7 +343,7 @@ export class EnvironmentNameUsageError extends Schema.TaggedError<EnvironmentNam
 const environmentNameCommand = Command.make("name", {
   baseDir: baseDirFlag,
   reset: Flag.Boolean("reset").pipe(
-    Flag.withDescription("Use the machine's name again."),
+    Flag.withDescription("Use the computer's own name again."),
     Flag.withDefault(false),
   ),
   name: Argument.String("name").pipe(
@@ -351,7 +351,7 @@ const environmentNameCommand = Command.make("name", {
     Argument.optional,
   ),
 }).pipe(
-  Command.withDescription("Show or change this environment's name on every device."),
+  Command.withDescription("Show or change this workstation's name on every device."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const { settingsPath } = yield* resolveSettingsPaths(flags.baseDir);
@@ -363,7 +363,7 @@ const environmentNameCommand = Command.make("name", {
       }
       if (flags.reset) {
         yield* updateSettingsFile(settingsPath, ({ environmentName: _name, ...rest }) => rest);
-        yield* Console.log("This environment uses its machine name again.\n");
+        yield* Console.log("This workstation uses its own name again.\n");
         return;
       }
       if (Option.isNone(name)) {
@@ -377,26 +377,26 @@ const environmentNameCommand = Command.make("name", {
         const machineName = yield* resolveServerEnvironmentLabel({ cwdBaseName: "" }).pipe(
           Effect.provide(ProcessRunner.layer),
         );
-        yield* Console.log(`${machineName} (the machine name)\n`);
+        yield* Console.log(`${machineName} (the computer's own name)\n`);
         return;
       }
       if (name.value.length === 0 || name.value.length > ENVIRONMENT_NAME_MAX_LENGTH) {
         return yield* new EnvironmentNameUsageError({
-          detail: `Use a name of 1 to ${ENVIRONMENT_NAME_MAX_LENGTH} characters, or --reset for the machine name.`,
+          detail: `Use a name of 1 to ${ENVIRONMENT_NAME_MAX_LENGTH} characters, or --reset for the computer's own name.`,
         });
       }
       yield* updateSettingsFile(settingsPath, (settings) => ({
         ...settings,
         environmentName: name.value,
       }));
-      yield* Console.log(`Renamed this environment to ${name.value}.\n`);
+      yield* Console.log(`Renamed this workstation to ${name.value}.\n`);
     }),
   ),
 );
 
 export const environmentCommand = Command.make("environment").pipe(
   Command.withDescription(
-    "Name this environment, or link other z3code environments so agents here can work there.",
+    "Name this workstation, or link other z3code workstations so agents here can work there.",
   ),
   Command.withSubcommands([
     environmentNameCommand,

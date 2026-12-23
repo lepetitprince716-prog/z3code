@@ -14,24 +14,33 @@ export function formatClaudeResumeCompactionQuestion(input: {
 }
 
 const CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN =
-  /^This session is (\d+h \d+m|\d+m) old and uses \d{1,3}(?:,\d{3})* tokens\. Compact it before continuing\?$/u;
+  /^This session is (?:(\d+)h )?(\d+)m old and uses (\d{1,3}(?:,\d{3})*) tokens\. Compact it before continuing\?$/u;
 
 export function isClaudeResumeCompactionQuestion(question: string): boolean {
   return CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN.test(question);
 }
 
+export function parseClaudeResumeCompactionQuestion(
+  question: string,
+): { readonly ageMinutes: number; readonly tokens: string } | null {
+  const match = CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN.exec(question);
+  return match?.[2] && match[3]
+    ? { ageMinutes: Number(match[1] ?? 0) * 60 + Number(match[2]), tokens: match[3] }
+    : null;
+}
+
 /**
- * The session age from an answered resume question whose answer was to compact, or null. Answers
+ * The session age in minutes from an answered resume question whose answer was to compact, or null. Answers
  * are keyed by question id, and the id may itself be the question text.
  */
-export function claudeResumeCompactionAge(questionAnswer: {
+export function claudeResumeCompactionAgeMinutes(questionAnswer: {
   readonly questionTextById?: Readonly<Record<string, string>> | undefined;
   readonly answers: Readonly<Record<string, unknown>>;
-}): string | null {
+}): number | null {
   for (const [id, answer] of Object.entries(questionAnswer.answers)) {
-    const age = CLAUDE_RESUME_COMPACTION_QUESTION_PATTERN.exec(
+    const age = parseClaudeResumeCompactionQuestion(
       questionAnswer.questionTextById?.[id] ?? id,
-    )?.[1];
+    )?.ageMinutes;
     const chosen = Array.isArray(answer) ? answer : [answer];
     if (age !== undefined && chosen.includes(CLAUDE_RESUME_COMPACTION_COMPACT_ANSWER)) return age;
   }

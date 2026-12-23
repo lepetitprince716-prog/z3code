@@ -8,9 +8,13 @@ import { formatBytes } from "../../lib/formatBytes";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { textGeneratorDisplayName } from "../../textGenerators";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsEmpty } from "./SettingsEmpty";
+import { SettingsFoldedText } from "./SettingsFold";
+import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
 
 const endpointNames = new Map([
@@ -30,12 +34,14 @@ function DestinationSetting({ source }: { source: string }) {
     : environment?.serverConfig?.settings.textGenerators[ProviderInstanceId.make(id)];
   return (
     <Link
-      className="underline underline-offset-2 hover:text-foreground"
+      className="underline decoration-border underline-offset-4 hover:text-foreground"
       to={endpoint ? "/settings/diagnostics" : "/settings/providers"}
       hash={endpoint ? "telemetry-export" : "text-generators"}
       search={{ machine: environment?.environmentId }}
     >
-      {endpoint ? m(endpoint) : gt`Text generator: ${{ name: generator?.label || id }}`}
+      {endpoint
+        ? m(endpoint)
+        : gt`Text generator: ${{ name: generator ? textGeneratorDisplayName(generator) : id }}`}
     </Link>
   );
 }
@@ -55,45 +61,53 @@ export function NetworkSettingsPanel() {
   );
 
   return (
-    <SettingsPageContainer>
-      <SettingsSection
-        id="network"
-        title={gt`Outgoing traffic`}
-        headerAction={
-          canRead ? (
-            <Button size="sm" variant="outline" disabled={isPending} onClick={refresh}>
-              <RefreshCwIcon aria-hidden="true" />
-              <T>Refresh</T>
-            </Button>
-          ) : null
-        }
-      >
-        {data ? (
-          <SettingsRow
-            title={gt`Sent to other hosts since server startup`}
-            control={<span className="tabular-nums">{formatBytes(data.bytesSent)}</span>}
-          />
-        ) : (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            {!canRead ? gt`You need permission to view diagnostics.` : (error ?? gt`Loading…`)}
-          </p>
-        )}
-      </SettingsSection>
+    <SettingsPageContainer
+      actions={
+        canRead ? (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-disabled={isPending || undefined}
+            onClick={refresh}
+          >
+            <RefreshCwIcon aria-hidden="true" />
+            <T>Refresh</T>
+          </Button>
+        ) : null
+      }
+    >
+      {data ? null : (
+        <SettingsGroup>
+          <SettingsEmpty
+            title={
+              !canRead
+                ? gt`You need permission to view diagnostics.`
+                : error === null
+                  ? gt`Loading…`
+                  : gt`Couldn't read the network use of this workstation`
+            }
+          >
+            {error === null ? null : (
+              <SettingsFoldedText summary={gt`Details`}>{error}</SettingsFoldedText>
+            )}
+          </SettingsEmpty>
+        </SettingsGroup>
+      )}
       {data ? (
         <>
           {error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="px-4 text-sm text-destructive">
               {error}
             </p>
           ) : null}
-          <SettingsSection title={gt`Allowed destinations`}>
+          <SettingsSection id="network" title={gt`Allowed destinations`}>
             {data.destinations.length === 0 ? (
               <SettingsRow title={gt`This server can only connect to itself.`} />
             ) : (
               data.destinations.map(({ host, settings, linked }) => (
                 <SettingsRow
                   key={host}
-                  title={<span className="break-all font-mono">{host}</span>}
+                  title={<span className="break-all">{host}</span>}
                   description={
                     <span className="flex flex-wrap gap-x-3 gap-y-1">
                       {settings.map((source) => (
@@ -104,9 +118,9 @@ export function NetworkSettingsPanel() {
                           to="/settings/connections"
                           hash="linked-environments"
                           search={{ machine: environmentId ?? undefined }}
-                          className="underline underline-offset-2 hover:text-foreground"
+                          className="underline decoration-border underline-offset-4 hover:text-foreground"
                         >
-                          <T>Linked environment</T>
+                          <T>Linked workstation</T>
                         </Link>
                       ) : null}
                     </span>
@@ -120,12 +134,12 @@ export function NetworkSettingsPanel() {
               {data.workstations.map(({ origin, name }) => (
                 <SettingsRow
                   key={origin}
-                  title={<span className="break-all font-mono">{origin}</span>}
+                  title={<span className="break-all">{origin}</span>}
                   description={
                     <Link
                       to="/settings/connections"
                       hash="remote-environments"
-                      className="underline underline-offset-2 hover:text-foreground"
+                      className="underline decoration-border underline-offset-4 hover:text-foreground"
                     >
                       {name ?? gt`Workstations`}
                     </Link>
@@ -137,7 +151,7 @@ export function NetworkSettingsPanel() {
           <SettingsSection
             title={gt`Blocked connections`}
             headerAction={
-              <span className="text-sm tabular-nums text-muted-foreground">
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {gt`Total: ${{ count: data.refusals.total }}`}
               </span>
             }
@@ -155,9 +169,9 @@ export function NetworkSettingsPanel() {
                       : `${host.includes(":") ? `[${host}]` : host}:${port}`;
                   const iso = new Date(time).toISOString();
                   return (
-                    <div key={sequence} className="min-w-0 space-y-1 px-4 py-3 text-sm">
+                    <div key={sequence} className="min-w-0 px-3 py-2 text-sm">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <span className="break-all font-mono">
+                        <span className="break-all">
                           {protocol.toUpperCase()} {address}
                         </span>
                         <time className="text-xs tabular-nums text-muted-foreground" dateTime={iso}>
@@ -173,6 +187,12 @@ export function NetworkSettingsPanel() {
                   );
                 })
             )}
+          </SettingsSection>
+          <SettingsSection title={gt`Outgoing traffic`} hideTitle>
+            <SettingsRow
+              title={gt`Sent to other hosts since server startup`}
+              control={<span className="text-sm tabular-nums">{formatBytes(data.bytesSent)}</span>}
+            />
           </SettingsSection>
         </>
       ) : null}

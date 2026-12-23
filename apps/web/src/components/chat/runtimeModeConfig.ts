@@ -26,7 +26,9 @@ export const runtimeModeConfig: Record<
   },
   auto: {
     label: msg({ context: "permission mode, provider approves routine actions" })`Auto`,
-    description: msg("Supported providers approve routine actions; others still ask."),
+    description: msg(
+      "Supported providers approve routine actions. ACP agents approve everything; others still ask.",
+    ),
     icon: ShieldCheckIcon,
   },
   "full-access": {

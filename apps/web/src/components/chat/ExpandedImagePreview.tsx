@@ -63,7 +63,7 @@ export async function resolveMarkdownMediaPreview(input: {
   const { kind, name, reference } = media;
   const { relativePath } = reference;
   if (media.access === "unavailable" || !input.threadRef || !input.httpBaseUrl) {
-    throw new Error(m(msg("Reconnect to this environment and open the media again.")));
+    throw new Error(m(msg("Reconnect to this workstation and open the media again.")));
   }
   const asset = { environmentId: input.threadRef.environmentId, resource: media.resource };
   const result = await input.createAssetUrl({
@@ -73,7 +73,7 @@ export async function resolveMarkdownMediaPreview(input: {
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
   const assetUrl = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
   if (assetUrl === null) {
-    throw new Error(m(msg("The environment returned an invalid media URL.")));
+    throw new Error(m(msg("The workstation returned an invalid media URL.")));
   }
   const src = assetUrl + media.srcFragment;
   return {

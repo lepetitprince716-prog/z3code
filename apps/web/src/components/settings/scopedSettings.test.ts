@@ -106,11 +106,17 @@ describe("scoped settings targets", () => {
     expect(selected.environment).toBe(server);
   });
 
+  it("shows only connected environments' settings while one is connected", () => {
+    const selected = selectScopedSettingsEnvironments(all, environments, laptop.environmentId);
+    expect(selected.settingsEnvironments).toEqual([laptop, server]);
+  });
+
   it("keeps an offline named environment selected without falling back to primary", () => {
     const scope = resolveSettingsScope({ machine: offline.environmentId }, [], environments);
     const selected = selectScopedSettingsEnvironments(scope, environments, laptop.environmentId);
     expect(selected.environments).toEqual([offline]);
     expect(selected.connectedEnvironments).toEqual([]);
+    expect(selected.settingsEnvironments).toEqual([offline]);
     expect(selected.environment).toBeNull();
     expect(
       planScopedSettingsPatch(scope, environments, { promptSuggestionsEnabled: true }),
@@ -228,7 +234,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update z3code on it.",
+        message: "This workstation does not support this setting. Update z3code on it.",
       },
     ];
 
@@ -394,7 +400,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsPatch(project, environments, { promptSuggestionsEnabled: true }),
     ).toMatchObject({
       serverWrites: [],
-      unavailableReason: "This setting is environment-wide and cannot be overridden by a project.",
+      unavailableReason: "This setting is workstation-wide and cannot be overridden by a project.",
     });
   });
 
@@ -410,7 +416,7 @@ describe("scoped settings writes", () => {
         hasClientWrite: false,
         serverWrites: [],
         unavailableReason:
-          "This setting is environment-wide and cannot be overridden by a project.",
+          "This setting is workstation-wide and cannot be overridden by a project.",
       });
       expect(
         planScopedSettingsPatch(
@@ -495,7 +501,7 @@ describe("scoped settings writes", () => {
       fourth.label,
     ]);
     expect(result.failedEnvironments.map(({ message }) => message)).toEqual([
-      "This connection lacks permission to change settings.",
+      "This connection cannot change workstation settings. Pair this device again with a link that allows it.",
       "Disconnected during save",
     ]);
     expect(result.failedEnvironments.map(({ label }) => label)).toEqual([

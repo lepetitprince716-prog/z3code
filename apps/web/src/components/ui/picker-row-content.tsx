@@ -7,13 +7,11 @@ export function PickerRowContent({
   title,
   description,
   className,
-  variant = "default",
 }: {
   icon?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   className?: string;
-  variant?: "default" | "palette";
 }) {
   return (
     <span
@@ -24,14 +22,7 @@ export function PickerRowContent({
       )}
     >
       {icon !== undefined ? <span className="flex min-h-5 items-center">{icon}</span> : null}
-      <span
-        className={cn(
-          "col-start-2 flex min-w-0 items-center gap-1.5",
-          variant === "palette" && "text-sm text-foreground",
-        )}
-      >
-        {title}
-      </span>
+      <span className="col-start-2 flex min-w-0 items-center gap-1.5">{title}</span>
       {description ? (
         <span className="col-start-2 flex min-w-0 flex-col">{description}</span>
       ) : null}

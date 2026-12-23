@@ -27,18 +27,17 @@ test(
         fs.makeDirectory(workspace).pipe(Effect.andThen(fs.makeDirectory(tracked))),
       ),
     );
-    const added = await runPromise(
+    await runPromise(
       makeState(T3_HOME).cli(["project", "add", workspace, "--track", tracked, "--title", "demo"]),
     );
-    const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
-    if (!projectId) throw new Error("The scenario project was not added");
-    t3.trackProject(projectId);
 
     await t3.open("/");
     const workspacePicker = browser
       .locator('[data-composer-shortcut~="composer.workspace"]:visible')
       .first();
     await screen.getByRole("textbox").fill("Review the service");
+    const details = screen.getByRole("button", "Toggle thread details", { exact: true });
+    if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
     await browser.locator('[aria-label^="Run context:"][aria-label$="Current checkout"]').waitFor();
     await workspacePicker.waitFor({ state: "hidden" });
 

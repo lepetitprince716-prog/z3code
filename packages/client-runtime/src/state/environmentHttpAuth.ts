@@ -74,7 +74,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
     if (Option.isNone(signer)) {
       return yield* new RemoteEnvironmentAuthFetchError({
         ...translatableMessage(
-          msg("No DPoP signer is available to authorize the environment request."),
+          msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
         ),
         cause: authorization._tag,
       });
@@ -86,7 +86,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
           (cause) =>
             new RemoteEnvironmentAuthFetchError({
               ...translatableMessage(
-                msg("Could not create the environment request authorization proof."),
+                msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
               ),
               cause,
             }),
@@ -129,7 +129,7 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
   if (Option.isNone(prepared)) {
     return yield* new RemoteEnvironmentAuthFetchError({
-      ...translatableMessage(msg("The environment is not connected.")),
+      ...translatableMessage(msg("The workstation is not connected.")),
       cause: supervisor.target._tag,
     });
   }
@@ -230,14 +230,14 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
         if (remote === undefined || Option.isNone(remote)) {
           return yield* new RemoteEnvironmentAuthFetchError({
             ...translatableMessage(
-              msg("No authorization service is available for the environment request."),
+              msg("Couldn't sign in to the workstation. Try again, or pair this device again."),
             ),
             cause: input.prepared.target._tag,
           });
         }
         const authFetchError = (cause: unknown) =>
           new RemoteEnvironmentAuthFetchError({
-            ...translatableMessage(msg("Could not authorize the environment request.")),
+            ...translatableMessage(msg("Couldn't authorize the workstation request.")),
             cause,
           });
         authorization = yield* remote.value
@@ -292,9 +292,7 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
           continue;
         }
         return yield* new RemoteEnvironmentAuthFetchError({
-          ...translatableMessage(
-            msg("The environment rejected the renewed session authorization."),
-          ),
+          ...translatableMessage(msg("The workstation rejected the renewed sign-in.")),
           cause: result.success,
         });
       }

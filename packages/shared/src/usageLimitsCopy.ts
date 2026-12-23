@@ -17,9 +17,29 @@ export function limitsNotice(
     return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
+    return limits.unavailable.message ?? resolve(msg("Couldn't read limits."));
   }
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
+}
+
+const WINDOW_LABELS: Readonly<Record<string, string>> = {
+  Session: msg("Session"),
+  Weekly: msg("Weekly"),
+  Monthly: msg("Monthly"),
+  "Monthly credit limit": msg("Monthly credit limit"),
+};
+
+/** Servers name windows in English; names outside the usual ones are shown as they come. */
+export function limitWindowLabel(
+  window: ServerProviderUsageWindow,
+  resolve: M = mFallback,
+): string {
+  const minutes = window.windowDurationMins;
+  if (window.label === "Session" && minutes !== undefined && minutes > 0 && minutes % 60 === 0) {
+    return resolve(msg`${{ hours: minutes / 60 }}-hour limit`);
+  }
+  const label = WINDOW_LABELS[window.label];
+  return label === undefined ? window.label : resolve(label);
 }
 
 /** @public */

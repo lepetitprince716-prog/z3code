@@ -25,11 +25,6 @@ import {
   type ThemeSyntax,
   type ThemeVariants,
 } from "@t3tools/shared/themePalettes";
-import {
-  CONTEXT_CHIP_ACCENTS,
-  contextChipColorVariable,
-  type ContextChipAccentKind,
-} from "./lib/contextChipAccents";
 
 import { m } from "./i18n/messages";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
@@ -311,14 +306,43 @@ function publishedThemeColors(
   appearance: ThemeAppearance,
   colors: Readonly<Record<string, string>> | undefined,
 ): ThemeColors {
-  // A variant builds on that appearance's stock defaults: the generator follows
-  // the seed canvas's luminance, so dark seeds would give a light variant
-  // unreadable colors.
-  const base =
-    appearance === theme.appearance && theme.canvas !== undefined && theme.accent !== undefined
-      ? createVividThemeColors(appearance, theme.canvas, theme.accent)
-      : getDefaultThemeColors(appearance);
-  return { ...base, ...lenientThemeColorOverrides(colors ?? {}) };
+  // The seeds belong to the theme's own appearance: the generator follows the
+  // canvas's luminance, so dark seeds would give a light variant unreadable colors.
+  return completeThemeColors(
+    appearance,
+    lenientThemeColorOverrides(colors ?? {}),
+    appearance === theme.appearance ? theme : {},
+  );
+}
+
+/** Fills in what a theme leaves out from the canvas and the accent it names. */
+function completeThemeColors(
+  appearance: ThemeAppearance,
+  overrides: ThemeColorOverrides,
+  seeds: { readonly canvas?: string | undefined; readonly accent?: string | undefined } = {},
+): ThemeColors {
+  const canvas = seeds.canvas ?? overrides.canvas;
+  const accent = seeds.accent ?? overrides.accent;
+  const colors = {
+    ...(canvas !== undefined && accent !== undefined
+      ? createVividThemeColors(appearance, canvas, accent)
+      : getDefaultThemeColors(appearance)),
+    ...overrides,
+  };
+  if (overrides.sidebar === undefined) return colors;
+  // A sidebar may be dark beside a light page, so what stands on it comes from its own color.
+  const own = createVividThemeColors(appearance, overrides.sidebar, colors.accent);
+  return {
+    ...colors,
+    sidebarForeground: own.text,
+    sidebarMutedForeground: own.textMuted,
+    sidebarControlSurface: own.secondary,
+    sidebarRowHover: own.muted,
+    sidebarRowActive: own.accentSurface,
+    sidebarRowSelected: own.accentSurface,
+    sidebarBorder: own.border,
+    ...overrides,
+  };
 }
 
 function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
@@ -475,24 +499,9 @@ function legacyThemeMode(theme: ThemePreference): ThemeAppearance | null {
 }
 
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
-  if (appearance === "dark") {
-    return (standardDarkThemeColors ??= decodeThemeColors({
-      ...T3_CODE_DARK_THEME_COLORS,
-      canvas: "#000000",
-    }));
-  }
-  return (standardLightThemeColors ??= decodeThemeColors(T3_CODE_LIGHT_THEME_COLORS));
-}
-
-// index.css paints the light bubble a step darker than the shared palette mobile uses.
-const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
-  light: { messageSurface: "#ebebed" },
-  dark: { canvas: "#000000", messageSurface: "#1e1e1e" },
-};
-
-/** The standard theme as index.css paints it, for solves that measure the page. */
-function getStandardPaintedThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return { ...getStandardThemeColors(appearance), ...STANDARD_WEB_PAINTED_COLORS[appearance] };
+  return appearance === "dark"
+    ? (standardDarkThemeColors ??= decodeThemeColors(T3_CODE_DARK_THEME_COLORS))
+    : (standardLightThemeColors ??= decodeThemeColors(T3_CODE_LIGHT_THEME_COLORS));
 }
 
 type ThemeRgbColor = {
@@ -509,6 +518,7 @@ let standardDarkThemeColors: ThemeColors | undefined;
 
 const THEME_LIGHT_FOREGROUND: ThemeRgbColor = { r: 255, g: 250, b: 255 };
 const THEME_DARK_FOREGROUND: ThemeRgbColor = { r: 36, g: 21, b: 35 };
+const THEME_INK: ThemeRgbColor = { r: 23, g: 24, b: 26 };
 const THEME_WHITE_FOREGROUND: ThemeRgbColor = { r: 255, g: 255, b: 255 };
 const THEME_BLACK_FOREGROUND: ThemeRgbColor = { r: 0, g: 0, b: 0 };
 
@@ -758,82 +768,165 @@ export function readableThemeColorOn(color: string, surface: string, minContrast
   return themeRgbToHexColor(themeOklchToRgb(solved));
 }
 
-/** A chip kind's per-theme contrast-solved lightness with `color`'s hue and chroma. */
-export function contextChipAccentWithHueOf(
-  kind: ContextChipAccentKind,
-  color: string,
-): string | null {
-  const parsed = parseThemeColor(color);
-  if (!parsed) return null;
-  const { C, h } = parsed.color;
-  return `oklch(from var(${contextChipColorVariable(kind)}) l ${formatThemeColorNumber(C, 4)} ${formatThemeColorNumber(h, 2)})`;
-}
+// Not theme roles: a stored theme lacks them, and a borrowed colour would ignore its canvas. So
+// they start from the default theme's and move only in lightness until this theme can show them.
+const SIGNALS = {
+  attention: { light: ["#f04a00", "#b83600"], dark: ["#ff5c14", "#ff8a57"] },
+  success: { light: ["#23915a", "#1a7043"], dark: ["#3fb574", "#5cc98b"] },
+  info: { light: ["#2f6bd0", "#2457a8"], dark: ["#6ea2f2", "#8ab4f8"] },
+} as const;
+const DIFF_COUNTS = {
+  "diff-addition": { light: "#007a55", dark: "#00d492" },
+  "diff-deletion": { light: "#c10007", dark: "#ff6467" },
+  "diff-addition-alternate": { light: "#1447e6", dark: "#51a2ff" },
+  "diff-deletion-alternate": { light: "#ca3500", dark: "#ff8904" },
+} as const;
+const MARK_CONTRAST = 3;
+const TEXT_CONTRAST = 4.5;
+const SIGNAL_SURFACE_MIX = 0.14;
+/** How much stronger second-level text is than third-level text, as in the default theme. */
+const TEXT_LEVEL_STEP = { light: 1.14, dark: 1.25 } as const;
 
-const CONTEXT_CHIP_CONTRAST = 5;
-const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
-const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
+type ReadableNeed = readonly [surface: ThemeRgbColor, contrast: number];
 
-function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
-  // CSS paints surfaces from their unrounded OKLCH, so measure them unrounded.
-  const parsedCanvas = parseThemeColor(colors.canvas);
-  const canvas = parsedCanvas ? themeOklchToRgb(parsedCanvas.color, false) : THEME_WHITE_FOREGROUND;
-  const onCanvas = (value: string) => {
-    const parsed = parseThemeColor(value);
-    return parsed
-      ? mixThemeRgbColors(canvas, themeOklchToRgb(parsed.color, false), parsed.alpha)
-      : canvas;
+/**
+ * Colours solved from the surfaces of a theme, once for the page and once for the sidebar: the
+ * ones a theme never names, and its own quiet text and status colours wherever they would be too
+ * faint. Only lightness moves, and a colour that already reads stays as the theme wrote it.
+ */
+export function themeDerivedVariables(colors: ThemeColors): Readonly<Record<string, string>> {
+  const variables: Record<string, string> = {};
+  const solve = (
+    prefix: string,
+    {
+      base,
+      raised,
+      filled,
+      text: textValue,
+      muted,
+    }: {
+      base: string;
+      /** Surfaces that also carry a status tint. */
+      raised: readonly string[];
+      filled: readonly string[];
+      text: string;
+      muted: string;
+    },
+  ) => {
+    const canvas = parseThemeRgbColor(base, THEME_WHITE_FOREGROUND);
+    const dark = themeRelativeLuminance(canvas) < 0.179;
+    const flat = (value: string) => {
+      const parsed = parseThemeColor(value);
+      return parsed
+        ? mixThemeRgbColors(canvas, themeOklchToRgb(parsed.color), parsed.alpha)
+        : canvas;
+    };
+    const alike = (layers: readonly string[]) =>
+      layers.map(flat).filter((surface) => themeRelativeLuminance(surface) < 0.179 === dark);
+    const cards = [canvas, ...alike(raised)];
+    const surfaces = [...cards, ...alike(filled)];
+    const onto = (value: string, needs: readonly ReadableNeed[]): string => {
+      const start = themeRgbToOklch(flat(value));
+      const solved = needs.reduce(
+        (color, [surface, contrast]) =>
+          solveOklchLightness(color, [surface], contrast, dark ? "lighter" : "darker"),
+        start,
+      );
+      return solved.L === start.L ? value : themeRgbToHexColor(themeOklchToRgb(solved));
+    };
+    const all = (against: readonly ThemeRgbColor[], contrast: number): readonly ReadableNeed[] =>
+      against.map((surface) => [surface, contrast]);
+    const tinted = (mark: string) =>
+      cards.map((surface) => mixThemeRgbColors(surface, flat(mark), SIGNAL_SURFACE_MIX));
+    const setTone = (name: string, markBase: string, textBase: string) => {
+      const mark = onto(markBase, all(surfaces, MARK_CONTRAST));
+      variables[`${prefix}${name}`] = mark;
+      variables[`${prefix}${name}-foreground`] = onto(
+        textBase,
+        all([...surfaces, ...tinted(mark)], TEXT_CONTRAST),
+      );
+      return mark;
+    };
+
+    for (const [signal, tones] of Object.entries(SIGNALS)) {
+      const [markBase, textBase] = tones[dark ? "dark" : "light"];
+      const mark = setTone(signal, markBase, textBase);
+      if (signal === "attention") {
+        // Black or white always reaches it; ink and white come first as the calmer pair.
+        const on = [THEME_INK, THEME_WHITE_FOREGROUND, THEME_BLACK_FOREGROUND].find(
+          (color) => themeContrastRatio(flat(mark), color) >= TEXT_CONTRAST,
+        );
+        variables[`${prefix}attention-on`] = themeRgbToHexColor(on ?? THEME_BLACK_FOREGROUND);
+      }
+    }
+    setTone("error", colors.error, colors.errorForeground);
+    setTone("warning", colors.warning, colors.warningForeground);
+    variables[`${prefix}focus`] = onto(colors.focus, all(surfaces, MARK_CONTRAST));
+
+    // A surface close to the theme's own text has no room for three readable levels. There the
+    // quiet ones go as far as they can and still be told apart.
+    const step = TEXT_LEVEL_STEP[dark ? "dark" : "light"];
+    const text = flat(textValue);
+    const quiet = surfaces.map((surface): ReadableNeed => [
+      surface,
+      Math.min(TEXT_CONTRAST, themeContrastRatio(text, surface) / step ** 2),
+    ]);
+    const third = onto(colors.secondaryLabel, quiet);
+    const thirdContrast = themeContrastRatio(flat(third), canvas);
+    const apart = Math.min(
+      thirdContrast * step,
+      Math.sqrt(thirdContrast * Math.max(thirdContrast, themeContrastRatio(text, canvas))),
+    );
+    variables[`${prefix}secondary-label`] = third;
+    variables[`${prefix}icon-muted`] = onto(colors.iconMuted, quiet);
+    variables[`${prefix}placeholder`] = onto(colors.placeholder, quiet);
+    variables[`${prefix}muted-foreground`] = onto(muted, [...quiet, [canvas, apart]]);
+    return (tones: { light: string; dark: string }) =>
+      onto(tones[dark ? "dark" : "light"], all(surfaces, TEXT_CONTRAST));
   };
-  const isDark = (color: ThemeRgbColor) => themeRelativeLuminance(color) < 0.179;
-  const messageMatchesCanvas = isDark(onCanvas(colors.messageSurface)) === isDark(canvas);
-  const surfaces = [canvas, onCanvas(colors.surface), onCanvas(colors.surfaceRaised)];
-  if (messageMatchesCanvas) surfaces.push(onCanvas(colors.messageSurface));
-  const contrastOnSurfaces = (color: ThemeRgbColor) =>
-    Math.min(...surfaces.map((surface) => themeContrastRatio(color, surface)));
-  const blackContrast = contrastOnSurfaces(THEME_BLACK_FOREGROUND);
-  const whiteContrast = contrastOnSurfaces(THEME_WHITE_FOREGROUND);
-  const direction = blackContrast >= whiteContrast ? "darker" : "lighter";
-  const minContrast = Math.min(CONTEXT_CHIP_CONTRAST, Math.max(blackContrast, whiteContrast));
-  const accents: Array<[string, string]> = [
-    ...(Object.entries(CONTEXT_CHIP_ACCENTS) as Array<[ContextChipAccentKind, string]>).map(
-      ([kind, accent]): [string, string] => [contextChipColorVariable(kind), accent],
-    ),
-    [CONTEXT_CHIP_INVALID_VARIABLE, colors.errorForeground],
-  ];
-  const variables: Record<string, string> = Object.fromEntries(
-    accents.flatMap(([variable, accent]) => {
-      const parsed = parseThemeColor(accent);
-      if (!parsed) return [];
-      const solved = solveOklchLightness(parsed.color, surfaces, minContrast, direction);
-      return [[variable, themeRgbToHexColor(themeOklchToRgb(solved))]];
-    }),
-  );
-  if (!messageMatchesCanvas) variables[CONTEXT_CHIP_MESSAGE_VARIABLE] = colors.messageForeground;
+  const readableOnPage = solve("--app-theme-", {
+    base: colors.canvas,
+    raised: [colors.surface, colors.surfaceRaised, colors.surfaceOverlay],
+    filled: [
+      colors.muted,
+      colors.secondary,
+      colors.accentSurface,
+      colors.toolbarControl,
+      colors.codeBackground,
+    ],
+    text: colors.text,
+    muted: colors.mutedForeground,
+  });
+  for (const [name, tones] of Object.entries(DIFF_COUNTS)) {
+    variables[`--app-theme-${name}-foreground`] = readableOnPage(tones);
+  }
+  solve("--app-theme-sidebar-", {
+    base: colors.sidebar,
+    raised: [],
+    filled: [
+      colors.sidebarRowHover,
+      colors.sidebarRowActive,
+      colors.sidebarRowSelected,
+      colors.sidebarControlSurface,
+    ],
+    text: colors.sidebarForeground,
+    muted: colors.sidebarMutedForeground,
+  });
   return variables;
 }
 
-function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void {
-  const variables = contextChipVariables(colors);
-  root.style.removeProperty(CONTEXT_CHIP_MESSAGE_VARIABLE);
-  root.style.removeProperty(CONTEXT_CHIP_INVALID_VARIABLE);
-  for (const [variable, value] of Object.entries(variables)) {
-    root.style.setProperty(variable, value);
-  }
+/** What the sidebar paints beside a thread that waits on the user. */
+export function attentionMarkOf(colors: ThemeColors): string {
+  return themeDerivedVariables(colors)["--app-theme-sidebar-attention"]!;
 }
 
-const STANDARD_STATUS_COLORS = {
-  light: {
-    error: "#fb2c36",
-    errorForeground: "#c10007",
-    warning: "#fe9a00",
-    warningForeground: "#bb4d00",
-  },
-  dark: {
-    error: "#fb414a",
-    errorForeground: "#ff6467",
-    warning: "#fe9a00",
-    warningForeground: "#ffb900",
-  },
-} as const;
+function applyDerivedThemeVariables(root: HTMLElement, colors: ThemeColors): void {
+  for (const [variable, value] of Object.entries(themeDerivedVariables(colors))) {
+    root.style.setProperty(variable, value);
+  }
+  const sidebar = parseThemeRgbColor(colors.sidebar, THEME_WHITE_FOREGROUND);
+  root.dataset.themeSidebar = themeRelativeLuminance(sidebar) < 0.179 ? "dark" : "light";
+}
 
 function standardStatusColors(canvas: ThemeRgbColor): {
   error: string;
@@ -844,8 +937,8 @@ function standardStatusColors(canvas: ThemeRgbColor): {
   warningSurface: string;
 } {
   const appearance: ThemeAppearance = themeRelativeLuminance(canvas) < 0.179 ? "dark" : "light";
-  const standard = STANDARD_STATUS_COLORS[appearance];
-  const surfaceMix = appearance === "dark" ? 0.16 : 0.08;
+  const standard = appearance === "dark" ? T3_CODE_DARK_THEME_COLORS : T3_CODE_LIGHT_THEME_COLORS;
+  const surfaceMix = appearance === "dark" ? 0.14 : 0.08;
   const surfaceOf = (value: string) =>
     mixThemeRgbColors(canvas, parseThemeRgbColor(value, canvas), surfaceMix);
   const readableOn = (foreground: string, surface: ThemeRgbColor) =>
@@ -884,7 +977,7 @@ export function createVividThemeColors(
   // At luminance 0.179, black and white text have equal contrast.
   const dark = themeRelativeLuminance(canvasRgb) < 0.179;
   const hue = accent.C < 0.02 ? canvas.h : accent.h;
-  const tintC = Math.min(0.045, Math.max(0.008, accent.C * 0.22));
+  const tintC = Math.min(0.045, accent.C < 0.02 ? canvas.C : Math.max(0.008, accent.C * 0.22));
   const step = dark ? 1 : -1;
 
   const surfaceAt = (deltaL: number, chroma = tintC): ThemeOklch => ({
@@ -892,6 +985,22 @@ export function createVividThemeColors(
     C: chroma,
     h: hue,
   });
+  // A light fill shows far more of its hue than a dark one, so on a light canvas the large ones
+  // are the canvas with a trace of the accent in it.
+  const shade = (deltaL: number, amount: number): ThemeOklch => {
+    const [canvasHue, accentHue] = [canvas.h, hue].map((degrees) => (degrees * Math.PI) / 180) as [
+      number,
+      number,
+    ];
+    const tint = Math.min(accent.C, 0.16) * amount;
+    const a = canvas.C * Math.cos(canvasHue) + tint * Math.cos(accentHue);
+    const b = canvas.C * Math.sin(canvasHue) + tint * Math.sin(accentHue);
+    return {
+      L: Math.min(Math.max(0.995, canvas.L), canvas.L - deltaL),
+      C: Math.hypot(a, b),
+      h: (Math.atan2(b, a) * 180) / Math.PI,
+    };
+  };
   const themeColor = (color: ThemeOklch) => themeOklchToThemeColor(color);
 
   const textBase: ThemeOklch = {
@@ -903,33 +1012,75 @@ export function createVividThemeColors(
   const textRgb = themeOklchToRgb(text);
   const textMutedRgb = standardMutedThemeText(canvasRgb, textRgb);
 
-  const action: ThemeOklch = {
-    L: Math.min(0.85, Math.max(0.35, accent.L + (dark ? 0.06 : -0.02))),
-    C: Math.max(accent.C * 0.9, 0.06),
-    h: (hue + 50) % 360,
-  };
+  // A step around the wheel from the accent, but never onto the red of failures and deletion.
+  const nextHue = (hue + 410) % 360;
+  const actionHue = nextHue < 48 ? hue - 50 : nextHue;
+  // A neutral accent asks for neutral actions; a hue shift would turn ink into beige.
+  const action: ThemeOklch =
+    accent.C < 0.02
+      ? accent
+      : {
+          L: Math.min(0.85, Math.max(0.35, accent.L + (dark ? 0.06 : -0.02))),
+          C: Math.max(accent.C * 0.9, 0.06),
+          h: actionHue,
+        };
   const actionRgb = themeOklchToRgb(action);
   const actionForeground = readableThemeForeground(actionRgb);
   const accentForeground = readableThemeForeground(accentRgb);
 
-  const sidebar = surfaceAt(0.045, tintC * 1.4);
-  const sidebarRgb = themeOklchToRgb(sidebar);
-  const surface = surfaceAt(0.015);
-  const surfaceRaised = surfaceAt(0.05);
-  const surfaceRaisedRgb = themeOklchToRgb(surfaceRaised);
-  const surfaceOverlay = surfaceAt(0.075);
-  const border = surfaceAt(dark ? 0.16 : 0.12, Math.min(0.07, accent.C * 0.35));
-  const input = surfaceAt(dark ? 0.21 : 0.16, Math.min(0.08, accent.C * 0.4));
-  const secondary = surfaceAt(dark ? 0.1 : 0.06, Math.min(0.09, accent.C * 0.5));
-  const secondaryRgb = themeOklchToRgb(secondary);
-  const muted = surfaceAt(dark ? 0.06 : 0.04, Math.min(0.06, accent.C * 0.35));
-  const mutedRgb = themeOklchToRgb(muted);
-  const accentSurface = surfaceAt(dark ? 0.13 : 0.08, Math.min(0.11, accent.C * 0.55));
-  const accentSurfaceRgb = themeOklchToRgb(accentSurface);
-  const messageSurface = surfaceAt(dark ? 0.16 : 0.1, Math.min(0.13, accent.C * 0.6));
-  const messageSurfaceRgb = themeOklchToRgb(messageSurface);
-  const codeBackground = surfaceAt(0.035, tintC * 0.8);
-  const updateSurface = surfaceAt(dark ? 0.14 : 0.09, Math.min(0.12, accent.C * 0.55));
+  const fills = dark
+    ? {
+        sidebar: surfaceAt(0.045, tintC * 1.4),
+        surface: surfaceAt(0.015),
+        surfaceRaised: surfaceAt(0.05),
+        surfaceOverlay: surfaceAt(0.075),
+        border: surfaceAt(0.16, Math.min(0.07, accent.C * 0.35)),
+        input: surfaceAt(0.21, Math.min(0.08, accent.C * 0.4)),
+        secondary: surfaceAt(0.1, Math.min(0.09, accent.C * 0.5)),
+        muted: surfaceAt(0.06, Math.min(0.06, accent.C * 0.35)),
+        accentSurface: surfaceAt(0.13, Math.min(0.11, accent.C * 0.55)),
+        messageSurface: surfaceAt(0.16, Math.min(0.13, accent.C * 0.6)),
+        codeBackground: surfaceAt(0.035, tintC * 0.8),
+        updateSurface: surfaceAt(0.14, Math.min(0.12, accent.C * 0.55)),
+        toolbarBorder: surfaceAt(0.14, Math.min(0.08, accent.C * 0.4)),
+        toolbarControl: surfaceAt(0.09, tintC * 1.3),
+        toolbarControlHover: surfaceAt(0.14, tintC * 1.6),
+        sidebarControlSurface: surfaceAt(0.1, tintC * 1.5),
+        sidebarRowHover: surfaceAt(0.08, Math.min(0.08, accent.C * 0.45)),
+        sidebarRowActive: surfaceAt(0.12, Math.min(0.1, accent.C * 0.55)),
+        sidebarRowSelected: surfaceAt(0.14, Math.min(0.11, accent.C * 0.6)),
+        sidebarBorder: surfaceAt(0.17, Math.min(0.08, accent.C * 0.4)),
+        terminalSelection: surfaceAt(0.18, Math.min(0.12, accent.C * 0.55)),
+      }
+    : {
+        sidebar: shade(0.035, 0.08),
+        surface: shade(-0.015, 0.02),
+        surfaceRaised: shade(-0.01, 0.03),
+        surfaceOverlay: shade(-0.02, 0.02),
+        border: shade(0.085, 0.09),
+        input: shade(0.125, 0.11),
+        secondary: shade(0.04, 0.08),
+        muted: shade(0.026, 0.06),
+        accentSurface: shade(0.05, 0.11),
+        messageSurface: shade(0.065, 0.14),
+        codeBackground: shade(0.02, 0.035),
+        updateSurface: shade(0.06, 0.13),
+        toolbarBorder: shade(0.075, 0.09),
+        toolbarControl: shade(0.03, 0.06),
+        toolbarControlHover: shade(0.055, 0.11),
+        sidebarControlSurface: shade(0.065, 0.12),
+        sidebarRowHover: shade(0.06, 0.11),
+        sidebarRowActive: shade(0.09, 0.17),
+        sidebarRowSelected: shade(0.095, 0.18),
+        sidebarBorder: shade(0.075, 0.09),
+        terminalSelection: shade(0.1, 0.18),
+      };
+  const sidebarRgb = themeOklchToRgb(fills.sidebar);
+  const surfaceRaisedRgb = themeOklchToRgb(fills.surfaceRaised);
+  const secondaryRgb = themeOklchToRgb(fills.secondary);
+  const mutedRgb = themeOklchToRgb(fills.muted);
+  const accentSurfaceRgb = themeOklchToRgb(fills.accentSurface);
+  const messageSurfaceRgb = themeOklchToRgb(fills.messageSurface);
 
   const foregroundOn = (surfaceRgb: ThemeRgbColor): string =>
     themeOklchToThemeColor(
@@ -941,7 +1092,9 @@ export function createVividThemeColors(
   const searchMatch = themeOklchToRgb(surfaceAt(0.22, Math.min(0.12, accent.C)));
   const searchMatchActive = themeOklchToRgb(surfaceAt(0.4, Math.min(0.18, accent.C)));
 
-  const actionHover: ThemeOklch = { ...action, L: action.L + (dark ? 0.06 : -0.06) };
+  // Ink and white actions sit at the end of the scale, so their hover moves back toward the middle.
+  const hoverStep = action.L < 0.35 || action.L > 0.85 ? -0.06 : 0.06;
+  const actionHover: ThemeOklch = { ...action, L: action.L + (dark ? hoverStep : -hoverStep) };
 
   return {
     ...defaults,
@@ -950,55 +1103,55 @@ export function createVividThemeColors(
     chrome: themeRgbToThemeColor(canvasRgb),
     toolbar: themeRgbToThemeColor(canvasRgb),
     toolbarForeground: themeRgbToThemeColor(textRgb),
-    toolbarBorder: themeColor(surfaceAt(dark ? 0.14 : 0.1, Math.min(0.08, accent.C * 0.4))),
-    toolbarControl: themeColor(surfaceAt(dark ? 0.09 : 0.05, tintC * 1.3)),
+    toolbarBorder: themeColor(fills.toolbarBorder),
+    toolbarControl: themeColor(fills.toolbarControl),
     toolbarControlForeground: themeRgbToThemeColor(textRgb),
-    toolbarControlHover: themeColor(surfaceAt(dark ? 0.14 : 0.09, tintC * 1.6)),
-    surface: themeColor(surface),
-    surfaceRaised: themeColor(surfaceRaised),
-    surfaceOverlay: themeColor(surfaceOverlay),
+    toolbarControlHover: themeColor(fills.toolbarControlHover),
+    surface: themeColor(fills.surface),
+    surfaceRaised: themeColor(fills.surfaceRaised),
+    surfaceOverlay: themeColor(fills.surfaceOverlay),
     text: themeRgbToThemeColor(textRgb),
     textMuted: themeRgbToThemeColor(textMutedRgb),
-    border: themeColor(border),
-    input: themeColor(input),
+    border: themeColor(fills.border),
+    input: themeColor(fills.input),
     focus: themeRgbToThemeColor(accentRgb),
     accent: themeRgbToThemeColor(accentRgb),
     accentForeground: themeRgbToThemeColor(accentForeground),
-    secondary: themeColor(secondary),
+    secondary: themeColor(fills.secondary),
     secondaryForeground: foregroundOn(secondaryRgb),
-    muted: themeColor(muted),
+    muted: themeColor(fills.muted),
     mutedForeground,
     placeholder,
     secondaryLabel: themeRgbToThemeColor(textMutedRgb),
     iconMuted: themeRgbToThemeColor(textMutedRgb),
     update: themeRgbToThemeColor(accentRgb),
-    updateForeground: foregroundOn(themeOklchToRgb(updateSurface)),
-    updateSurface: themeColor(updateSurface),
-    accentSurface: themeColor(accentSurface),
+    updateForeground: foregroundOn(themeOklchToRgb(fills.updateSurface)),
+    updateSurface: themeColor(fills.updateSurface),
+    accentSurface: themeColor(fills.accentSurface),
     accentSurfaceForeground: foregroundOn(accentSurfaceRgb),
-    messageSurface: themeColor(messageSurface),
+    messageSurface: themeColor(fills.messageSurface),
     messageForeground: foregroundOn(messageSurfaceRgb),
     messageAction: themeRgbToThemeColor(actionRgb),
     messageActionForeground: themeRgbToThemeColor(actionForeground),
     messageActionHover: themeColor(actionHover),
-    codeBackground: themeColor(codeBackground),
+    codeBackground: themeColor(fills.codeBackground),
     codeForeground: themeRgbToThemeColor(textRgb),
     searchMatchBackground: themeRgbToThemeColor(searchMatch),
     searchMatchForeground: themeRgbToThemeColor(readableThemeForeground(searchMatch)),
     searchMatchActiveBackground: themeRgbToThemeColor(searchMatchActive),
     searchMatchActiveForeground: themeRgbToThemeColor(readableThemeForeground(searchMatchActive)),
-    sidebar: themeColor(sidebar),
+    sidebar: themeColor(fills.sidebar),
     sidebarForeground: foregroundOn(sidebarRgb),
     sidebarMutedForeground: themeRgbToThemeColor(standardMutedThemeText(sidebarRgb, textRgb)),
-    sidebarControlSurface: themeColor(surfaceAt(dark ? 0.1 : 0.07, tintC * 1.5)),
-    sidebarRowHover: themeColor(surfaceAt(dark ? 0.08 : 0.06, Math.min(0.08, accent.C * 0.45))),
-    sidebarRowActive: themeColor(surfaceAt(dark ? 0.12 : 0.09, Math.min(0.1, accent.C * 0.55))),
-    sidebarRowSelected: themeColor(surfaceAt(dark ? 0.14 : 0.1, Math.min(0.11, accent.C * 0.6))),
-    sidebarBorder: themeColor(surfaceAt(dark ? 0.17 : 0.12, Math.min(0.08, accent.C * 0.4))),
+    sidebarControlSurface: themeColor(fills.sidebarControlSurface),
+    sidebarRowHover: themeColor(fills.sidebarRowHover),
+    sidebarRowActive: themeColor(fills.sidebarRowActive),
+    sidebarRowSelected: themeColor(fills.sidebarRowSelected),
+    sidebarBorder: themeColor(fills.sidebarBorder),
     terminalBackground: themeRgbToThemeColor(canvasRgb),
     terminalForeground: themeRgbToThemeColor(textRgb),
     terminalCursor: themeRgbToThemeColor(accentRgb),
-    terminalSelection: themeColor(surfaceAt(dark ? 0.18 : 0.12, Math.min(0.12, accent.C * 0.55))),
+    terminalSelection: themeColor(fills.terminalSelection),
     terminalScrollbar: themeColor(surfaceAt(dark ? 0.22 : 0.16, tintC)),
     terminalScrollbarHover: themeColor(surfaceAt(dark ? 0.3 : 0.22, tintC)),
   };
@@ -1340,8 +1493,8 @@ export class ThemeLibraryStorageError extends Schema.TaggedError<ThemeLibrarySto
 ) {
   override get message(): string {
     return this.operation === "read"
-      ? m(msg`Failed to read the theme library from ${{ storageKey: this.storageKey }}.`)
-      : m(msg`Failed to write the theme library to ${{ storageKey: this.storageKey }}.`);
+      ? m(msg`Couldn't read the theme library from ${{ storageKey: this.storageKey }}.`)
+      : m(msg`Couldn't write the theme library to ${{ storageKey: this.storageKey }}.`);
   }
 }
 
@@ -1527,14 +1680,8 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     );
   }
 
-  const fallback =
-    value.canvas !== undefined && value.accent !== undefined
-      ? createVividThemeColors(
-          appearance,
-          parseThemeSeedColor("canvas", value.canvas),
-          parseThemeSeedColor("accent", value.accent),
-        )
-      : getDefaultThemeColors(appearance);
+  const seed = (name: "canvas" | "accent") =>
+    value[name] === undefined ? undefined : parseThemeSeedColor(name, value[name]);
   const variants: Partial<Record<ThemeAppearance, ThemeColors>> = {};
   if (value.variants !== undefined) {
     if (!isRecord(value.variants)) throw new Error(m(msg("Theme variants must be an object.")));
@@ -1547,11 +1694,10 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
           m(msg`Theme variants must not repeat the base appearance "${{ appearance }}".`),
         );
       }
-      const variantFallback = getDefaultThemeColors(variantAppearance);
-      variants[variantAppearance] = {
-        ...variantFallback,
-        ...parseThemeColorOverrides(variantColors),
-      };
+      variants[variantAppearance] = completeThemeColors(
+        variantAppearance,
+        parseThemeColorOverrides(variantColors),
+      );
     }
   }
   const syntax = parseThemeSyntax(value.syntax);
@@ -1560,7 +1706,10 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     id,
     label: name.trim(),
     appearance,
-    colors: { ...fallback, ...overrides },
+    colors: completeThemeColors(appearance, overrides, {
+      canvas: seed("canvas"),
+      accent: seed("accent"),
+    }),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
     ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
@@ -1664,8 +1813,21 @@ const APP_THEME_VARIABLES: Readonly<Record<ThemeColorRole, string>> = {
   terminalScrollbarHover: "--app-theme-terminal-scrollbar-hover",
 };
 
-export function getThemeColorVariable(role: ThemeColorRole): string {
-  return APP_THEME_VARIABLES[role];
+/** The sidebar paints these from its own copy, solved against its own surfaces. */
+const SIDEBAR_THEME_VARIABLES: Readonly<Partial<Record<ThemeColorRole, string>>> = {
+  secondaryLabel: "--app-theme-sidebar-secondary-label",
+  iconMuted: "--app-theme-sidebar-icon-muted",
+  placeholder: "--app-theme-sidebar-placeholder",
+  error: "--app-theme-sidebar-error",
+  errorForeground: "--app-theme-sidebar-error-foreground",
+  warning: "--app-theme-sidebar-warning",
+  warningForeground: "--app-theme-sidebar-warning-foreground",
+  focus: "--app-theme-sidebar-focus",
+};
+
+export function getThemeColorVariables(role: ThemeColorRole): readonly string[] {
+  const sidebar = SIDEBAR_THEME_VARIABLES[role];
+  return sidebar ? [APP_THEME_VARIABLES[role], sidebar] : [APP_THEME_VARIABLES[role]];
 }
 
 export const THEME_PREVIEW_ID = "__preview";
@@ -1686,7 +1848,7 @@ export function applyThemeColorPreview(
   for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
-  applyContextChipVariables(root, colors);
+  applyDerivedThemeVariables(root, colors);
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
   applyThemeBackground(undefined);
@@ -1713,15 +1875,18 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
     for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
       root.style.setProperty(APP_THEME_VARIABLES[role], value);
     }
-    applyContextChipVariables(root, colors);
+    applyDerivedThemeVariables(root, colors);
     return;
   }
 
   delete root.dataset.themeId;
+  delete root.dataset.themeSidebar;
+  for (const variable of Array.from(root.style)) {
+    if (variable.startsWith("--app-theme-")) root.style.removeProperty(variable);
+  }
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }
-  applyContextChipVariables(root, getStandardPaintedThemeColors(appearance ?? "light"));
 }
 
 export function resolveThemeAppearance(

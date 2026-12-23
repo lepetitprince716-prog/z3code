@@ -3,15 +3,50 @@ import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
+  buildNestedSearchItems,
   buildProjectActionItems,
+  buildRootGroups,
   buildThreadActionItems,
   filterCommandPaletteGroups,
   reduceCommandPaletteUiState,
   resolveAddProjectEntry,
   createCommandPaletteSearchState,
   reduceCommandPaletteSearchState,
+  type CommandPaletteActionItem,
   type CommandPaletteUiState,
 } from "./CommandPalette.logic";
+
+describe("buildNestedSearchItems", () => {
+  const option = (title: string, rootTitle?: string): CommandPaletteActionItem => ({
+    kind: "action",
+    value: title,
+    searchTerms: [title],
+    title,
+    ...(rootTitle ? { rootTitle } : {}),
+    icon: null,
+    run: async () => {},
+  });
+  const submenu = (title: string, items: CommandPaletteActionItem[]) => ({
+    kind: "submenu" as const,
+    value: title,
+    searchTerms: [title],
+    title,
+    icon: null,
+    addonIcon: null,
+    groups: [{ value: title, label: title, items }],
+  });
+
+  it("names an option by what it does once it is listed outside its menu", () => {
+    const items = buildNestedSearchItems(
+      [
+        submenu("New thread in", [option("docs", "New thread in docs")]),
+        submenu("Change theme", [option("Rose")]),
+      ],
+      "o",
+    );
+    expect(items.map((item) => item.title)).toEqual(["New thread in docs", "Change theme: Rose"]);
+  });
+});
 
 describe("reduceCommandPaletteUiState", () => {
   it("starts a new session when a shortcut replaces the active mode", () => {
@@ -76,6 +111,56 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
   });
 }
 
+describe("buildRootGroups", () => {
+  const action = (value: string, title: string) => ({
+    kind: "action" as const,
+    value,
+    searchTerms: [title],
+    title,
+    icon: null,
+    run: async () => undefined,
+  });
+  const activeGroups = buildRootGroups({
+    startItems: [action("new-thread", "New thread in demo")],
+    recentThreadItems: [action("thread:1", "Newest work")],
+    actionItems: [action("theme", "Change theme"), action("new-project", "New project")],
+  });
+  const shown = (query: string) =>
+    filterCommandPaletteGroups({
+      activeGroups,
+      query,
+      isInSubmenu: false,
+      projectSearchItems: [],
+      threadSearchItems: [],
+    }).map((group) => [group.label, group.items.map((item) => item.value)]);
+
+  it("puts recent threads between starting something and everything else", () => {
+    expect(shown("")).toEqual([
+      ["", ["new-thread"]],
+      ["Recent threads", ["thread:1"]],
+      ["Actions", ["theme", "new-project"]],
+    ]);
+    // Without a recent thread or an action there is no empty heading either.
+    expect(buildRootGroups({ startItems: [], recentThreadItems: [], actionItems: [] })).toEqual([]);
+  });
+
+  it("lists and ranks every action as one group once something is typed", () => {
+    expect(shown(">")).toEqual([["Actions", ["new-thread", "theme", "new-project"]]]);
+    expect(shown("new")).toEqual([["Actions", ["new-thread", "new-project"]]]);
+  });
+
+  it("marks the matching letters of a title", () => {
+    const [group] = filterCommandPaletteGroups({
+      activeGroups,
+      query: "theme",
+      isInSubmenu: false,
+      projectSearchItems: [],
+      threadSearchItems: [],
+    });
+    expect(group?.items[0]?.titleRanges).toEqual([{ start: 7, end: 12 }]);
+  });
+});
+
 describe("buildThreadActionItems", () => {
   it("orders groups by their best match, so a strong thread is not under a weak action", () => {
     const action = (value: string, title: string) => ({
@@ -89,7 +174,7 @@ describe("buildThreadActionItems", () => {
     const threadSearchItems = buildThreadActionItems({
       threads: [makeThread({ title: "Upgrade to pnpm 12" })],
       projectByKey: new Map(),
-      icon: null,
+      icon: () => null,
       runThread: async () => undefined,
     });
     const labels = (query: string) =>
@@ -172,7 +257,7 @@ describe("buildThreadActionItems", () => {
         }),
       ],
       projectByKey: new Map(),
-      icon: null,
+      icon: () => null,
       runThread: async () => undefined,
     });
 
@@ -203,7 +288,7 @@ describe("buildThreadActionItems", () => {
         }),
       ],
       projectByKey: new Map(),
-      icon: null,
+      icon: () => null,
       runThread: async () => undefined,
     });
 
@@ -237,7 +322,7 @@ describe("buildThreadActionItems", () => {
         }),
       ],
       projectByKey: new Map(),
-      icon: null,
+      icon: () => null,
       runThread: async () => undefined,
     });
 
@@ -283,7 +368,7 @@ describe("buildThreadActionItems", () => {
       projectByKey: new Map([
         [`${LOCAL_ENVIRONMENT_ID}:${scratchProjectId}`, { title: "No project", isScratch: true }],
       ]),
-      icon: null,
+      icon: () => null,
       runThread: async () => undefined,
     });
 

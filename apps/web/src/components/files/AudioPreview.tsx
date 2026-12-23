@@ -123,7 +123,6 @@ function AudioChip(props: AudioPreviewProps) {
 
   return (
     <ContextChip
-      kind="file"
       {...(props.failed ? { state: "invalid" as const } : {})}
       {...(props.variant === "bubble" ? { shape: "bubble" as const } : {})}
       className="relative isolate overflow-hidden"
@@ -131,7 +130,7 @@ function AudioChip(props: AudioPreviewProps) {
     >
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-0 -z-10 bg-(--context-chip-accent)/17"
+        className="pointer-events-none absolute inset-y-0 left-0 -z-10 bg-foreground/10"
         style={{ width: `${duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0}%` }}
       />
       <ContextChipAction
@@ -173,11 +172,11 @@ function AudioChip(props: AudioPreviewProps) {
           middleTruncateAttachmentName(props.name)
         )}
       </ContextChipLabel>
-      <span dir="ltr" className="shrink-0 self-baseline text-3xs text-current">
+      <span dir="ltr" className="shrink-0 self-baseline text-2xs text-current">
         {props.failed
           ? gt`Unavailable`
           : loading
-            ? "..."
+            ? "…"
             : duration > 0
               ? elapsed > 0 || playing
                 ? `${audioTime(elapsed)} / ${audioTime(duration)}`
