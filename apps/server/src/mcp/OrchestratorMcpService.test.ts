@@ -3062,6 +3062,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             Layer.mock(GitVcsDriver.GitVcsDriver)({
               resolveCommit: () => Effect.succeed({ commitSha: "abc123" }),
             }),
+            Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
             Layer.mock(ProjectService.ProjectService)({
               getById: () =>
                 Effect.succeedSome({
