@@ -218,7 +218,11 @@ export function TelemetryExportSettings() {
                   }}
                   onKeyDown={(event) =>
                     restoreOnEscape(event, values[key] !== saved[key], () => {
-                      setDraft(({ [key]: _typed, ...others }) => others);
+                      setDraft((previous) => {
+                        const next = { ...previous };
+                        delete next[key];
+                        return next;
+                      });
                       setMessage(null);
                     })
                   }

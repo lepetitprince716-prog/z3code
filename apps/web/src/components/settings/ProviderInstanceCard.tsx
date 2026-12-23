@@ -66,6 +66,7 @@ const ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER = "VARIABLE_NAME";
 
 let environmentVariableDraftId = 0;
 let environmentVariableNaming = 0;
+const nextEnvironmentVariableNaming = () => environmentVariableNaming++;
 const DRAFT_ROW_ID_PREFIX = "provider-env-";
 const nextEnvironmentVariableDraftId = () =>
   `${DRAFT_ROW_ID_PREFIX}${environmentVariableDraftId++}`;
@@ -86,7 +87,7 @@ function makeEnvironmentDraftRow(
     id: `${index}:${variable.name}`,
     name: variable.name,
     value: variable.value,
-    namedAt: environmentVariableNaming++,
+    namedAt: nextEnvironmentVariableNaming(),
   };
 }
 
@@ -242,7 +243,7 @@ export function ProviderEnvironmentSection(props: {
         id: nextEnvironmentVariableDraftId(),
         name: "",
         value: "",
-        namedAt: environmentVariableNaming++,
+        namedAt: nextEnvironmentVariableNaming(),
       },
     ]);
 
@@ -272,7 +273,7 @@ export function ProviderEnvironmentSection(props: {
                     onCommit={(name) =>
                       updateVariable(variable.id, {
                         name: name.trim(),
-                        namedAt: environmentVariableNaming++,
+                        namedAt: nextEnvironmentVariableNaming(),
                       })
                     }
                     placeholder={ENVIRONMENT_VARIABLE_NAME_PLACEHOLDER}
