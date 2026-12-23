@@ -67,12 +67,12 @@ async function openApp(options: {
 }
 
 const row = (thread: FakeThread) =>
-  page.elementLocator(document.body).getByTestId("sidebar-row-card").filter({
-    hasText: thread.title,
-  });
+  page.getByTestId("sidebar-row-card").filter({ hasText: thread.title });
 const list = () =>
   document.querySelector<HTMLElement>('[data-slot="sidebar"][data-mobile="true"]')!;
 const slides = () => list().getAnimations().length > 0;
+/** Until the list has left the window, going back would find it still there and nothing would slide. */
+const listLeaves = () => vi.waitFor(() => expect(list().checkVisibility()).toBe(false));
 /** Whether the list starts to slide while `shown` holds, and where its edge is once it no longer does. */
 function watchSlide(shown: () => boolean) {
   const seen: { startedOver: boolean[]; leftAt: number | null } = { startedOver: [], leftAt: null };
@@ -99,7 +99,7 @@ it("slides the list over the conversation a phone goes back from", async () => {
   await using _app = app;
   await row(first).click();
   await expect.element(page.getByText(`Answer 0 for ${first.id}.`)).toBeVisible();
-  await vi.waitFor(() => expect(slides()).toBe(false));
+  await listLeaves();
 
   using slide = watchSlide(showsFirst);
   router.history.back();
@@ -139,7 +139,7 @@ it.each([
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = () => document.querySelector<HTMLElement>("[data-app-modal]");
   await vi.waitFor(() => expect(settings()?.checkVisibility()).toBe(true));
-  await vi.waitFor(() => expect(slides()).toBe(false));
+  await listLeaves();
 
   using slide = watchSlide(() => settings() !== null);
   await leave();

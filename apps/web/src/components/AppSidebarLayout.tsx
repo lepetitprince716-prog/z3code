@@ -279,10 +279,14 @@ function followNavigationWithPhoneList(
 ): () => void {
   const history: RouterHistory = router.history;
   const leftFromList = new Set<number>();
-  return history.subscribe(({ location, action }) => {
+  // The page on screen: closing Settings passes through an older entry on its way. The router
+  // names it as resolved only once React is idle, which on a busy phone is well after it shows.
+  let left = router.state.location.state.__TSR_index;
+  const unsubscribeLoad = router.subscribe("onLoad", ({ toLocation }) => {
+    left = toLocation.state.__TSR_index;
+  });
+  const unsubscribeHistory = history.subscribe(({ location, action }) => {
     if (action.type === "REPLACE" || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
-    // The page on screen: closing Settings passes through an older entry on its way.
-    const left = (router.state.resolvedLocation ?? router.state.location).state.__TSR_index;
     const entered = location.state.__TSR_index;
     const wasShown = isSidebarShown(shellElement);
     if (wasShown) leftFromList.add(left);
@@ -293,6 +297,10 @@ function followNavigationWithPhoneList(
     else releasePageUnderList();
     setOpenMobile(shows);
   });
+  return () => {
+    unsubscribeLoad();
+    unsubscribeHistory();
+  };
 }
 
 /** Keyboard and menu commands that live as long as the app shell. */
