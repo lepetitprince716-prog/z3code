@@ -306,14 +306,43 @@ function publishedThemeColors(
   appearance: ThemeAppearance,
   colors: Readonly<Record<string, string>> | undefined,
 ): ThemeColors {
-  // A variant builds on that appearance's stock defaults: the generator follows
-  // the seed canvas's luminance, so dark seeds would give a light variant
-  // unreadable colors.
-  const base =
-    appearance === theme.appearance && theme.canvas !== undefined && theme.accent !== undefined
-      ? createVividThemeColors(appearance, theme.canvas, theme.accent)
-      : getDefaultThemeColors(appearance);
-  return { ...base, ...lenientThemeColorOverrides(colors ?? {}) };
+  // The seeds belong to the theme's own appearance: the generator follows the
+  // canvas's luminance, so dark seeds would give a light variant unreadable colors.
+  return completeThemeColors(
+    appearance,
+    lenientThemeColorOverrides(colors ?? {}),
+    appearance === theme.appearance ? theme : {},
+  );
+}
+
+/** Fills in what a theme leaves out from the canvas and the accent it names. */
+function completeThemeColors(
+  appearance: ThemeAppearance,
+  overrides: ThemeColorOverrides,
+  seeds: { readonly canvas?: string | undefined; readonly accent?: string | undefined } = {},
+): ThemeColors {
+  const canvas = seeds.canvas ?? overrides.canvas;
+  const accent = seeds.accent ?? overrides.accent;
+  const colors = {
+    ...(canvas !== undefined && accent !== undefined
+      ? createVividThemeColors(appearance, canvas, accent)
+      : getDefaultThemeColors(appearance)),
+    ...overrides,
+  };
+  if (overrides.sidebar === undefined) return colors;
+  // A sidebar may be dark beside a light page, so what stands on it comes from its own color.
+  const own = createVividThemeColors(appearance, overrides.sidebar, colors.accent);
+  return {
+    ...colors,
+    sidebarForeground: own.text,
+    sidebarMutedForeground: own.textMuted,
+    sidebarControlSurface: own.secondary,
+    sidebarRowHover: own.muted,
+    sidebarRowActive: own.accentSurface,
+    sidebarRowSelected: own.accentSurface,
+    sidebarBorder: own.border,
+    ...overrides,
+  };
 }
 
 function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
@@ -895,6 +924,8 @@ function applyDerivedThemeVariables(root: HTMLElement, colors: ThemeColors): voi
   for (const [variable, value] of Object.entries(themeDerivedVariables(colors))) {
     root.style.setProperty(variable, value);
   }
+  const sidebar = parseThemeRgbColor(colors.sidebar, THEME_WHITE_FOREGROUND);
+  root.dataset.themeSidebar = themeRelativeLuminance(sidebar) < 0.179 ? "dark" : "light";
 }
 
 function standardStatusColors(canvas: ThemeRgbColor): {
@@ -954,6 +985,22 @@ export function createVividThemeColors(
     C: chroma,
     h: hue,
   });
+  // A light fill shows far more of its hue than a dark one, so on a light canvas the large ones
+  // are the canvas with a trace of the accent in it.
+  const shade = (deltaL: number, amount: number): ThemeOklch => {
+    const [canvasHue, accentHue] = [canvas.h, hue].map((degrees) => (degrees * Math.PI) / 180) as [
+      number,
+      number,
+    ];
+    const tint = Math.min(accent.C, 0.16) * amount;
+    const a = canvas.C * Math.cos(canvasHue) + tint * Math.cos(accentHue);
+    const b = canvas.C * Math.sin(canvasHue) + tint * Math.sin(accentHue);
+    return {
+      L: Math.min(Math.max(0.995, canvas.L), canvas.L - deltaL),
+      C: Math.hypot(a, b),
+      h: (Math.atan2(b, a) * 180) / Math.PI,
+    };
+  };
   const themeColor = (color: ThemeOklch) => themeOklchToThemeColor(color);
 
   const textBase: ThemeOklch = {
@@ -965,6 +1012,9 @@ export function createVividThemeColors(
   const textRgb = themeOklchToRgb(text);
   const textMutedRgb = standardMutedThemeText(canvasRgb, textRgb);
 
+  // A step around the wheel from the accent, but never onto the red of failures and deletion.
+  const nextHue = (hue + 410) % 360;
+  const actionHue = nextHue < 48 ? hue - 50 : nextHue;
   // A neutral accent asks for neutral actions; a hue shift would turn ink into beige.
   const action: ThemeOklch =
     accent.C < 0.02
@@ -972,30 +1022,65 @@ export function createVividThemeColors(
       : {
           L: Math.min(0.85, Math.max(0.35, accent.L + (dark ? 0.06 : -0.02))),
           C: Math.max(accent.C * 0.9, 0.06),
-          h: (hue + 50) % 360,
+          h: actionHue,
         };
   const actionRgb = themeOklchToRgb(action);
   const actionForeground = readableThemeForeground(actionRgb);
   const accentForeground = readableThemeForeground(accentRgb);
 
-  const sidebar = surfaceAt(0.045, tintC * 1.4);
-  const sidebarRgb = themeOklchToRgb(sidebar);
-  const surface = surfaceAt(0.015);
-  const surfaceRaised = surfaceAt(0.05);
-  const surfaceRaisedRgb = themeOklchToRgb(surfaceRaised);
-  const surfaceOverlay = surfaceAt(0.075);
-  const border = surfaceAt(dark ? 0.16 : 0.12, Math.min(0.07, accent.C * 0.35));
-  const input = surfaceAt(dark ? 0.21 : 0.16, Math.min(0.08, accent.C * 0.4));
-  const secondary = surfaceAt(dark ? 0.1 : 0.06, Math.min(0.09, accent.C * 0.5));
-  const secondaryRgb = themeOklchToRgb(secondary);
-  const muted = surfaceAt(dark ? 0.06 : 0.04, Math.min(0.06, accent.C * 0.35));
-  const mutedRgb = themeOklchToRgb(muted);
-  const accentSurface = surfaceAt(dark ? 0.13 : 0.08, Math.min(0.11, accent.C * 0.55));
-  const accentSurfaceRgb = themeOklchToRgb(accentSurface);
-  const messageSurface = surfaceAt(dark ? 0.16 : 0.1, Math.min(0.13, accent.C * 0.6));
-  const messageSurfaceRgb = themeOklchToRgb(messageSurface);
-  const codeBackground = surfaceAt(0.035, tintC * 0.8);
-  const updateSurface = surfaceAt(dark ? 0.14 : 0.09, Math.min(0.12, accent.C * 0.55));
+  const fills = dark
+    ? {
+        sidebar: surfaceAt(0.045, tintC * 1.4),
+        surface: surfaceAt(0.015),
+        surfaceRaised: surfaceAt(0.05),
+        surfaceOverlay: surfaceAt(0.075),
+        border: surfaceAt(0.16, Math.min(0.07, accent.C * 0.35)),
+        input: surfaceAt(0.21, Math.min(0.08, accent.C * 0.4)),
+        secondary: surfaceAt(0.1, Math.min(0.09, accent.C * 0.5)),
+        muted: surfaceAt(0.06, Math.min(0.06, accent.C * 0.35)),
+        accentSurface: surfaceAt(0.13, Math.min(0.11, accent.C * 0.55)),
+        messageSurface: surfaceAt(0.16, Math.min(0.13, accent.C * 0.6)),
+        codeBackground: surfaceAt(0.035, tintC * 0.8),
+        updateSurface: surfaceAt(0.14, Math.min(0.12, accent.C * 0.55)),
+        toolbarBorder: surfaceAt(0.14, Math.min(0.08, accent.C * 0.4)),
+        toolbarControl: surfaceAt(0.09, tintC * 1.3),
+        toolbarControlHover: surfaceAt(0.14, tintC * 1.6),
+        sidebarControlSurface: surfaceAt(0.1, tintC * 1.5),
+        sidebarRowHover: surfaceAt(0.08, Math.min(0.08, accent.C * 0.45)),
+        sidebarRowActive: surfaceAt(0.12, Math.min(0.1, accent.C * 0.55)),
+        sidebarRowSelected: surfaceAt(0.14, Math.min(0.11, accent.C * 0.6)),
+        sidebarBorder: surfaceAt(0.17, Math.min(0.08, accent.C * 0.4)),
+        terminalSelection: surfaceAt(0.18, Math.min(0.12, accent.C * 0.55)),
+      }
+    : {
+        sidebar: shade(0.035, 0.08),
+        surface: shade(-0.015, 0.02),
+        surfaceRaised: shade(-0.01, 0.03),
+        surfaceOverlay: shade(-0.02, 0.02),
+        border: shade(0.085, 0.09),
+        input: shade(0.125, 0.11),
+        secondary: shade(0.04, 0.08),
+        muted: shade(0.026, 0.06),
+        accentSurface: shade(0.05, 0.11),
+        messageSurface: shade(0.065, 0.14),
+        codeBackground: shade(0.02, 0.035),
+        updateSurface: shade(0.06, 0.13),
+        toolbarBorder: shade(0.075, 0.09),
+        toolbarControl: shade(0.03, 0.06),
+        toolbarControlHover: shade(0.055, 0.11),
+        sidebarControlSurface: shade(0.065, 0.12),
+        sidebarRowHover: shade(0.06, 0.11),
+        sidebarRowActive: shade(0.09, 0.17),
+        sidebarRowSelected: shade(0.095, 0.18),
+        sidebarBorder: shade(0.075, 0.09),
+        terminalSelection: shade(0.1, 0.18),
+      };
+  const sidebarRgb = themeOklchToRgb(fills.sidebar);
+  const surfaceRaisedRgb = themeOklchToRgb(fills.surfaceRaised);
+  const secondaryRgb = themeOklchToRgb(fills.secondary);
+  const mutedRgb = themeOklchToRgb(fills.muted);
+  const accentSurfaceRgb = themeOklchToRgb(fills.accentSurface);
+  const messageSurfaceRgb = themeOklchToRgb(fills.messageSurface);
 
   const foregroundOn = (surfaceRgb: ThemeRgbColor): string =>
     themeOklchToThemeColor(
@@ -1018,55 +1103,55 @@ export function createVividThemeColors(
     chrome: themeRgbToThemeColor(canvasRgb),
     toolbar: themeRgbToThemeColor(canvasRgb),
     toolbarForeground: themeRgbToThemeColor(textRgb),
-    toolbarBorder: themeColor(surfaceAt(dark ? 0.14 : 0.1, Math.min(0.08, accent.C * 0.4))),
-    toolbarControl: themeColor(surfaceAt(dark ? 0.09 : 0.05, tintC * 1.3)),
+    toolbarBorder: themeColor(fills.toolbarBorder),
+    toolbarControl: themeColor(fills.toolbarControl),
     toolbarControlForeground: themeRgbToThemeColor(textRgb),
-    toolbarControlHover: themeColor(surfaceAt(dark ? 0.14 : 0.09, tintC * 1.6)),
-    surface: themeColor(surface),
-    surfaceRaised: themeColor(surfaceRaised),
-    surfaceOverlay: themeColor(surfaceOverlay),
+    toolbarControlHover: themeColor(fills.toolbarControlHover),
+    surface: themeColor(fills.surface),
+    surfaceRaised: themeColor(fills.surfaceRaised),
+    surfaceOverlay: themeColor(fills.surfaceOverlay),
     text: themeRgbToThemeColor(textRgb),
     textMuted: themeRgbToThemeColor(textMutedRgb),
-    border: themeColor(border),
-    input: themeColor(input),
+    border: themeColor(fills.border),
+    input: themeColor(fills.input),
     focus: themeRgbToThemeColor(accentRgb),
     accent: themeRgbToThemeColor(accentRgb),
     accentForeground: themeRgbToThemeColor(accentForeground),
-    secondary: themeColor(secondary),
+    secondary: themeColor(fills.secondary),
     secondaryForeground: foregroundOn(secondaryRgb),
-    muted: themeColor(muted),
+    muted: themeColor(fills.muted),
     mutedForeground,
     placeholder,
     secondaryLabel: themeRgbToThemeColor(textMutedRgb),
     iconMuted: themeRgbToThemeColor(textMutedRgb),
     update: themeRgbToThemeColor(accentRgb),
-    updateForeground: foregroundOn(themeOklchToRgb(updateSurface)),
-    updateSurface: themeColor(updateSurface),
-    accentSurface: themeColor(accentSurface),
+    updateForeground: foregroundOn(themeOklchToRgb(fills.updateSurface)),
+    updateSurface: themeColor(fills.updateSurface),
+    accentSurface: themeColor(fills.accentSurface),
     accentSurfaceForeground: foregroundOn(accentSurfaceRgb),
-    messageSurface: themeColor(messageSurface),
+    messageSurface: themeColor(fills.messageSurface),
     messageForeground: foregroundOn(messageSurfaceRgb),
     messageAction: themeRgbToThemeColor(actionRgb),
     messageActionForeground: themeRgbToThemeColor(actionForeground),
     messageActionHover: themeColor(actionHover),
-    codeBackground: themeColor(codeBackground),
+    codeBackground: themeColor(fills.codeBackground),
     codeForeground: themeRgbToThemeColor(textRgb),
     searchMatchBackground: themeRgbToThemeColor(searchMatch),
     searchMatchForeground: themeRgbToThemeColor(readableThemeForeground(searchMatch)),
     searchMatchActiveBackground: themeRgbToThemeColor(searchMatchActive),
     searchMatchActiveForeground: themeRgbToThemeColor(readableThemeForeground(searchMatchActive)),
-    sidebar: themeColor(sidebar),
+    sidebar: themeColor(fills.sidebar),
     sidebarForeground: foregroundOn(sidebarRgb),
     sidebarMutedForeground: themeRgbToThemeColor(standardMutedThemeText(sidebarRgb, textRgb)),
-    sidebarControlSurface: themeColor(surfaceAt(dark ? 0.1 : 0.07, tintC * 1.5)),
-    sidebarRowHover: themeColor(surfaceAt(dark ? 0.08 : 0.06, Math.min(0.08, accent.C * 0.45))),
-    sidebarRowActive: themeColor(surfaceAt(dark ? 0.12 : 0.09, Math.min(0.1, accent.C * 0.55))),
-    sidebarRowSelected: themeColor(surfaceAt(dark ? 0.14 : 0.1, Math.min(0.11, accent.C * 0.6))),
-    sidebarBorder: themeColor(surfaceAt(dark ? 0.17 : 0.12, Math.min(0.08, accent.C * 0.4))),
+    sidebarControlSurface: themeColor(fills.sidebarControlSurface),
+    sidebarRowHover: themeColor(fills.sidebarRowHover),
+    sidebarRowActive: themeColor(fills.sidebarRowActive),
+    sidebarRowSelected: themeColor(fills.sidebarRowSelected),
+    sidebarBorder: themeColor(fills.sidebarBorder),
     terminalBackground: themeRgbToThemeColor(canvasRgb),
     terminalForeground: themeRgbToThemeColor(textRgb),
     terminalCursor: themeRgbToThemeColor(accentRgb),
-    terminalSelection: themeColor(surfaceAt(dark ? 0.18 : 0.12, Math.min(0.12, accent.C * 0.55))),
+    terminalSelection: themeColor(fills.terminalSelection),
     terminalScrollbar: themeColor(surfaceAt(dark ? 0.22 : 0.16, tintC)),
     terminalScrollbarHover: themeColor(surfaceAt(dark ? 0.3 : 0.22, tintC)),
   };
@@ -1595,14 +1680,8 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     );
   }
 
-  const fallback =
-    value.canvas !== undefined && value.accent !== undefined
-      ? createVividThemeColors(
-          appearance,
-          parseThemeSeedColor("canvas", value.canvas),
-          parseThemeSeedColor("accent", value.accent),
-        )
-      : getDefaultThemeColors(appearance);
+  const seed = (name: "canvas" | "accent") =>
+    value[name] === undefined ? undefined : parseThemeSeedColor(name, value[name]);
   const variants: Partial<Record<ThemeAppearance, ThemeColors>> = {};
   if (value.variants !== undefined) {
     if (!isRecord(value.variants)) throw new Error(m(msg("Theme variants must be an object.")));
@@ -1615,11 +1694,10 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
           m(msg`Theme variants must not repeat the base appearance "${{ appearance }}".`),
         );
       }
-      const variantFallback = getDefaultThemeColors(variantAppearance);
-      variants[variantAppearance] = {
-        ...variantFallback,
-        ...parseThemeColorOverrides(variantColors),
-      };
+      variants[variantAppearance] = completeThemeColors(
+        variantAppearance,
+        parseThemeColorOverrides(variantColors),
+      );
     }
   }
   const syntax = parseThemeSyntax(value.syntax);
@@ -1628,7 +1706,10 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     id,
     label: name.trim(),
     appearance,
-    colors: { ...fallback, ...overrides },
+    colors: completeThemeColors(appearance, overrides, {
+      canvas: seed("canvas"),
+      accent: seed("accent"),
+    }),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
     ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
@@ -1799,6 +1880,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   }
 
   delete root.dataset.themeId;
+  delete root.dataset.themeSidebar;
   for (const variable of Array.from(root.style)) {
     if (variable.startsWith("--app-theme-")) root.style.removeProperty(variable);
   }

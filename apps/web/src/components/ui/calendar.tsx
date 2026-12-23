@@ -80,7 +80,7 @@ export function Calendar({
     day: "size-(--cell-size) text-sm py-px",
     day_button: cn(
       buttonClassNames,
-      "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-primary in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-secondary-label in-data-outside:text-secondary-label in-data-selected:in-data-outside:text-primary-foreground in-data-selected:text-primary-foreground in-data-disabled:line-through in-data-selected:focus-visible:inset-shadow-[0_0_0_3px_var(--background)]",
+      "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-primary in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-secondary-label in-data-outside:text-secondary-label in-data-selected:in-data-outside:text-primary-foreground in-data-selected:text-primary-foreground in-data-selected:forced-color-adjust-none in-data-disabled:line-through in-data-selected:focus-visible:inset-shadow-[0_0_0_3px_var(--background)]",
     ),
     dropdown: "absolute bg-popover inset-0 opacity-0",
     dropdown_root:

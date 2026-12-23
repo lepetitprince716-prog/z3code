@@ -455,7 +455,7 @@ export function UsageOverview({
   );
 }
 
-/** The totals with the period they cover, which stands above them on a phone. */
+/** The totals with the period they cover, which stands above them where both don't fit in one row. */
 export function UsageHeading({
   period,
   children,
@@ -464,7 +464,7 @@ export function UsageHeading({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap-reverse sm:items-end sm:justify-between">
       <div className="min-w-0">{children}</div>
       {period}
     </div>
