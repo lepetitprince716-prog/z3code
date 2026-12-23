@@ -23,6 +23,8 @@ An agent's proposed dispatch stays in the sending thread as a draft. You can edi
 
 The card shows updates from the receiving thread. Pair the browser with both workstations to open that thread directly. If one workstation goes offline, the others keep working. z3connect reconnects automatically and resumes following open dispatches.
 
+If the receiving agent asks a question, the sending agent is told, usually within a minute, and can answer it or ask you. Approvals always wait for you on the receiving workstation.
+
 ## Disconnect or revoke access
 
 - Switch a workstation off to keep its saved connection and cached threads.

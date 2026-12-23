@@ -195,6 +195,7 @@ it("only dispatch and its companion tools take workstation targets", () => {
   expect(targets.sort()).toEqual([
     "delegate_task",
     "orchestrator_capabilities",
+    "pending_request",
     "project_list",
     "thread_read",
     "thread_send",

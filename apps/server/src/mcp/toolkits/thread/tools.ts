@@ -12,6 +12,7 @@ import {
   RuntimeRequestId,
   ProviderUserInputAnswers,
   IsoDateTime,
+  OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   OrchestrationV2DispatchCommandResult,
   ThreadGroup,
@@ -143,6 +144,7 @@ const PendingRequestTool = Tool.make("pending_request", {
   description: "Read or answer questions, not approvals.",
   parameters: Schema.Struct({
     action: Schema.Literals(["list", "read", "respond"]),
+    environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     requestId: Schema.optional(RuntimeRequestId),
     answers: Schema.optional(ProviderUserInputAnswers),

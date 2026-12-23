@@ -134,7 +134,7 @@ The budget file holds the measured sizes. The budget test fails when a measured 
 
 The appended text keeps what an agent cannot discover alone: that it runs in z3code, how to write file links, that `delegate_task` exists, when it beats a native subagent and that it can send work to another workstation, the background-wait rule, the send-to-user rule, one line for the browser and one line for processes and jobs. Everything about pull requests, issues, devices, moving threads between machines, feedback and previews goes, each with the package that removes the feature. The workstation note (see Instruction files) counts toward these ceilings. A handoff card a thread receives adds at most 0.5 KB of envelope and a 2 KB brief, and the budget test measures it.
 
-Tools for pull requests, issues, previews, devices, milestones, workflows, feedback, themes, moving a thread to another workstation and asking the user to link one are removed. The `environmentId` parameter, which names another workstation, stays only on the tools that dispatch work, read, wait on and message a thread, list projects and report capabilities.
+Tools for pull requests, issues, previews, devices, milestones, workflows, feedback, themes, moving a thread to another workstation and asking the user to link one are removed. The `environmentId` parameter, which names another workstation, stays only on the tools that dispatch work, read, wait on and message a thread, answer its questions, list projects and report capabilities.
 
 Thread titles come from the first message, locally. Generated titles are optional: through the text endpoint when one is configured, or through a helper run of an agent CLI that starts without MCP servers, account connectors, skills or plugins.
 
@@ -315,6 +315,7 @@ A link lets the agents on one workstation send work to another. The user creates
 - Every call over a link carries the calling agent's own permission mode, and the receiving workstation applies the narrower of that and the link's level. Work started over a link below full access may change only the threads that link started.
 - The server opens connections to a workstation only when it is linked to it, and only to that workstation's addresses. A workstation that only the page was paired with is never contacted by the server.
 - An agent dispatches with `delegate_task` and a workstation in its target. The other workstation starts an ordinary thread. The sending server follows it until the result returns: while the other workstation is offline it keeps retrying, backing off until it tries once every 5 minutes, and after a restart it picks up every dispatch still open. The result wakes the sending thread like a local delegated task.
+- The same open request tells the sending server what the receiving thread waits on. A question wakes the sending thread once, and its agent may answer over the link within the link's access; otherwise the user answers on the other workstation. An approval shows in the task's status and wakes no one, as for a local task, and no agent can grant it.
 - Moving a whole thread with its history to another workstation is not part of z3code. Code travels through git, by the agent.
 
 ### Handoff cards

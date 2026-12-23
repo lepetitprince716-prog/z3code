@@ -239,7 +239,7 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:
-      "A question blocks the child and ends a wait. Answer via `pending_request` on `childThreadId`, or the user does.",
+      "A question blocks the child and ends a wait. Answer via `pending_request` on `childThreadId` or `remoteChild`, or the user does.",
   }),
   pendingApproval: Schema.NullOr(
     Schema.Struct({ requestId: RuntimeRequestId, kind: ProviderRequestKind, runId: RunId }),
@@ -522,6 +522,20 @@ export const OrchestratorMcpThreadTimelineItem = Schema.Struct({
 });
 export type OrchestratorMcpThreadTimelineItem = typeof OrchestratorMcpThreadTimelineItem.Type;
 
+/** A question or approval a thread waits on, as a linked environment that follows it learns of it. */
+export const OrchestratorMcpOpenRequest = Schema.Struct({
+  requestId: RuntimeRequestId,
+  runId: Schema.NullOr(RunId),
+  // A string, not a literal: one kind a newer peer adds must not fail the whole read.
+  kind: Schema.String,
+  /** False when the agent asked and went on working. */
+  blocking: Schema.Boolean,
+});
+export type OrchestratorMcpOpenRequest = typeof OrchestratorMcpOpenRequest.Type;
+
+/** Oldest first. Only linked environments are sent it, and those that predate it send none. */
+const OrchestratorMcpOpenRequests = Schema.optional(Schema.Array(OrchestratorMcpOpenRequest));
+
 export const OrchestratorMcpThreadReadResult = Schema.Struct({
   thread: OrchestratorMcpThreadDetail,
   recentRuns: Schema.Array(OrchestratorMcpThreadRun),
@@ -532,6 +546,7 @@ export const OrchestratorMcpThreadReadResult = Schema.Struct({
   earlierPosition: Schema.optional(Schema.NullOr(NonNegativeInt)),
   /** How to read the rest of cut-off items; present only when an item has `textTruncated`. */
   note: Schema.optional(Schema.String),
+  openRequests: OrchestratorMcpOpenRequests,
 });
 export type OrchestratorMcpThreadReadResult = typeof OrchestratorMcpThreadReadResult.Type;
 
@@ -602,6 +617,7 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   resultRun: Schema.optional(Schema.Struct({ runId: RunId, status: OrchestrationV2RunStatus })),
   /** What the run returned against the `outputSchema` it was sent with. Absent until submitted. */
   output: Schema.optional(Schema.Json),
+  openRequests: OrchestratorMcpOpenRequests,
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 

@@ -15,6 +15,7 @@ import {
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpDispatchProposal,
+  type OrchestratorMcpOpenRequest,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadSendInput,
@@ -62,6 +63,7 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as RemoteTaskRequests from "./RemoteTaskRequests.ts";
 
 const cardDetails = "See thread_read (view:activity) for the full card.";
 
@@ -182,13 +184,17 @@ export class RemoteDelegation extends Context.Service<
       },
     ) => Effect.Effect<OrchestratorMcpTaskCancelResult, OrchestratorMcpFailure>;
     /**
-     * The status of the task's run there, or null when it cannot be read: an
-     * unreachable machine reads as no news rather than failing the read here.
+     * The status of the task's run there, null when it cannot be read, and the questions and
+     * approvals it waits on. An unreachable machine reads as no news rather than failing the
+     * read here.
      */
-    readonly runStatus: (
+    readonly runState: (
       scope: ThreadScope,
       task: OrchestrationV2Subagent,
-    ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | null>;
+    ) => Effect.Effect<{
+      readonly status: OrchestratorMcpThreadRun["status"] | null;
+      readonly requests: ReadonlyArray<OrchestratorMcpOpenRequest>;
+    }>;
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
@@ -223,6 +229,7 @@ const make = Effect.gen(function* () {
   const tasks = yield* Tasks.Tasks;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const random = yield* SecureRandom.SecureRandom;
+  const taskRequests = RemoteTaskRequests.make(threads);
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -919,6 +926,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+    yield* taskRequests.ended(parentThreadId, taskId);
   });
 
   /**
@@ -1186,6 +1194,8 @@ const make = Effect.gen(function* () {
     // machine or before a restart: it still has to be stopped there. So
     // does one its parent here was stopped after, for what followed there.
     if (task.result !== null) {
+      // Before the stop, which an unreachable machine can hold up for long.
+      yield* taskRequests.ended(parentThreadId, taskId);
       if (
         remote.stoppedThere === false ||
         ((task.status === "cancelled" || task.status === "interrupted") &&
@@ -1238,6 +1248,7 @@ const make = Effect.gen(function* () {
       const { handoff } = yield* readCard(parentThreadId, remote.cardId);
       if (!handoff) return yield* missingCard();
       let latest = handoff.updates.at(-1);
+      let openRequests: ReadonlyArray<OrchestratorMcpOpenRequest> | undefined;
       if (!handoffIsDone(handoff)) {
         const waited = yield* forwarding
           .waitForThread(scope, remote.environmentId, {
@@ -1247,12 +1258,16 @@ const make = Effect.gen(function* () {
           })
           .pipe(Effect.raceFirst(endedHere));
         if ("endedHere" in waited) return false;
+        openRequests = waited.openRequests;
         for (const update of waited.updates ?? []) {
           yield* recordCard(parentThreadId, { action: "update", cardId: remote.cardId, update });
           latest = update;
         }
       }
-      if (!latest || latest.status === "running" || latest.status === "blocked") return false;
+      if (!latest || latest.status === "running" || latest.status === "blocked") {
+        yield* taskRequests.observe(parentThreadId, taskId, openRequests);
+        return false;
+      }
       const status =
         latest.status === "returned"
           ? "completed"
@@ -1306,6 +1321,7 @@ const make = Effect.gen(function* () {
             ),
           );
       }
+      yield* taskRequests.observe(parentThreadId, taskId, waited.openRequests);
       return false;
     }
     // A task recorded without its run waits on the thread's latest; a
@@ -1490,18 +1506,21 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const runStatus = Effect.fn("RemoteDelegation.runStatus")(
+  const runState = Effect.fn("RemoteDelegation.runState")(
     function* (scope: ThreadScope, task: OrchestrationV2Subagent) {
       const remote = task.remoteChild;
-      if (remote?.runId === undefined) return null;
+      if (remote === undefined) return { status: null, requests: [] };
       const read = yield* forwarding.readThread(
         followScope(scope.thread, remote),
         remote.environmentId,
         { threadId: remote.threadId, limit: 1, runLimit: 50 },
       );
-      return read.recentRuns.find((run) => run.runId === remote.runId)?.status ?? null;
+      return {
+        status: read.recentRuns.find((run) => run.runId === remote.runId)?.status ?? null,
+        requests: yield* taskRequests.ownRequests(task, read.openRequests ?? []),
+      };
     },
-    Effect.orElseSucceed(() => null),
+    Effect.orElseSucceed(() => ({ status: null, requests: [] })),
   );
 
   const start: RemoteDelegation["Service"]["start"] = () =>
@@ -1536,7 +1555,7 @@ const make = Effect.gen(function* () {
     updateHandoff,
     followUp,
     cancel,
-    runStatus,
+    runState,
     start,
   });
 });

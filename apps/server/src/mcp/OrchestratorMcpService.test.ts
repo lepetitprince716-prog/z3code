@@ -2885,7 +2885,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                   const parent = yield* orchestrator.getThreadProjection(parentThreadId);
                   return { taskId: parent.subagents[0]!.id };
                 }).pipe(Effect.orDie),
-              runStatus: () => Effect.succeed(null),
+              runState: () => Effect.succeed({ status: null, requests: [] }),
             });
           }),
         ).pipe(Layer.provide(layerWatchedThreads));

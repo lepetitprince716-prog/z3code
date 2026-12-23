@@ -144,6 +144,7 @@ import {
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as RemoteTaskRequests from "../peer/RemoteTaskRequests.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -2261,9 +2262,10 @@ const make = Effect.gen(function* () {
     waitTimedOut: boolean,
     acknowledgeTerminal: boolean,
   ): Effect.fn.Return<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure> {
+    const there = task.result === null ? yield* remoteDelegation.runState(scope, task) : null;
     const status: OrchestratorMcpDelegateTaskResult["status"] =
-      task.result === null
-        ? (yield* remoteDelegation.runStatus(scope, task)) === "starting"
+      there !== null
+        ? there.status === "starting"
           ? "starting"
           : "running"
         : task.status === "completed" ||
@@ -2331,9 +2333,7 @@ const make = Effect.gen(function* () {
         : null,
       latestTerminalSummary: terminal ? task.result : null,
       latestTerminalResultContextTransferId: null,
-      // Its questions and approvals are answered in the environment it runs in.
-      hasPendingQuestion: false,
-      pendingApproval: null,
+      ...RemoteTaskRequests.pendingFields(there?.requests ?? []),
       waitTimedOut,
     } satisfies OrchestratorMcpDelegateTaskResult;
   });
@@ -3656,6 +3656,14 @@ const make = Effect.gen(function* () {
           }
         }
       }
+      const openRequests =
+        scope.client?.linked === true
+          ? yield* RemoteTaskRequests.openRequestsOf(
+              threadManagement,
+              shell.id,
+              target.runtimeRequests,
+            ).pipe(Effect.mapError(threadManagementFailure))
+          : undefined;
       return {
         thread,
         recentRuns,
@@ -3664,6 +3672,7 @@ const make = Effect.gen(function* () {
         hasMore: timeline.hasMore || (!newestFirst && items.length < timeline.items.length),
         earlierPosition: timeline.hasEarlier || start > 0 ? (items[0]?.position ?? null) : null,
         ...(items.some((item) => item.textTruncated) ? { note: THREAD_READ_TRUNCATED_NOTE } : {}),
+        ...(openRequests === undefined ? {} : { openRequests }),
       } satisfies OrchestratorMcpThreadReadResult;
     }),
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
@@ -3731,6 +3740,25 @@ const make = Effect.gen(function* () {
     }),
     waitForThread: Effect.fn("OrchestratorMcpService.waitForThread")(function* (scope, input) {
       const { parent, target } = yield* loadScopedThread(scope, input.threadId, []);
+      // Read as the wait ends, so an answer given during it already counts.
+      const openRequests =
+        scope.client?.linked === true
+          ? threadManagement
+              .getThreadRecords(input.threadId, ["runtimeRequests"], {
+                runtimeRequestStatuses: ["pending"],
+              })
+              .pipe(
+                Effect.flatMap(({ runtimeRequests }) =>
+                  RemoteTaskRequests.openRequestsOf(
+                    threadManagement,
+                    input.threadId,
+                    runtimeRequests,
+                  ),
+                ),
+                Effect.map((requests) => ({ openRequests: requests })),
+                Effect.mapError(threadManagementFailure),
+              )
+          : Effect.succeed({});
       if (input.handoff) {
         const { cardId, afterRevision } = input.handoff;
         const threadId = input.threadId;
@@ -3784,6 +3812,7 @@ const make = Effect.gen(function* () {
           status: "idle" as const,
           timedOut: updates.length === 0,
           updates,
+          ...(yield* openRequests),
         };
       }
       const result = yield* threadManagement
@@ -3842,6 +3871,7 @@ const make = Effect.gen(function* () {
               resultRun: { runId: result.resultRun.id, status: runOutcome(result.resultRun) },
             }),
         ...(result.run?.output === undefined ? {} : { output: result.run.output.value }),
+        ...(result.timedOut ? yield* openRequests : {}),
       } satisfies OrchestratorMcpThreadWaitResult;
     }),
     interruptThread: Effect.fn("OrchestratorMcpService.interruptThread")(function* (scope, input) {
