@@ -8,18 +8,19 @@ import { render } from "../../../test/render";
 
 const state = vi.hoisted(() => ({
   isConnected: true,
+  hasLaptop: false,
+  laptopIsConnected: true,
   asks: false,
   turns: 0,
   retryNow: vi.fn(),
 }));
 
-const studioId = EnvironmentId.make("studio");
-const studioUsage = () => ({
-  environmentId: studioId,
-  label: "Studio",
-  isConnected: state.isConnected,
-  canReadDiagnostics: state.isConnected,
-  connection: { phase: state.isConnected ? "connected" : "available", error: null },
+const workstationUsage = (id: string, label: string, isConnected: boolean) => ({
+  environmentId: EnvironmentId.make(id),
+  label,
+  isConnected,
+  canReadDiagnostics: isConnected,
+  connection: { phase: isConnected ? "connected" : "available", error: null },
   accessRequests: state.asks
     ? [
         {
@@ -28,15 +29,19 @@ const studioUsage = () => ({
         },
       ]
     : [],
-  error: null,
+  error: isConnected ? null : "This workstation is not connected.",
   summary: null,
 });
+const everyUsage = () => [
+  workstationUsage("studio", "Studio", state.isConnected),
+  ...(state.hasLaptop ? [workstationUsage("laptop", "Laptop", state.laptopIsConnected)] : []),
+];
 vi.mock(import("../../state/usage"), async (original) => {
   const actual = await original();
   return {
     ...actual,
     useUsage: ((window: unknown) => {
-      const environments = [studioUsage()];
+      const environments = everyUsage();
       const merged = actual.mergeAnsweredUsage([]);
       return {
         merged,
@@ -80,7 +85,10 @@ vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironments: () =>
     ({
-      environments: [{ ...studioUsage(), entry: { enabled: true, target: {} } }],
+      environments: everyUsage().map((usage) => ({
+        ...usage,
+        entry: { enabled: true, target: {} },
+      })),
     }) as never,
 }));
 vi.mock(import("./UsageLimits"), async (original) => ({
@@ -108,7 +116,11 @@ import { UsagePage } from "./UsagePage";
 
 const setup = (patch: Partial<typeof state>) => {
   localStorage.removeItem("t3code:usage-page-preferences:v1");
-  Object.assign(state, { isConnected: true, asks: false, turns: 0 }, patch);
+  Object.assign(
+    state,
+    { isConnected: true, hasLaptop: false, laptopIsConnected: true, asks: false, turns: 0 },
+    patch,
+  );
 };
 
 it("asks for agents' records also when z3code itself ran no turns", async () => {
@@ -131,6 +143,20 @@ it("keeps the figures when the workstation goes away, and offers to reconnect", 
   await expect.element(page.getByRole("button", { name: /^Turns/ })).toMatchTextContent(/12/);
   await userEvent.click(page.getByRole("button", { name: "Reconnect" }));
   expect(state.retryNow).toHaveBeenCalledWith("studio");
+});
+
+it("says for each workstation whether its use is included once both are away", async () => {
+  setup({ turns: 12, hasLaptop: true, laptopIsConnected: false });
+  await using screen = await render(<UsagePage />);
+  const laptop = page.getByText("Laptop is not connected, so its use is missing here.");
+  await expect.element(laptop).toBeVisible();
+
+  state.isConnected = false;
+  await screen.rerender(<UsagePage />);
+  await expect
+    .element(page.getByText("Studio is not connected. Its use from before is included here."))
+    .toBeVisible();
+  await expect.element(laptop).toBeVisible();
 });
 
 it("says that the workstation is away when it never reported", async () => {

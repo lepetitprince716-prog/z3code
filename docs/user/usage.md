@@ -13,7 +13,7 @@ See what is left of your subscription limits, and how much each agent, model and
 4. **By model** and **By project** rank what used the most. In the cost and token views, select a model to see its tokens, price and cache use.
 5. **Details** has the exact figures as a table.
 
-With several workstations connected, choose which ones to include next to the page title. A figure that no agent reported is left out. It does not count as zero. If the only workstation loses its connection, its last figures stay, with a note and **Reconnect** above them.
+With several workstations connected, choose which ones to include next to the page title. A figure that no agent reported is left out. It does not count as zero. When none of them is connected any more, the last figures stay. A note above them says for each workstation whether its use is included or missing, with **Reconnect** beside it.
 
 ## Where the figures come from
 

@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
 
@@ -15,11 +16,14 @@ function useAwayWorkstations(statuses: readonly EnvironmentUsageStatus[]) {
   );
 }
 
-/** Above figures that stay from before the connection was lost. */
+/** Above figures that stay from before the last connection was lost. */
 export function UsageAwayNotice({
   environments,
+  includedIds,
 }: {
   readonly environments: readonly EnvironmentUsageStatus[];
+  /** The workstations whose figures are on the page. */
+  readonly includedIds: ReadonlySet<EnvironmentId>;
 }) {
   const gt = useGT();
   const away = useAwayWorkstations(environments);
@@ -30,7 +34,9 @@ export function UsageAwayNotice({
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-muted px-4 py-3"
     >
       <p className="min-w-0 flex-1 basis-60 text-sm text-foreground">
-        {gt`${{ environment: environment.label }} is not connected. These figures are from before.`}
+        {includedIds.has(environment.environmentId)
+          ? gt`${{ environment: environment.label }} is not connected. Its use from before is included here.`
+          : gt`${{ environment: environment.label }} is not connected, so its use is missing here.`}
       </p>
       <ReconnectButton environment={environment} size="sm" variant="outline" />
     </div>
