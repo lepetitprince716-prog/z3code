@@ -103,7 +103,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
     <Link
       aria-label={gt`${{ app: APP_BASE_NAME }} home`}
       className={cn(
-        "relative z-10 ml-[var(--workspace-titlebar-content-left)] flex h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset phone:ml-1",
+        "relative z-10 ml-[var(--workspace-titlebar-content-left)] flex h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md focus-visible:outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset phone:ml-1",
         onBackdrop ? "text-white" : "text-foreground",
       )}
       to="/"
