@@ -13,6 +13,16 @@ Open the pairing URL printed by the dev runner. The bare origin doesn't authenti
 
 The examples below assume `node_modules/.bin` is on your path. Otherwise, use `pnpm exec vp` in place of `vp`.
 
+### Cloud machines
+
+Run `bash scripts/cloud-setup.sh` in a fresh Linux cloud session. It installs the pinned Node.js through nvm and the locked dependencies, and links Node into `~/.local/bin`. The default network access of a Claude Code cloud environment is enough for it.
+
+Claude Code runs no repository hooks in a Project's cloud threads, so [AGENTS.md](../../AGENTS.md) tells the agent to run the script. An environment needs no setup script of its own.
+
+Two things are missing there. Playwright's Chromium comes from `cdn.playwright.dev`, which the default network access doesn't allow. Betterleaks isn't installed, and `pnpm install` in a clone without the [privacy hooks](../../PRIVACY.md#turn-it-on-in-a-new-clone) sets up the formatting hooks alone. Before committing, run `python3 -I -B tools/privacy/privacy_scan.py --identity --staged`. The secret scan then runs only in CI, after the push.
+
+Three server tests fail there and pass in CI. Two make a folder read-only (`src/cli/theme.test.ts` and `src/storageCleanup.test.ts`), which doesn't stop a session that runs as root. The third expects an SSH push address (`src/vcs/GitVcsDriver.test.ts`), which the session's Git configuration rewrites to HTTPS.
+
 ## Running dev servers
 
 - `vp run dev` starts the server and web app together. `dev:server` and `dev:web` run them separately. Read the actual ports from the dev runner. `Z3CODE_PORT_OFFSET` or `Z3CODE_DEV_INSTANCE` selects a different pair of ports.

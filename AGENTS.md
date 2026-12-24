@@ -29,11 +29,11 @@ Keep orchestration independent of provider quirks. Put those at the adapter boun
 - `packages/client-runtime` owns client connections, state and commands. Use `createEnvironmentRpcCommand`, register protected methods in `CLIENT_GUARDED_RPC_SCOPES` and gate controls with `permissionAtom`. The server still enforces permissions. Keep raw clients in `rpc/`.
 - `apps/web` owns the browser UI. Use existing UI primitives rather than restyling them. Derive values in render and act in handlers. Effects synchronize with external systems. Explain any state synchronization as required by the lint rule. Avoid continuous repaints.
 
-Read the relevant [internal guides](docs/README.md#architecture-and-constraints) before editing an area. Read [SECURITY.md](SECURITY.md) before investigating an access problem.
+Read the relevant [internal guides](docs/README.md#architecture-and-constraints) before editing an area. Read [SECURITY.md](SECURITY.md) before investigating an access problem or adding a safeguard.
 
 ## Development and verification
 
-1. Follow [Development](docs/operations/00_development.md). Do not run concurrent installs in a checkout. Use an isolated data directory and scratch projects. Never open a live database for writing or symlink it into a test directory.
+1. Follow [Development](docs/operations/00_development.md). On a fresh cloud machine, run `bash scripts/cloud-setup.sh` first. Do not run concurrent installs in a checkout. Use an isolated data directory and scratch projects. Never open a live database for writing or symlink it into a test directory.
 2. Start servers from your own shell. Stop only a process you started and tracked. Never kill by name or path. Never bake `VITE_HTTP_URL` or `VITE_WS_URL` into a development bundle. The Vite proxy keeps the browser on one origin.
 3. Iterate with `vp test run <files>` and the affected package's `vp run typecheck`. Run `vp run check:changed` before pushing. CI owns repository-wide checks unless requested otherwise.
 4. Before pushing a removal, run each affected app's full suite. `vp run --filter @t3tools/web test` includes both unit and Chromium tests. The server suite runs from `apps/server` with `vp test run`. Nearby tests alone miss callers in other directories.
