@@ -5,8 +5,8 @@ Read the [specification](docs/z3code/spec.md) first. Its work packages and rules
 ## Repository rules
 
 - Pull requests MUST target `z3code` in this repository. Never send a pull request or issue about this fork to upstream. Check `git remote get-url origin` before using a forge CLI.
-- Push a topic branch and open the pull request yourself. Do not merge it or push to `z3code`. A maintainer merges from a local clone after the checks, including Privacy, pass. Never force-push. Update a published branch by merging `z3code` into it.
-- Changes to `.github/`, `tools/privacy/` or `.githooks/` and any upstream merge MUST wait for the repository owner's review before landing.
+- Push a topic branch and open the pull request yourself. Merge your own pull request into `z3code` from a local clone once every check, including Privacy, passes on its latest commit and no review finding is left open. Don't wait for a person, and don't push to `z3code` in any other way. Never force-push. Update a published branch by merging `z3code` into it.
+- Changes to `.github/`, `tools/privacy/` or `.githooks/` and any upstream merge still MUST wait for the repository owner's review before landing.
 - Everything in the repository is public. Enable the hooks described in [PRIVACY.md](PRIVACY.md). Keep private paths, hosts, accounts and credentials out of code, fixtures, logs and pull requests.
 - A removal MUST delete the path, its settings, prompt text, registrations and feature-specific tests. Leave no flag, empty implementation or error stub. Where the [removal map](docs/z3code/removal-map.md) and source disagree, correct the map in the same change.
 - Never edit a migration. Preserve decoding of stored events and compatibility with existing clients. Never weaken a remaining test to make it pass.
