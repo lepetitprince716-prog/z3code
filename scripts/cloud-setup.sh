@@ -4,6 +4,7 @@
 # setup script can call it to have the result cached. Running it again takes a few seconds.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+caller_path=$PATH
 
 version=$(node -p "require('./package.json').engines.node")
 if [ "$(node -v)" != "v$version" ]; then
@@ -23,6 +24,6 @@ fi
 pnpm install --frozen-lockfile
 
 echo "Ready: node $(node -v), pnpm $(pnpm --version). Run tools with: pnpm exec vp ..."
-found=$(bash -c 'node -v')
+found=$(PATH=$caller_path node -v)
 [ "$found" = "v$version" ] ||
-  echo "New shells still find node $found; put $HOME/.local/bin first on PATH." >&2
+  echo "Your shell still finds node $found; put $HOME/.local/bin first on PATH." >&2
