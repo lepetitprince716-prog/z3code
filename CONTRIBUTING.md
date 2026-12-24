@@ -28,6 +28,6 @@ Run `pnpm exec vp run check:changed` before pushing. It runs nearby tests, not e
 
 Use a conventional title such as `fix(web): keep a queued message when reconnecting`. Branch from `z3code` and push your branch. If the base moves, merge it into the branch rather than rewriting published history. Describe how you checked the change and any remaining limitations.
 
-A maintainer merges locally after the checks pass, including Privacy. Changes to `.github/`, `tools/privacy/` or `.githooks/`, and any upstream merge, require the repository owner’s review.
+Merge your own pull request from a local clone once every check passes, including Privacy. Without write access, leave that to a maintainer. Changes to `.github/`, `tools/privacy/` or `.githooks/`, and any upstream merge, require the repository owner’s review.
 
 The fork uses the [MIT licence](LICENSE). It does not grant rights to the [upstream branding](TRADEMARK.md).
