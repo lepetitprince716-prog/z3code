@@ -5,8 +5,8 @@ They are medians of five launches. The Linux build used the same web assets as t
 
 | Machine | Time to ready | Idle RSS | Build size |
 | --- | ---: | ---: | ---: |
-| macOS, arm64 | 1,670 ms | 361,216 KiB | 157,944,029 bytes |
-| Linux, arm64 | 2,574 ms | 304,632 KiB | 157,944,029 bytes |
+| macOS, arm64 | 1.7 s | 353 MiB | 158 MB |
+| Linux, arm64 | 2.6 s | 297 MiB | 158 MB |
 
 Run `vp run build` followed by `vp run report:footprint` to measure a checkout.
 The report is JSON. Startup runs from spawning the server until it prints its ready message.
