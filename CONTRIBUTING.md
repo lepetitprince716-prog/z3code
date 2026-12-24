@@ -4,7 +4,7 @@ Targets for the fork are in the [specification](docs/z3code/spec.md). Send chang
 
 ## Set up a checkout
 
-Use the Node.js and pnpm versions pinned in [package.json](package.json). Enable the [privacy hooks](PRIVACY.md#turn-it-on-in-a-new-clone) before making your first commit. They require Python 3 and Betterleaks. Use a GitHub-provided noreply address for commits.
+Use the Node.js and pnpm versions pinned in [package.json](package.json). Enable the [privacy hooks](docs/operations/05_privacy-guard.md#turn-it-on-in-a-new-clone) before making your first commit. They require Python 3 and Betterleaks. Use a GitHub-provided noreply address for commits.
 
 ```sh
 git config core.hooksPath .githooks

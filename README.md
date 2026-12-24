@@ -41,7 +41,6 @@ You can [switch agents](docs/user/portable-handoffs.md) in the middle of a threa
 1. **Nothing leaves your machine unasked.** The server listens on loopback by default and contacts only local services and destinations you choose. No relay, analytics or update checks. Agents and shell commands have their own network access.
 2. **It stays small.** One server per machine. Agents start when you send work, and idle ones are put to sleep.
 3. **Agents come first.** Each CLI keeps its own configuration. z3code adds a short prompt and a short list of tools.
-4. **Upstream stays close.** Internal names are left alone so fixes from T3 Code are easy to take over.
 
 [User guide](docs/user/README.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Specification](docs/z3code/spec.md) · [Network audit](docs/z3code/network-audit.md)
 
